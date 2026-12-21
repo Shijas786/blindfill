@@ -147,9 +147,70 @@ export class Sender {
   }
 }
 
-// ---------------------------------------------------------- public evidence
-
 const isHash = (v) => isHexString(v, 32)
+
+// ---------------------------------------------------------- scenario plan
+
+/** Rough per-step gas used only for the up-front quote; every send is re-estimated. */
+export const SCENARIO_GAS = { faucet: 150_000n, operator: 60_000n, open: 1_500_000n, bid: 1_800_000n, close: 1_500_000n, settle: 4_000_000n, revoke: 40_000n }
+
+/**
+ * Steps scenario.mjs passes to Sender.run, in order and with its exact labels.
+ * An operator step is dropped once its open or bid was sent (approval may since
+ * be revoked), or when approval already holds and the step was never sent.
+ */
+export function scenarioSteps(absent = [], tx = {}, approved = {}) {
+  const step = (role, kind, label = `${role}:${kind}`, usedBy) => ({ label, role, step: kind, usedBy })
+  const slots = [1, 2, 3].filter((s) => !absent.includes(s))
+  const all = [
+    step('merchant', 'faucet'),
+    step('merchant', 'operator', undefined, 'open'),
+    ...slots.flatMap((s) => [step(`dealer${s}`, 'faucet'), step(`dealer${s}`, 'operator', undefined, `bid:${s}`)]),
+    step('merchant', 'open', 'open'),
+    ...slots.map((s) => step(`dealer${s}`, 'bid', `bid:${s}`)),
+    step('merchant', 'close', 'close'),
+    step('merchant', 'settle', 'settle'),
+    step('merchant', 'revoke'),
+    ...slots.map((s) => step(`dealer${s}`, 'revoke')),
+  ]
+  return all.filter((s) => !s.usedBy || !(tx[s.usedBy] || (approved[s.role] && !tx[s.label])))
+}
+
+/** Gas wei per role for the steps not yet sent. */
+export function remainingNeeds(absent, tx, approved, price) {
+  const needs = {}
+  for (const s of scenarioSteps(absent, tx, approved)) {
+    if (!tx[s.label]) needs[s.role] = (needs[s.role] ?? 0n) + SCENARIO_GAS[s.step] * price
+  }
+  return needs
+}
+
+export const sponsorLabel = (to) => `sponsor:${getAddress(to)}`
+const SPONSOR = /^sponsor:(?:\d+:)?(0x[0-9a-fA-F]{40})$/
+
+/** True when the state already records a top-up to `to` (current or older label form). */
+export function sponsored(tx, to) {
+  return Object.keys(tx).some((k) => SPONSOR.exec(k)?.[1].toLowerCase() === to.toLowerCase())
+}
+
+/** Rejects a state file that does not belong to this scenario and deployment. */
+export function checkScenarioState(state, { scenario, contract, absent }) {
+  const where = `scenario-${scenario}.local.json`
+  if (state.scenario !== scenario || state.contract !== contract) throw new Error(`${where} belongs to another deployment; remove it to start over`)
+  const tx = state.tx ?? {}
+  if (typeof tx !== 'object' || Array.isArray(tx)) throw new Error(`${where} holds invalid transactions`)
+  const known = new Set(scenarioSteps(absent).map((s) => s.label))
+  for (const [k, v] of Object.entries(tx)) {
+    if (!known.has(k) && !SPONSOR.test(k)) throw new Error(`${where} holds unknown step ${k}`)
+    if (!isHash(v)) throw new Error(`${where} holds an invalid hash for ${k}`)
+  }
+  if (state.spentWei !== undefined && !/^\d+$/.test(String(state.spentWei))) throw new Error(`${where} holds invalid spentWei`)
+  if (!state.hidden && Object.keys(tx).some((k) => k === 'open' || k.startsWith('bid:'))) {
+    throw new Error(`${where} predates hidden terms; remove it to start over`)
+  }
+  if (tx.open && !Number.isSafeInteger(state.bidDeadline)) throw new Error(`${where} lacks the bid deadline`)
+}
+// ---------------------------------------------------------- public evidence
 
 export function cleanRecord(r) {
   const hash = (v) => {

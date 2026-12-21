@@ -18,6 +18,7 @@ import {
 import {
   Sender,
   budgetLimit,
+  checkScenarioState,
   cleanRecord,
   confirmed,
   connect,
@@ -26,10 +27,14 @@ import {
   loadEvidence,
   log,
   readJson,
+  remainingNeeds,
   root,
   rpcUrl,
+  scenarioSteps,
   signerFromEnv,
   sponsorEnabled,
+  sponsorLabel,
+  sponsored,
   tbnb,
   upsertRecord,
   writeJson,
@@ -43,8 +48,6 @@ const SCENARIOS = {
 }
 // Same public faucet amount for every order so the mint never hints at the hidden cap.
 const MERCHANT_FAUCET_CENTS = 50_000n
-// Rough per-step gas used only for the up-front quote; every send is re-estimated.
-const PLAN_GAS = { faucet: 150_000n, operator: 60_000n, open: 1_500_000n, bid: 1_800_000n, close: 1_500_000n, settle: 4_000_000n, revoke: 40_000n }
 
 const name = process.argv[2]
 const plan = SCENARIOS[name]
@@ -101,25 +104,34 @@ async function main() {
   const price = await gasPrice(provider)
   const limit = budgetLimit()
 
-  // ---- quote
+  // ---- validate saved progress (nothing is written before confirmation)
+  const state = readJson(statePath, { scenario: name, contract: deployment.blindFill })
+  checkScenarioState(state, { scenario: name, contract: deployment.blindFill, absent: plan.absent })
+  state.tx ??= {}
+  if (state.hidden) loadTerms(state.hidden)
+
+  // ---- quote the steps still to send
   const bidders = dealers.filter((_, i) => !plan.absent.includes(i + 1))
-  const needs = new Map(roles.map((r) => [r.address, 0n]))
-  const add = (who, step) => needs.set(who.address, needs.get(who.address) + PLAN_GAS[step] * price)
-  for (const step of ['faucet', 'operator', 'open', 'close', 'settle', 'revoke']) add(merchant, step)
-  for (const d of bidders) for (const step of ['faucet', 'operator', 'bid', 'revoke']) add(d, step)
+  const approved = { merchant: await usd.isOperator(merchant.address, deployment.blindFill) }
+  for (const d of bidders) approved[`dealer${dealers.indexOf(d) + 1}`] = await eur.isOperator(d.address, deployment.blindFill)
+  const steps = new Set(scenarioSteps(plan.absent, state.tx, approved).map((s) => s.label))
+  const needs = remainingNeeds(plan.absent, state.tx, approved, price)
+  const spent = BigInt(state.spentWei ?? 0)
   let total = 0n
   const topUps = []
   log(`Scenario ${name}: BlindFill ${deployment.blindFill}, gas price ${price} wei`)
-  for (const r of roles) {
-    const need = (needs.get(r.address) * 15n) / 10n
+  for (const [i, r] of roles.entries()) {
+    const role = i ? `dealer${i}` : 'merchant'
+    const gas = needs[role] ?? 0n
+    const need = (gas * 15n) / 10n
     const have = await provider.getBalance(r.address)
-    total += needs.get(r.address)
-    log(`  ${r === merchant ? 'merchant' : 'dealer' + (dealers.indexOf(r) + 1)} ${r.address}: needs ~${tbnb(need)}, has ${tbnb(have)}`)
-    if (need > have) topUps.push({ to: r.address, value: need - have })
+    total += gas
+    log(`  ${role} ${r.address}: needs ~${tbnb(need)}, has ${tbnb(have)}`)
+    if (need > have && !sponsored(state.tx, r.address)) topUps.push({ to: r.address, value: need - have })
   }
   const topUpTotal = topUps.reduce((a, t) => a + t.value, 0n)
-  log(`Quote: about ${tbnb(total)} in gas${topUps.length ? `, plus ${tbnb(topUpTotal)} of sponsor top-ups` : ''}`)
-  if (total + topUpTotal > limit) throw new Error('Quote exceeds BLINDFILL_MAX_TBNB')
+  log(`Quote: about ${tbnb(total)} in gas${topUps.length ? `, plus ${tbnb(topUpTotal)} of sponsor top-ups` : ''}${spent ? ` (${tbnb(spent)} already spent)` : ''}`)
+  if (spent + total + topUpTotal > limit) throw new Error('Quote exceeds BLINDFILL_MAX_TBNB')
   if (topUps.length && !sponsor) throw new Error('Some roles lack tBNB: fund them or set BLINDFILL_SPONSOR=yes with BLINDFILL_DEPLOYER_KEY')
   if (!confirmed()) {
     log('Dry run only. Set BLINDFILL_CONFIRM=yes to send.')
@@ -127,33 +139,34 @@ async function main() {
   }
 
   // ---- execute (resumable)
-  const state = readJson(statePath, { scenario: name, contract: deployment.blindFill })
-  if (state.contract !== deployment.blindFill) throw new Error(`${statePath} belongs to another deployment; remove it to start over`)
   const save = () => writeJson(statePath, state, { mode: 0o600 })
   if (!state.hidden) {
-    if (state.tx?.open) throw new Error(`${statePath} predates hidden terms; remove it to start over`)
     state.hidden = drawTerms()
     save()
   }
   const terms = loadTerms(state.hidden)
   const sender = new Sender({ provider, state, save, price, limit })
 
-  for (const [i, t] of topUps.entries()) {
-    await sender.run(`sponsor:${i}:${t.to}`, sponsor, async () => ({ to: t.to, value: t.value }))
+  for (const label of Object.keys(state.tx).filter((k) => k.startsWith('sponsor:'))) {
+    await sender.run(label, sponsor, () => {
+      throw new Error(`${label}: unexpected resend`)
+    })
+  }
+  for (const t of topUps) {
+    await sender.run(sponsorLabel(t.to), sponsor, async () => ({ to: t.to, value: t.value }))
   }
   const until = Math.floor(Date.now() / 1000) + 86_400
   await sender.run('merchant:faucet', merchant, () => usd.faucet.populateTransaction(MERCHANT_FAUCET_CENTS))
-  if (!(await usd.isOperator(merchant.address, deployment.blindFill))) {
+  if (steps.has('merchant:operator')) {
     await sender.run('merchant:operator', merchant, () => usd.setOperator.populateTransaction(deployment.blindFill, until))
   }
   for (const d of bidders) {
     const tag = `dealer${dealers.indexOf(d) + 1}`
     await sender.run(`${tag}:faucet`, d, () => eur.faucet.populateTransaction(LOT_EUR_CENTS))
-    if (!(await eur.isOperator(d.address, deployment.blindFill))) {
+    if (steps.has(`${tag}:operator`)) {
       await sender.run(`${tag}:operator`, d, () => eur.setOperator.populateTransaction(deployment.blindFill, until))
     }
   }
-
   const merchantSdk = makeClient(merchant, node())
   sdks.push(merchantSdk)
   if (!state.tx.open) {
