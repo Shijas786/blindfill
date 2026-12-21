@@ -180,11 +180,11 @@ Environment, read from the process only and never written or printed:
 
 Scripts resume from gitignored `*.local.json` state files, so you can rerun a step that was cut off. The scenario state file (`scenario-<name>.local.json`) is the only place the demo cap and asks exist in clear. Keep it private. Only whitelisted public fields reach `web/evidence.json`, so it never holds handles, proofs, prices or keys. CI runs the Foundry tests, the build and the Node tests on every push.
 
-**Hosting.** The primary site is [blindfill.vercel.app](https://blindfill.vercel.app/). Vercel serves the built `dist/` folder as static files only: the Vercel project has no Git integration and runs no build, so nothing deploys on push. Deploy it by hand from a clean build that has the Reown project id set:
+**Hosting.** The primary site is [blindfill.vercel.app](https://blindfill.vercel.app/). Vercel serves the built `dist/` folder as static files only: the Vercel project has no Git integration and runs no build, so nothing deploys on push. Deploy it by hand from a clean build that has the Reown project id set. Set `REOWN_PROJECT_ID` in your shell to the public Reown project id first (for example `export REOWN_PROJECT_ID=...`):
 
 ```sh
 npm ci
-VITE_REOWN_PROJECT_ID=<public Reown project id> npm run build
+VITE_REOWN_PROJECT_ID="$REOWN_PROJECT_ID" npm run build
 vercel deploy dist --project blindfill --prod
 ```
 

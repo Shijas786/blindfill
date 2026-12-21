@@ -369,7 +369,7 @@ export function initReceipts(wallet) {
     let seq = 0;
     let reading = false;
     let queued = false;
-    input.addEventListener('input', () => { seq++; view.replaceChildren(); });
+    input.addEventListener('input', () => { seq++; queued = false; view.replaceChildren(); });
     const load = async () => {
       const raw = input.value.trim();
       const invalid = !/^\d{1,18}$/.test(raw);
@@ -386,16 +386,19 @@ export function initReceipts(wallet) {
       if (reading) { queued = true; return; }
       const token = ++seq;
       reading = true;
-      let absent = false;
+      lookup.disabled = true;
+      const original = lookup.textContent;
+      lookup.textContent = 'Reading\u2026';
+      let failed = false;
       let o;
       try {
-        o = await act(lookup, log, `Read order ${orderId}`, async () => {
-          const r = await mod.readOrder(orderId);
-          absent = r == null;
-          return r;
-        }, { busyText: 'Reading\u2026', needsWallet: false });
+        o = await mod.readOrder(orderId);
+      } catch {
+        failed = true;
       } finally {
         reading = false;
+        lookup.disabled = false;
+        lookup.textContent = original;
       }
       const current = token === seq;
       if (queued) {
@@ -403,9 +406,11 @@ export function initReceipts(wallet) {
         if (!current) { load(); return; }
       }
       if (!current) return;
-      if (absent) { missing(); return; }
-      if (o == null) { view.replaceChildren(h('p', { class: 'bad', text: `Order ${orderId} could not be read. See the activity log.` })); return; }
-      renderOrder(view, { ...o, orderId: o.orderId ?? orderId }, log, load);
+      if (failed) { view.replaceChildren(h('p', { class: 'bad', text: `Order ${orderId} could not be read right now. Please try again.` })); return; }
+      if (o == null) { missing(); return; }
+      // An edit after this render bumps seq, so an order action must not reload whatever unsubmitted text is in the field.
+      const reload = () => { if (token === seq) load(); };
+      renderOrder(view, { ...o, orderId: o.orderId ?? orderId }, log, reload);
     };
     lookup.addEventListener('click', load);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); load(); } });
