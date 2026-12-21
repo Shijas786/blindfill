@@ -7,8 +7,6 @@ import { Buffer } from 'buffer/index.js'
 
 export const network = bscTestnet
 
-const SITE = 'https://shijas786.github.io/blindfill/'
-
 const CHAIN_ID = 97
 const CHAIN_HEX = '0x61'
 const RPC_URL = 'https://bsc-testnet-rpc.publicnode.com'
@@ -78,9 +76,22 @@ export function installBuffer() {
   globalThis.Buffer ??= Buffer
 }
 
+/**
+ * Wallet metadata for the page the app is served from, so the same build works at the site root
+ * (Vercel) and under /blindfill/ (GitHub Pages). Query and hash (the router) are dropped.
+ */
+export function siteMetadata(href) {
+  const page = new URL(href)
+  page.search = ''
+  page.hash = ''
+  const base = new URL('./', page)
+  return { url: base.href, icons: [new URL('icon.svg', base).href] }
+}
+
 export function createModal(projectId) {
   if (!projectId) throw new Error('WalletConnect is not configured in this build.')
   installBuffer()
+  const { url, icons } = siteMetadata(globalThis.location.href)
   return createAppKit({
     adapters: [new BscTestnetEthersAdapter()],
     networks: [bscTestnet],
@@ -89,8 +100,8 @@ export function createModal(projectId) {
     metadata: {
       name: 'BlindFill',
       description: 'Sealed RFQ on BSC testnet with Zama FHE. Test tokens only.',
-      url: SITE,
-      icons: [`${SITE}icon.svg`],
+      url,
+      icons,
     },
     themeMode: 'light',
     themeVariables: {
