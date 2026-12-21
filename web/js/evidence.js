@@ -110,7 +110,10 @@ export function normalizeDeployment(d) {
   };
 }
 
-/** verifyEvidence() resolves { ok, checks: [{ label, ok }], error?, block? } and never throws. */
+/**
+ * verifyEvidence() resolves { ok, checks: [{ label, ok }], error?, block?, unavailable? } and never throws.
+ * `unavailable: true` means the chain could not be read (RPC down, timeout), which is not a mismatch.
+ */
 export function normalizeVerification(res) {
   if (res === true) return { state: 'verified', message: 'Every check passed against BSC testnet.', checks: [] };
   if (res === false) return { state: 'failed', message: 'The record did not match chain state.', checks: [] };
@@ -119,10 +122,14 @@ export function normalizeVerification(res) {
   const checks = Array.isArray(res.checks)
     ? res.checks.map((c) => ({ label: String(c?.label ?? 'Check').slice(0, 160), ok: c?.ok === true ? true : c?.ok === false ? false : null }))
     : [];
-  const state = ok === true ? 'verified' : ok === false ? 'failed' : 'unknown';
+  const unavailable = res.unavailable === true;
+  const state = unavailable ? 'unknown' : ok === true ? 'verified' : ok === false ? 'failed' : 'unknown';
+  const detail = res.error ?? res.message;
   const message = state === 'verified'
     ? `${checks.length || 'All'} checks passed against BSC testnet${res.block ? ` at block ${res.block}` : ''}.`
-    : String(res.error ?? res.message ?? (state === 'failed' ? 'Verification failed.' : 'Verification result unclear.')).slice(0, 240);
+    : unavailable
+      ? `BSC testnet could not be read right now${detail ? ` (${String(detail).slice(0, 160)})` : ''}. This is not a mismatch. Retry in a moment.`
+      : String(detail ?? (state === 'failed' ? 'Verification failed.' : 'Verification result unclear.')).slice(0, 240);
   return { state, message, checks };
 }
 

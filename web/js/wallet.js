@@ -27,7 +27,15 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
   let kit = null;
   let pending = null;
   let disconnecting = false;
+  // After a disconnect nothing rebinds on its own, even if AppKit still reports a session, until the
+  // user presses Connect again.
+  let suppressed = false;
+  // The AppKit provider the adapter is bound to; a new provider for the same address needs a rebind.
+  let bound = null;
+  // Set while reconcile drops a binding it gave up on, so that drop does not queue another reconcile.
+  let quiet = false;
   let queue = Promise.resolve();
+  const DISCONNECT_WARNING = 'The wallet did not confirm the disconnect. This page has forgotten it and will not reconnect until you press Connect wallet. You can also end the session in the wallet app.';
 
   function set(patch) {
     state = { ...state, ...patch };
@@ -64,9 +72,13 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
       .then(({ createModal, network }) => {
         const k = createModal(id);
         kit = k;
-        k.subscribeAccount(() => {
+        const changed = () => {
           if (!pending) enqueue(reconcile).catch(() => {});
-        }, 'eip155');
+        };
+        k.subscribeAccount(changed, 'eip155');
+        for (const sub of ['subscribeNetwork', 'subscribeProviders']) {
+          try { k[sub]?.(changed); } catch {}
+        }
         return { k, network };
       })
       .catch((error) => {
@@ -78,13 +90,13 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
 
   /** Serializes adapter binding so account events and clicks never bind two sessions at once. */
   function enqueue(task) {
-    const run = queue.then(task);
+    const run = queue.then(() => task());
     queue = run.catch(() => {});
     return run;
   }
 
   function onChainChange({ address }) {
-    if (disconnecting) return;
+    if (disconnecting || quiet) return;
     if (address) {
       if (!same(address, state.address)) set({ status: 'connected', address, message: '' });
       return;
@@ -103,43 +115,97 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
     }
   }
 
-  async function reconcile() {
+  function kitProvider(k) {
+    try {
+      return k.getProvider?.('eip155') ?? k.getWalletProvider?.() ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  function kitChainId(k) {
+    try {
+      return Number(k.getChainId());
+    } catch {
+      return NaN;
+    }
+  }
+
+  const kitAddress = (k) => {
+    const a = kitAccount(k);
+    return a.isConnected ? a.address ?? null : null;
+  };
+
+  function unbind(c) {
+    bound = null;
+    if (c.connectedAddress()) c.disconnectWallet();
+  }
+
+  async function reconcile(retries = 3) {
     if (disconnecting || !kit) return;
     const k = kit;
     const c = await getChain();
+    if (suppressed) {
+      unbind(c);
+      return;
+    }
     const account = kitAccount(k);
-    const address = account.isConnected ? account.address : null;
+    const address = kitAddress(k);
     if (!address) {
-      if (c.connectedAddress()) c.disconnectWallet();
+      unbind(c);
       if (account.status !== 'connecting' && account.status !== 'reconnecting') set({ status: 'idle', address: null });
       return;
     }
-    if (same(c.connectedAddress(), address)) {
-      set({ status: 'connected', address: c.connectedAddress(), message: '' });
-      return;
-    }
-    if (Number(k.getChainId()) !== CHAIN_ID) {
-      if (c.connectedAddress()) c.disconnectWallet();
+    if (kitChainId(k) !== CHAIN_ID) {
+      unbind(c);
       set({ status: 'idle', address: null, message: 'Your wallet is on another network. Press Connect wallet to switch to BSC testnet (97).' });
       return;
     }
-    const provider = k.getProvider?.('eip155') ?? k.getWalletProvider?.();
+    const provider = kitProvider(k);
     if (!provider) {
-      if (c.connectedAddress()) c.disconnectWallet();
+      unbind(c);
       const error = new Error('The wallet connection has no provider yet. Try again.');
       set({ status: 'idle', address: null, message: error.message });
       throw error;
     }
+    if (same(c.connectedAddress(), address) && bound?.provider === provider) {
+      set({ status: 'connected', address: c.connectedAddress(), message: '' });
+      return;
+    }
+    // Subscribers (the live desk) must see the old binding end even when the next one has the same
+    // address, so anything they started against it is invalidated before the rebind.
+    if (state.status === 'connected' || state.address) set({ status: 'connecting', address: null, message: '' });
+    // The Reown account, network or provider can change while the adapter binds; bind the current one.
+    const moved = () => !same(kitAddress(k), address) || kitProvider(k) !== provider || kitChainId(k) !== CHAIN_ID;
+    const giveUp = () => {
+      quiet = true;
+      try {
+        unbind(c);
+      } finally {
+        quiet = false;
+      }
+      const error = new Error('The wallet kept changing while connecting. Press Connect wallet to try again.');
+      set({ status: 'idle', address: null, message: error.message });
+      throw error;
+    };
+    bound = null;
+    let res;
     try {
-      const res = await c.connectWallet(provider, { requestAccounts: false, address });
-      if (disconnecting) return;
-      // The Reown account can change while the adapter binds; bind the current one instead.
-      if (!same(kitAccount(k).isConnected ? kitAccount(k).address : null, address)) return reconcile();
-      set({ status: 'connected', address: res.address, message: '' });
+      res = await c.connectWallet(provider, { requestAccounts: false, address });
     } catch (error) {
+      bound = null;
+      if (disconnecting || suppressed) return;
+      if (moved()) return retries > 0 ? reconcile(retries - 1) : giveUp();
       set({ status: 'idle', address: null, message: describe(error) });
       throw error;
     }
+    if (disconnecting || suppressed) {
+      unbind(c);
+      return;
+    }
+    bound = { provider, address: res.address };
+    if (moved()) return retries > 0 ? reconcile(retries - 1) : giveUp();
+    set({ status: 'connected', address: res.address, message: '' });
   }
 
   /** Resolves once AppKit has finished restoring any saved session. */
@@ -220,6 +286,7 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
 
   function connect() {
     pending ??= (async () => {
+      suppressed = false;
       set({ status: 'connecting', message: '' });
       try {
         const address = id ? await connectReown() : await connectInjected();
@@ -236,21 +303,38 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
     return pending;
   }
 
+  /**
+   * Forgets the wallet locally first, so nothing can sign while AppKit ends its session. If AppKit
+   * refuses, the page stays disconnected and says so; it never rebinds on its own.
+   */
   async function disconnect() {
     disconnecting = true;
+    suppressed = true;
+    bound = null;
     set({ status: 'idle', address: null, message: '' });
+    let message = '';
     try {
+      chain?.disconnectWallet?.();
+      let k = null;
       if (kitPromise) {
         try {
-          const { k } = await kitPromise;
-          await k.disconnect();
+          ({ k } = await kitPromise);
         } catch {}
       }
+      if (k) {
+        try {
+          await k.disconnect();
+        } catch {
+          message = DISCONNECT_WARNING;
+        }
+      }
       await queue;
-      chain?.disconnectWallet?.();
+      const c = chain ?? (chainPromise ? await chainPromise.catch(() => null) : null);
+      c?.disconnectWallet?.();
     } finally {
+      bound = null;
       disconnecting = false;
-      set({ status: 'idle', address: null });
+      set({ status: 'idle', address: null, message });
     }
   }
 

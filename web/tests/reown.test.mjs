@@ -208,3 +208,48 @@ test('importing the module does not touch the global Buffer', async () => {
     assert.equal(globalThis.Buffer, undefined);
   });
 });
+
+test('chain.js uses the shared helper: an injected wallet without 97 is added, then switched', async () => {
+  const chain = await import('../chain.js');
+  try {
+    const wallet = fakeWallet();
+    assert.deepEqual(await chain.connectWallet(wallet), { address: A, chainId: 97 });
+    assert.equal(wallet.chainId, 97);
+    assert.deepEqual(wallet.calls.filter((m) => m.startsWith('wallet_')), ['wallet_switchEthereumChain', 'wallet_addEthereumChain', 'wallet_switchEthereumChain']);
+    assert.equal(wallet.added.chainId, '0x61');
+    assert.deepEqual(wallet.added.rpcUrls, ['https://bsc-testnet-rpc.publicnode.com']);
+    assert.deepEqual(wallet.added.blockExplorerUrls, ['https://testnet.bscscan.com']);
+  } finally {
+    chain.disconnectWallet();
+  }
+});
+
+test('chain.js handles a nested 4902 through the shared helper and rejects a wallet that stays off 97', async () => {
+  const chain = await import('../chain.js');
+  try {
+    const nested = (inner) => Object.assign(new Error('Internal JSON-RPC error'), { code: -32603, data: { originalError: inner } });
+    const wallet = fakeWallet({ unknownError: nested, addSwitches: true });
+    assert.deepEqual(await chain.connectWallet(wallet), { address: A, chainId: 97 });
+    assert.equal(wallet.calls.filter((m) => m === 'wallet_addEthereumChain').length, 1);
+    chain.disconnectWallet();
+
+    const stuck = fakeWallet();
+    stuck.known.add = () => {};
+    await assert.rejects(chain.connectWallet(stuck));
+    assert.equal(chain.connectedAddress(), null);
+  } finally {
+    chain.disconnectWallet();
+  }
+});
+
+test('the shared helper is the one Reown and chain.js use, and chain.js never imports AppKit', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const chainSrc = read('../chain.js');
+  const networkSrc = read('../js/network.js');
+  assert.doesNotMatch(chainSrc, /@reown|reown\.js/, 'chain.js must not load AppKit');
+  assert.match(chainSrc, /from '\.\/js\/network\.js'/);
+  assert.match(read('../reown.js'), /from '\.\/js\/network\.js'/);
+  assert.doesNotMatch(networkSrc, /^\s*import\s/m, 'network.js has no imports');
+  assert.doesNotMatch(chainSrc, /wallet_addEthereumChain|wallet_switchEthereumChain/, 'no second copy of the switch logic');
+});

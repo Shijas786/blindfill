@@ -17,25 +17,25 @@ import {
 } from '../web/chain.js'
 import {
   Sender,
+  applyQuote,
   budgetLimit,
-  checkScenarioState,
   cleanRecord,
   confirmed,
   connect,
+  ensureOperator,
   fail,
   gasPrice,
   loadEvidence,
   log,
+  missedBidError,
+  missedBids,
+  quoteScenario,
   readJson,
-  remainingNeeds,
   root,
   rpcUrl,
-  scenarioSteps,
   signerFromEnv,
   sponsorEnabled,
   sponsorLabel,
-  sponsored,
-  tbnb,
   upsertRecord,
   writeJson,
 } from './lib.mjs'
@@ -104,35 +104,26 @@ async function main() {
   const price = await gasPrice(provider)
   const limit = budgetLimit()
 
-  // ---- validate saved progress (nothing is written before confirmation)
+  // ---- validate saved progress and quote what is left (nothing is written before confirmation)
   const state = readJson(statePath, { scenario: name, contract: deployment.blindFill })
-  checkScenarioState(state, { scenario: name, contract: deployment.blindFill, absent: plan.absent })
-  state.tx ??= {}
-  if (state.hidden) loadTerms(state.hidden)
-
-  // ---- quote the steps still to send
-  const bidders = dealers.filter((_, i) => !plan.absent.includes(i + 1))
-  const approved = { merchant: await usd.isOperator(merchant.address, deployment.blindFill) }
-  for (const d of bidders) approved[`dealer${dealers.indexOf(d) + 1}`] = await eur.isOperator(d.address, deployment.blindFill)
-  const steps = new Set(scenarioSteps(plan.absent, state.tx, approved).map((s) => s.label))
-  const needs = remainingNeeds(plan.absent, state.tx, approved, price)
-  const spent = BigInt(state.spentWei ?? 0)
-  let total = 0n
-  const topUps = []
+  const tokenOf = (role) => (role === 'merchant' ? usd : eur)
+  const signerOf = (role) => (role === 'merchant' ? merchant : dealers[Number(role.slice('dealer'.length)) - 1])
+  const isOperator = (role) => tokenOf(role).isOperator(signerOf(role).address, deployment.blindFill)
   log(`Scenario ${name}: BlindFill ${deployment.blindFill}, gas price ${price} wei`)
-  for (const [i, r] of roles.entries()) {
-    const role = i ? `dealer${i}` : 'merchant'
-    const gas = needs[role] ?? 0n
-    const need = (gas * 15n) / 10n
-    const have = await provider.getBalance(r.address)
-    total += gas
-    log(`  ${role} ${r.address}: needs ~${tbnb(need)}, has ${tbnb(have)}`)
-    if (need > have && !sponsored(state.tx, r.address)) topUps.push({ to: r.address, value: need - have })
-  }
-  const topUpTotal = topUps.reduce((a, t) => a + t.value, 0n)
-  log(`Quote: about ${tbnb(total)} in gas${topUps.length ? `, plus ${tbnb(topUpTotal)} of sponsor top-ups` : ''}${spent ? ` (${tbnb(spent)} already spent)` : ''}`)
-  if (spent + total + topUpTotal > limit) throw new Error('Quote exceeds BLINDFILL_MAX_TBNB')
-  if (topUps.length && !sponsor) throw new Error('Some roles lack tBNB: fund them or set BLINDFILL_SPONSOR=yes with BLINDFILL_DEPLOYER_KEY')
+  const quote = await quoteScenario({
+    provider,
+    state,
+    scenario: name,
+    contract: deployment.blindFill,
+    absent: plan.absent,
+    merchant: merchant.address,
+    dealers: dealers.map((d) => d.address),
+    isOperator,
+    price,
+    limit,
+    sponsor,
+  })
+  if (state.hidden) loadTerms(state.hidden)
   if (!confirmed()) {
     log('Dry run only. Set BLINDFILL_CONFIRM=yes to send.')
     return
@@ -140,35 +131,41 @@ async function main() {
 
   // ---- execute (resumable)
   const save = () => writeJson(statePath, state, { mode: 0o600 })
-  if (!state.hidden) {
-    state.hidden = drawTerms()
-    save()
-  }
+  state.tx ??= {}
+  applyQuote(state, quote)
+  if (!state.hidden) state.hidden = drawTerms()
+  save()
   const terms = loadTerms(state.hidden)
   const sender = new Sender({ provider, state, save, price, limit })
+  const bidders = dealers.filter((_, i) => !plan.absent.includes(i + 1))
 
   for (const label of Object.keys(state.tx).filter((k) => k.startsWith('sponsor:'))) {
     await sender.run(label, sponsor, () => {
       throw new Error(`${label}: unexpected resend`)
     })
   }
-  for (const t of topUps) {
+  for (const t of quote.topUps) {
     await sender.run(sponsorLabel(t.to), sponsor, async () => ({ to: t.to, value: t.value }))
   }
-  const until = Math.floor(Date.now() / 1000) + 86_400
+  const approve = (role) =>
+    ensureOperator({
+      sender,
+      role,
+      signer: signerOf(role),
+      isOperator: () => isOperator(role),
+      request: () => tokenOf(role).setOperator.populateTransaction(deployment.blindFill, Math.floor(Date.now() / 1000) + 86_400),
+    })
   await sender.run('merchant:faucet', merchant, () => usd.faucet.populateTransaction(MERCHANT_FAUCET_CENTS))
-  if (steps.has('merchant:operator')) {
-    await sender.run('merchant:operator', merchant, () => usd.setOperator.populateTransaction(deployment.blindFill, until))
-  }
+  await approve('merchant')
   for (const d of bidders) {
     const tag = `dealer${dealers.indexOf(d) + 1}`
     await sender.run(`${tag}:faucet`, d, () => eur.faucet.populateTransaction(LOT_EUR_CENTS))
-    if (steps.has(`${tag}:operator`)) {
-      await sender.run(`${tag}:operator`, d, () => eur.setOperator.populateTransaction(deployment.blindFill, until))
-    }
+    await approve(tag)
   }
   const merchantSdk = makeClient(merchant, node())
   sdks.push(merchantSdk)
+  // Approval may have expired since it was set or awaited: recheck right before the pull.
+  await approve('merchant')
   if (!state.tx.open) {
     const head = await provider.getBlock('latest')
     state.bidDeadline = Number(head.timestamp) + plan.window
@@ -188,11 +185,22 @@ async function main() {
   const id = BigInt(state.orderId)
   log('Order', state.orderId)
 
+  const bidWindow = async (slot) => {
+    const head = await provider.getBlock('latest')
+    const missed = missedBids(plan.absent, state.tx, state.bidDeadline, Number(head.timestamp))
+    if (missed.includes(slot)) throw missedBidError(name, missed, state)
+  }
   for (const [i, d] of dealers.entries()) {
     if (terms.asks[i] === null) continue
+    const slot = i + 1
+    if (!state.tx[`bid:${slot}`]) {
+      await bidWindow(slot)
+      await approve(`dealer${slot}`)
+      await bidWindow(slot)
+    }
     const sdk = makeClient(d, node())
     sdks.push(sdk)
-    await sender.run(`bid:${i + 1}`, d, async () => {
+    await sender.run(`bid:${slot}`, d, async () => {
       const [handle, proof] = await encryptAmount(sdk, deployment.blindFill, d.address, terms.asks[i])
       return fill.bid.populateTransaction(id, handle, proof)
     })

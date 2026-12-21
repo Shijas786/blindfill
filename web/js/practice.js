@@ -1,7 +1,8 @@
 import { $, $$, h, wait, reduceMotion } from './dom.js';
 import { parsePrice, formatUsd, formatPlain, formatRate, formatMeur, amountInWords, MAX_CENTS, pad } from './money.js';
 import {
-  SCENARIOS, NOTIONAL_CENTS, YOUR_SLOT, ROLES, createRound, createLedger, bestFundedRival, projectOutcome,
+  SCENARIOS, NOTIONAL_CENTS, YOUR_SLOT, ROLES, createRound, createLedger, bestFundedRival, projectQuote,
+  rivalComparison, bestRivalFact, quoteActionStatus, rivalActionHints,
   publicLots, lotOutcome, receiptLines, resultSummary, viewFor, timelineFor,
 } from './auction.js';
 import { envelopeHTML, barcodeSVG } from './art.js';
@@ -68,6 +69,7 @@ export function initPractice() {
 
   const setStatus = (t) => { el.status.textContent = t; };
   const parseCurrent = () => parsePrice(el.price.value);
+  const deskFunded = () => ledger.balances().meurCents >= NOTIONAL_CENTS;
 
   function setPhase(phase) {
     st.phase = phase;
@@ -128,20 +130,12 @@ export function initPractice() {
     const funded = bal.meurCents >= NOTIONAL_CENTS;
     if (st.mode === 'public') {
       const r = st.round;
-      const best = bestFundedRival(r);
-      if (best && parsed.ok) {
-        const d = parsed.cents - best.priceCents;
-        const note = d < 0 ? 'leading' : d > 0 ? 'behind' : `tie, slot ${pad(best.slot, 2)} wins`;
-        rows.push(['vs best rival', `${formatUsd(d, { sign: true })} \u00B7 ${note}`, d < 0 ? 'good' : 'bad']);
-      } else {
-        rows.push(['Best rival', best ? `${formatUsd(best.priceCents)} \u00B7 slot ${pad(best.slot, 2)}` : 'None funded']);
-      }
+      rows.push(parsed.ok ? rivalComparison(r, parsed.cents, funded) : bestRivalFact(r));
       if (parsed.ok) {
         const head = r.capCents - parsed.cents;
         rows.push(['Cap headroom', `${formatUsd(head, { sign: true })}${head < 0 ? ' \u00B7 over cap' : ''}`, head < 0 ? 'bad' : '']);
-        const m = projectOutcome(r, parsed.cents, funded);
-        const text = m.winnerSlot === YOUR_SLOT ? `You fill at ${formatUsd(m.clearingCents)}` : m.filled ? `Slot ${pad(m.winnerSlot, 2)} fills` : 'No fill';
-        rows.push(['If sent now', text, m.winnerSlot === YOUR_SLOT ? 'good' : '']);
+        const proj = projectQuote(r, parsed.cents, funded);
+        rows.push(['If sent now', proj.result, proj.wins ? 'good' : '']);
       } else {
         rows.push(['Requester cap', formatUsd(r.capCents)]);
       }
@@ -172,10 +166,11 @@ export function initPractice() {
       const best = bestFundedRival(st.round);
       const quoting = st.phase === 'quoting';
       if (best) {
+        const hints = rivalActionHints(st.round, deskFunded());
         el.match.textContent = `Match ${formatUsd(best.priceCents)}`;
-        el.match.setAttribute('aria-label', `Match the best funded rival at ${formatUsd(best.priceCents)}`);
+        el.match.setAttribute('aria-label', hints.match);
         el.undercut.textContent = `Undercut 1\u00A2 \u2192 ${formatUsd(best.priceCents - 1)}`;
-        el.undercut.setAttribute('aria-label', `Undercut the best funded rival by one cent, to ${formatUsd(best.priceCents - 1)}`);
+        el.undercut.setAttribute('aria-label', hints.undercut);
         el.match.disabled = !quoting;
         el.undercut.disabled = !quoting || best.priceCents <= 1;
       } else {
@@ -398,13 +393,13 @@ export function initPractice() {
     const best = bestFundedRival(st.round);
     if (!best) return;
     setPrice(best.priceCents);
-    setStatus(`Matched ${formatUsd(best.priceCents)}. A tie goes to the earlier slot.`);
+    setStatus(quoteActionStatus(st.round, 'match', best.priceCents, deskFunded()));
   });
   el.undercut.addEventListener('click', () => {
     const best = bestFundedRival(st.round);
     if (!best) return;
     setPrice(best.priceCents - 1);
-    setStatus(`Undercut to ${formatUsd(best.priceCents - 1)}. In a public market, the last dealer always gets this option.`);
+    setStatus(quoteActionStatus(st.round, 'undercut', best.priceCents - 1, deskFunded()));
   });
   for (const i of el.modeInputs) i.addEventListener('change', () => { if (i.checked) switchMode(i.value); });
   for (const i of el.scenarioInputs) {

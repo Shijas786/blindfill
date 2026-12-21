@@ -767,3 +767,26 @@ kbd { font: 500 10.5px/1 var(--mono); padding: 2px 4px; margin-right: 2px; borde
   .masthead, .board-controls, .stage-wrap, .how, .cta-band, .site-foot { display: none; }
   body { background: #fff; }
 }
+
+/* ---------------------------------------------------------------- examples and live desk state */
+.rc-section { margin: 22px 0 0; }
+.ev-label { margin: 10px 0 0; max-width: 52em; font-size: 13.5px; color: var(--ink-2); }
+.ev-label b { font-weight: 600; color: var(--ink); }
+.ev-card.is-malformed { border-top-color: var(--alert); }
+.ev-card.is-malformed .ev-outcome { color: var(--alert); }
+.verify-out[data-state="unknown"] .verdict b { color: var(--muted); }
+.private-out:empty { display: none; }
+.private-out .hint, .private-out .bad { margin: 0; font-size: 13px; }
+.private-card { display: grid; gap: 8px; padding: 10px 12px; font-size: 13px; background: var(--ticket); border-left: 3px solid var(--hair-3); }
+.private-card.is-funded { border-left-color: var(--cobalt); }
+.private-card.is-short { border-left-color: var(--alert); background: rgba(163, 48, 28, 0.05); }
+.private-card p { margin: 0; }
+.private-card .badge { display: inline-block; margin-right: 4px; padding: 3px 6px; border: 1px solid currentColor; border-radius: 2px; font: 650 10.5px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
+.private-card.is-funded .badge { color: var(--cobalt); }
+.private-card.is-short .badge { color: var(--alert); }
+.my-orders:empty { display: none; }
+.my-orders { margin: 0 0 18px; }
+.ref-list { list-style: none; margin: 6px 0 0; padding: 0; font: 500 12.5px/1.45 var(--mono); border-top: 1px solid var(--hair); }
+.ref-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 6px 0; border-bottom: 1px dotted var(--hair-2); }
+.ref-list .ref-kind { color: var(--muted); }
+.ref-list li.is-pending { color: var(--cobalt-ink); }
