@@ -1,0 +1,95 @@
+{
+  "chainId": 97,
+  "deployment": {
+    "blindFill": "0x39d03eB641ff5a7Cf3DfA3613a946c891C58F1d7",
+    "eur": "0xD0c350049a8764eA96B888FBC8CC29423f812C63",
+    "usd": "0x8fD19a7eE39a27F1dA3E71fB25A7190EFF2BB805",
+    "deployer": "0x8E0305232591e03d080514FEF80beAD4b48D21f1",
+    "block": 149732600,
+    "runtimeHash": "0x56b74df51c7aa9bd0fc5829b5baef059dbaeb7b24adf2998c9dab6ae654a82c5",
+    "compiler": "solc 0.8.28 (cancun, optimizer 200)",
+    "txs": {
+      "eur": "0x5e1beb74ef46845dc561ac4210049d0f8a93f7e0137777378faf7ceb551b8b46",
+      "usd": "0x966a9b1c3afac68ec48cab11a1182484ac15a2962cf37443349526d38c93270c",
+      "blindFill": "0xd6b209a89b095f31492da7d6a50c486c5f00d14c73e7b6954741009a5c664940"
+    }
+  },
+  "records": [
+    {
+      "scenario": "fill",
+      "chainId": 97,
+      "contract": "0x39d03eB641ff5a7Cf3DfA3613a946c891C58F1d7",
+      "orderId": "2",
+      "merchant": "0x11C11831098C82C896C879b22D3A31262C803d67",
+      "dealers": [
+        "0x932882AE42b9cC79Ae190AB105Bb99974e6072f7",
+        "0xCf61EF35395D6Ae7c78e0a00f932BC617f93d02D",
+        "0xA590290F24CfF0099f91D33E965c2f534993D949"
+      ],
+      "winner": 2,
+      "winningDealer": "0xCf61EF35395D6Ae7c78e0a00f932BC617f93d02D",
+      "outcome": "filled",
+      "absentSlots": [],
+      "openedAt": 1797840178,
+      "bidDeadline": 1797841059,
+      "settledAt": 1797840239,
+      "settledBlock": 149733312,
+      "txs": {
+        "open": "0xa2c1a56dadbf4b2a6355434fd0230660e603d083b139b35f05e2d76af264ca76",
+        "bids": [
+          {
+            "slot": 1,
+            "tx": "0x304a35ac047390ca1205f144c275665d31d6521d9c392924fe6d7ec30bae6482"
+          },
+          {
+            "slot": 2,
+            "tx": "0x6900d10d633d4868436bc95f6fe7dea2fe9fdacab179241124d7e8deb3bcdd7b"
+          },
+          {
+            "slot": 3,
+            "tx": "0xc81e4a7e27510cab1efd5ca1a792aee719989e22fa3f9f5e6ccd64f546bc1c37"
+          }
+        ],
+        "close": "0x389d9f54666a8f57789e60001b410a0abaea56f6c81cc5515e2d9ffd961dc7a0",
+        "settle": "0x26d83cf1fe5337337f3a61617ba975b31155c3a7aaaf355bb1b3de8c71eefe4d"
+      }
+    },
+    {
+      "scenario": "nofill",
+      "chainId": 97,
+      "contract": "0x39d03eB641ff5a7Cf3DfA3613a946c891C58F1d7",
+      "orderId": "1",
+      "merchant": "0x11C11831098C82C896C879b22D3A31262C803d67",
+      "dealers": [
+        "0x932882AE42b9cC79Ae190AB105Bb99974e6072f7",
+        "0xCf61EF35395D6Ae7c78e0a00f932BC617f93d02D",
+        "0xA590290F24CfF0099f91D33E965c2f534993D949"
+      ],
+      "winner": 0,
+      "winningDealer": null,
+      "outcome": "no-fill",
+      "absentSlots": [
+        3
+      ],
+      "openedAt": 1797840088,
+      "bidDeadline": 1797840365,
+      "settledAt": 1797840374,
+      "settledBlock": 149733612,
+      "txs": {
+        "open": "0xa73b8055ef4fb7961ecd538700c2ac886e6c9b3f91ef9ca6d46dfa8c13c7dbfc",
+        "bids": [
+          {
+            "slot": 1,
+            "tx": "0xe5c698de28401935db7c51ec07ffad7f47f9b7fb9aeb61d1095b76ccb5efd558"
+          },
+          {
+            "slot": 2,
+            "tx": "0x9736954dd32fb2cf47e12f499a075560f1e933f7dbb75766915b6daf31321b7c"
+          }
+        ],
+        "close": "0xd1d8f09fc7168d0d62f955e8ae44d1ef5f2d13a9669a8b986c0e9318c3b9200e",
+        "settle": "0xef4240f6b3190f8e44d5e99f2e6cbabd7d912c1e415b6a5dc79853a4650381cd"
+      }
+    }
+  ]
+}

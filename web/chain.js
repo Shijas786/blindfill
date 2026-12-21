@@ -1,0 +1,693 @@
+// BlindFill chain adapter for the web UI and the Node scripts. Chain 97 only.
+import {
+  AbiCoder,
+  BrowserProvider,
+  Contract,
+  Interface,
+  JsonRpcProvider,
+  ZeroHash,
+  getAddress,
+  isAddress,
+  keccak256,
+} from 'ethers'
+import { ZamaSDK, bscTestnet } from '@zama-fhe/sdk'
+import { createConfig } from '@zama-fhe/sdk/ethers'
+import evidence from './evidence.json' with { type: 'json' }
+
+export const CHAIN_ID = 97
+export const RPC_URL = 'https://bsc-testnet-rpc.publicnode.com'
+export const EXPLORER = 'https://testnet.bscscan.com'
+export const KMS_VERIFIER = '0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB'
+export const LOT_EUR_CENTS = 10_000n
+export const STAGES = ['None', 'Open', 'Closed', 'Filled', 'NoFill', 'Expired']
+
+export const BLINDFILL_ABI = [
+  'function LOT_EUR_CENTS() view returns (uint64)',
+  'function SLOTS() view returns (uint8)',
+  'function MIN_WINDOW() view returns (uint48)',
+  'function MAX_WINDOW() view returns (uint48)',
+  'function SETTLE_GRACE() view returns (uint48)',
+  'function eur() view returns (address)',
+  'function usd() view returns (address)',
+  'function orderCount() view returns (uint256)',
+  'function order(uint256 id) view returns (tuple(address merchant, uint48 bidDeadline, uint48 closedAt, uint8 stage, uint8 bids, uint8 winner, address[3] dealers, uint48[3] bidAt, bytes32 maxPrice, bytes32 budget, bytes32 cap, bytes32 price, bytes32 result, bytes32 delivered, bytes32 paid, bytes32 change))',
+  'function quote(uint256 id, uint8 slot) view returns (tuple(bytes32 ask, bytes32 funded, bytes32 eligible, bytes32 refund))',
+  'function open(address[3] dealers, uint48 bidDeadline, bytes32 maxPrice, bytes proof) returns (uint256 id)',
+  'function bid(uint256 id, bytes32 ask, bytes proof)',
+  'function close(uint256 id)',
+  'function settle(uint256 id, uint8 winner, bytes decryptionProof)',
+  'function expire(uint256 id)',
+  'event Opened(uint256 indexed id, address indexed merchant, address[3] dealers, uint48 bidDeadline)',
+  'event Bid(uint256 indexed id, uint8 indexed slot, address indexed dealer)',
+  'event Closed(uint256 indexed id, bytes32 result, uint8 bids)',
+  'event Settled(uint256 indexed id, uint8 winner, address dealer)',
+  'event Expired(uint256 indexed id)',
+  'error InvalidTerms()',
+  'error Unauthorized()',
+  'error WrongStage()',
+  'error LateBid()',
+  'error AlreadyBid()',
+  'error TooEarly()',
+  'error InvalidResult()',
+  'error InvalidKMSSignatures()',
+  'error SenderNotAllowedToUseHandle(bytes32 handle, address sender)',
+  'error NotOperator()',
+  'error HandleNotAllowed()',
+]
+
+export const TOKEN_ABI = [
+  'function name() view returns (string)',
+  'function symbol() view returns (string)',
+  'function decimals() view returns (uint8)',
+  'function totalSupply() view returns (uint64)',
+  'function FAUCET_CAP() view returns (uint64)',
+  'function faucet(uint64 amount)',
+  'function setOperator(address operator, uint48 until)',
+  'function isOperator(address holder, address spender) view returns (bool)',
+  'function confidentialBalanceOf(address account) view returns (bytes32)',
+  'event Minted(address indexed to, uint64 amount)',
+  'event OperatorSet(address indexed holder, address indexed operator, uint48 until)',
+  'event ConfidentialTransfer(address indexed from, address indexed to, bytes32 moved)',
+  'error InvalidAmount()',
+  'error InvalidReceiver()',
+  'error NotOperator()',
+  'error HandleNotAllowed()',
+]
+
+const KMS_ABI = [
+  'function verifyDecryptionEIP712KMSSignatures(bytes32[] handles, bytes decryptedResult, bytes decryptionProof) returns (bool)',
+]
+
+const blindFillInterface = new Interface(BLINDFILL_ABI)
+const tokenInterface = new Interface(TOKEN_ABI)
+const coder = AbiCoder.defaultAbiCoder()
+
+const FRIENDLY = {
+  InvalidTerms: 'Invalid order terms.',
+  Unauthorized: 'This wallet is not one of the order’s dealers.',
+  WrongStage: 'The order is not in the right stage for this action.',
+  LateBid: 'The bidding window has closed.',
+  AlreadyBid: 'This dealer already bid on this order.',
+  TooEarly: 'Too early: wait for all dealers or the deadline.',
+  InvalidResult: 'Invalid settlement result.',
+  NotOperator: 'Authorize BlindFill on the test token first.',
+  HandleNotAllowed: 'Encrypted value is not usable by this sender.',
+  InvalidAmount: 'Faucet amount must be between 1 and the cap.',
+  InvalidReceiver: 'Invalid receiver.',
+  InvalidKMSSignatures: 'The decryption proof does not match this order.',
+  SenderNotAllowedToUseHandle: 'Encrypted input was not made for this sender.',
+}
+
+// ---------------------------------------------------------------- deployment
+
+export function getDeployment() {
+  const d = evidence.deployment
+  return d ? structuredClone(d) : null
+}
+
+export function explorerTx(hash) {
+  return `${EXPLORER}/tx/${hash}`
+}
+
+export function explorerAddress(address) {
+  return `${EXPLORER}/address/${address}`
+}
+
+/** Public settlement records, or [] before the first deployment. */
+export async function getEvidence() {
+  if (!evidence.deployment) return []
+  return structuredClone(evidence.records ?? [])
+}
+
+export function readProvider(rpc = RPC_URL) {
+  return new JsonRpcProvider(rpc, CHAIN_ID, { staticNetwork: true, batchMaxCount: 1 })
+}
+
+/**
+ * Asks the node for its chain id. A staticNetwork provider never does this on
+ * its own, so callers must check before trusting any read.
+ */
+export async function assertChain(provider) {
+  const id = BigInt(await provider.send('eth_chainId', []))
+  if (id !== BigInt(CHAIN_ID)) throw new Error('RPC is not BSC testnet (97).')
+}
+
+export async function checkedProvider(rpc = RPC_URL) {
+  const provider = readProvider(rpc)
+  try {
+    await assertChain(provider)
+    return provider
+  } catch (error) {
+    provider.destroy()
+    throw error
+  }
+}
+// ----------------------------------------------------------------- shared FHE
+
+export function makeClient(signer, relayer) {
+  return new ZamaSDK(createConfig({ signer, chains: [bscTestnet], relayers: { [CHAIN_ID]: relayer } }))
+}
+
+export function toCents(value) {
+  const n = BigInt(value)
+  if (n < 0n || n >= 2n ** 64n) throw new Error('Amount out of range.')
+  return n
+}
+
+export async function encryptAmount(sdk, contractAddress, userAddress, cents) {
+  const { encryptedValues, inputProof } = await sdk.encrypt({
+    contractAddress,
+    userAddress,
+    values: [{ type: 'euint64', value: toCents(cents) }],
+  })
+  return [encryptedValues[0], inputProof]
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/** Public decryption of the order's winner slot, retried while the coprocessor catches up. */
+export async function decryptWinner(sdk, handle, { attempts = 36, delayMs = 5000, onStatus } = {}) {
+  if (!handle || handle === ZeroHash) throw new Error('Order is not closed yet.')
+  let last
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const { abiEncodedClearValues, decryptionProof } = await sdk.decryption.decryptPublicValues([handle])
+      const [winner] = coder.decode(['uint8'], abiEncodedClearValues)
+      return { winner: Number(winner), proof: decryptionProof }
+    } catch (e) {
+      last = e
+      onStatus?.(`Waiting for the public result (${i + 1}/${attempts})`)
+      await sleep(delayMs)
+    }
+  }
+  throw new Error('Public decryption is not available yet: ' + errorMessage(last))
+}
+
+export function errorMessage(error) {
+  for (let e = error; e; e = e.cause) {
+    const data = e.data ?? e.info?.error?.data ?? e.error?.data
+    if (typeof data === 'string' && data.length >= 10) {
+      for (const iface of [blindFillInterface, tokenInterface]) {
+        try {
+          const parsed = iface.parseError(data)
+          if (parsed) return FRIENDLY[parsed.name] ?? parsed.name
+        } catch {}
+      }
+    }
+    if (e.revert?.name) return FRIENDLY[e.revert.name] ?? e.revert.name
+    if (e.code === 'ACTION_REJECTED' || e.code === 4001) return 'Request rejected in the wallet.'
+  }
+  const text = String(error?.shortMessage || error?.reason || error?.message || 'Request failed')
+  return text.slice(0, 240)
+}
+
+// --------------------------------------------------------- read-only verify
+
+function check(checks, label, ok) {
+  checks.push({ label, ok: Boolean(ok) })
+  if (!ok) throw new Error(label)
+}
+
+function sameAddress(a, b) {
+  return isAddress(a) && isAddress(b) && getAddress(a) === getAddress(b)
+}
+
+/**
+ * Independently re-checks a public settlement record against BSC testnet.
+ * Read-only: no wallet, no keys, no writes. Never throws.
+ */
+export async function verifyEvidence(record, { rpc = RPC_URL } = {}) {
+  const checks = []
+  const provider = readProvider(rpc)
+  try {
+    const d = evidence.deployment
+    check(checks, 'Deployment is published', d)
+    check(checks, 'Record is for BSC testnet (97)', record?.chainId === CHAIN_ID)
+    check(checks, 'Record targets the published contract', sameAddress(record?.contract, d.blindFill))
+    let rpcChain = null
+    try {
+      rpcChain = BigInt(await provider.send('eth_chainId', []))
+    } catch {}
+    check(checks, 'RPC is BSC testnet (97)', rpcChain === BigInt(CHAIN_ID))
+
+    const fill = new Contract(d.blindFill, BLINDFILL_ABI, provider)
+    const [code, eur, usd] = await Promise.all([provider.getCode(d.blindFill), fill.eur(), fill.usd()])
+    check(checks, 'Contract runtime code matches pinned hash', keccak256(code) === d.runtimeHash)
+    check(checks, 'Contract is bound to the published demo tokens', sameAddress(eur, d.eur) && sameAddress(usd, d.usd))
+
+    const id = BigInt(record.orderId)
+    const o = await fill.order(id)
+    check(checks, 'Order merchant matches', sameAddress(o.merchant, record.merchant))
+    check(
+      checks,
+      'Order dealers match',
+      Array.isArray(record.dealers) && record.dealers.length === 3 && record.dealers.every((a, i) => sameAddress(a, o.dealers[i])),
+    )
+    const winner = record.winner
+    check(checks, 'Record winner is slot 0-3', Number.isInteger(winner) && winner >= 0 && winner <= 3)
+    const stage = STAGES[Number(o.stage)]
+    check(checks, 'Order is settled on chain', stage === 'Filled' || stage === 'NoFill')
+    check(checks, 'On-chain winner matches record', Number(o.winner) === winner)
+    check(checks, 'Outcome matches winner', (winner === 0) === (stage === 'NoFill'))
+    check(checks, 'Record outcome matches', record.outcome === (winner ? 'filled' : 'no-fill'))
+    check(
+      checks,
+      'Record winning dealer matches',
+      winner ? sameAddress(record.winningDealer, o.dealers[winner - 1]) : record.winningDealer === null,
+    )
+
+    const bidSlots = [1, 2, 3].filter((s) => Number(o.bidAt[s - 1]) !== 0)
+    const absent = [1, 2, 3].filter((s) => !bidSlots.includes(s))
+    const bids = record.txs?.bids
+    const listed = Array.isArray(bids) ? bids.map((b) => b?.slot) : []
+    check(checks, 'On-chain bid count matches bid slots', Number(o.bids) === bidSlots.length)
+    check(
+      checks,
+      'Record lists each on-chain bid exactly once',
+      Array.isArray(bids) &&
+        listed.length === bidSlots.length &&
+        listed.every(Number.isInteger) &&
+        new Set(listed).size === listed.length &&
+        bidSlots.every((s) => listed.includes(s)) &&
+        new Set(bids.map((b) => String(b.tx).toLowerCase())).size === bids.length,
+    )
+    check(
+      checks,
+      'Record absent slots match',
+      Array.isArray(record.absentSlots) &&
+        record.absentSlots.length === absent.length &&
+        record.absentSlots.every((s, i) => s === absent[i]),
+    )
+    check(checks, 'Winner placed a bid', winner === 0 || bidSlots.includes(winner))
+
+    const [openTx, openReceipt] = await Promise.all([
+      provider.getTransaction(record.txs.open),
+      provider.getTransactionReceipt(record.txs.open),
+    ])
+    check(checks, 'Open transaction succeeded', openReceipt?.status === 1 && sameAddress(openTx?.to, d.blindFill))
+    check(checks, 'Merchant sent the open transaction', sameAddress(openTx.from, record.merchant))
+    const opened = parseLogs(openReceipt, d.blindFill).find((l) => l.name === 'Opened')
+    check(
+      checks,
+      'Open created this order id',
+      opened && opened.args.id === id && sameAddress(opened.args.merchant, o.merchant) && Number(opened.args.bidDeadline) === Number(o.bidDeadline),
+    )
+    const openBlock = await provider.getBlock(openReceipt.blockNumber)
+    check(
+      checks,
+      'Open time and bid deadline match',
+      openBlock && record.openedAt === openBlock.timestamp && record.bidDeadline === Number(o.bidDeadline),
+    )
+
+    const [closeTx, closeReceipt] = await Promise.all([
+      provider.getTransaction(record.txs.close),
+      provider.getTransactionReceipt(record.txs.close),
+    ])
+    check(checks, 'Close transaction succeeded', closeReceipt?.status === 1 && sameAddress(closeTx?.to, d.blindFill))
+    const closed = parseLogs(closeReceipt, d.blindFill).find((l) => l.name === 'Closed')
+    check(
+      checks,
+      'Close published the result handle',
+      closed?.args.id === id && closed.args.result === o.result && Number(closed.args.bids) === bidSlots.length,
+    )
+    const closeBlock = await provider.getBlock(closeReceipt.blockNumber)
+    check(checks, 'Close time matches', closeBlock && Number(o.closedAt) === closeBlock.timestamp)
+
+    for (const b of bids) {
+      const [tx, receipt] = await Promise.all([provider.getTransaction(b.tx), provider.getTransactionReceipt(b.tx)])
+      const ev = receipt && parseLogs(receipt, d.blindFill).find((l) => l.name === 'Bid')
+      check(
+        checks,
+        `Bid in slot ${b.slot} was sent by its dealer`,
+        receipt?.status === 1 &&
+          sameAddress(tx?.to, d.blindFill) &&
+          ev?.args.id === id &&
+          Number(ev.args.slot) === b.slot &&
+          sameAddress(ev.args.dealer, o.dealers[b.slot - 1]) &&
+          sameAddress(tx.from, o.dealers[b.slot - 1]),
+      )
+      const block = await provider.getBlock(receipt.blockNumber)
+      check(
+        checks,
+        `Bid in slot ${b.slot} block and time match`,
+        block &&
+          receipt.blockNumber >= openReceipt.blockNumber &&
+          receipt.blockNumber <= closeReceipt.blockNumber &&
+          block.timestamp === Number(o.bidAt[b.slot - 1]) &&
+          block.timestamp < Number(o.bidDeadline),
+      )
+    }
+
+    const [settleTx, settleReceipt] = await Promise.all([
+      provider.getTransaction(record.txs.settle),
+      provider.getTransactionReceipt(record.txs.settle),
+    ])
+    check(checks, 'Settle transaction succeeded', settleReceipt?.status === 1 && sameAddress(settleTx?.to, d.blindFill))
+    const call = fill.interface.decodeFunctionData('settle', settleTx.data)
+    check(checks, 'Settle call is for this order and winner', call.id === id && Number(call.winner) === winner)
+    const settled = parseLogs(settleReceipt, d.blindFill).find((l) => l.name === 'Settled')
+    check(
+      checks,
+      'Settled event matches',
+      settled?.args.id === id &&
+        Number(settled.args.winner) === winner &&
+        (winner === 0 ? settled.args.dealer === '0x0000000000000000000000000000000000000000' : sameAddress(settled.args.dealer, o.dealers[winner - 1])),
+    )
+    const settleBlock = await provider.getBlock(settleReceipt.blockNumber)
+    check(
+      checks,
+      'Settle block and time match',
+      settleBlock && record.settledBlock === settleReceipt.blockNumber && record.settledAt === settleBlock.timestamp,
+    )
+    const blocks = [openReceipt.blockNumber, closeReceipt.blockNumber, settleReceipt.blockNumber]
+    check(checks, 'Open, close and settle are in order', blocks[0] <= blocks[1] && blocks[1] <= blocks[2])
+    const kms = new Contract(KMS_VERIFIER, KMS_ABI, provider)
+    let signed = false
+    try {
+      signed = await kms.verifyDecryptionEIP712KMSSignatures.staticCall(
+        [o.result],
+        coder.encode(['uint8'], [winner]),
+        call.decryptionProof,
+      )
+    } catch {}
+    check(checks, 'Zama KMS signatures prove the winner slot', signed === true)
+
+    return { ok: true, orderId: String(id), winner, outcome: winner ? 'filled' : 'no-fill', block: settleReceipt.blockNumber, checks }
+  } catch (error) {
+    const failed = checks.find((c) => !c.ok)
+    return {
+      ok: false,
+      orderId: record?.orderId != null ? String(record.orderId) : null,
+      winner: record?.winner ?? null,
+      outcome: null,
+      checks,
+      error: failed ? `Check failed: ${failed.label}` : errorMessage(error),
+    }
+  } finally {
+    provider.destroy()
+  }
+}
+
+function parseLogs(receipt, address) {
+  return receipt.logs
+    .filter((l) => sameAddress(l.address, address))
+    .map((l) => {
+      try {
+        return blindFillInterface.parseLog(l)
+      } catch {
+        return null
+      }
+    })
+    .filter(Boolean)
+}
+
+// ------------------------------------------------------ injected wallet (live)
+
+const session = { ethereum: null, provider: null, signer: null, address: null, sdk: null, listeners: new Set() }
+
+function requireDeployment() {
+  const d = evidence.deployment
+  if (!d) throw new Error('BlindFill is not deployed yet.')
+  return d
+}
+
+function requireSession() {
+  if (!session.signer) throw new Error('Connect a wallet first.')
+  return session
+}
+
+async function ensureChain(ethereum) {
+  const current = Number(await ethereum.request({ method: 'eth_chainId' }))
+  if (current === CHAIN_ID) return
+  try {
+    await ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x61' }] })
+  } catch (error) {
+    if (error?.code !== 4902) throw error
+    await ethereum.request({
+      method: 'wallet_addEthereumChain',
+      params: [
+        {
+          chainId: '0x61',
+          chainName: 'BNB Smart Chain Testnet',
+          nativeCurrency: { name: 'Test BNB', symbol: 'tBNB', decimals: 18 },
+          rpcUrls: ['https://bsc-testnet-rpc.publicnode.com'],
+          blockExplorerUrls: [EXPLORER],
+        },
+      ],
+    })
+  }
+}
+
+function emitChange() {
+  for (const fn of session.listeners) fn({ address: session.address })
+}
+
+function resetSession() {
+  try {
+    session.sdk?.dispose()
+  } catch {}
+  session.sdk = null
+  session.signer = null
+  session.provider = null
+  session.address = null
+}
+
+const onAccounts = () => {
+  resetSession()
+  emitChange()
+}
+
+export function hasInjectedWallet() {
+  return Boolean(globalThis.window?.ethereum)
+}
+
+/** Subscribe to wallet account/chain changes. Returns an unsubscribe function. */
+export function onWalletChange(fn) {
+  session.listeners.add(fn)
+  return () => session.listeners.delete(fn)
+}
+
+export async function connectWallet(ethereum = globalThis.window?.ethereum) {
+  if (!ethereum) throw new Error('No injected wallet found.')
+  await ethereum.request({ method: 'eth_requestAccounts' })
+  await ensureChain(ethereum)
+  if (BigInt(await ethereum.request({ method: 'eth_chainId' })) !== BigInt(CHAIN_ID)) {
+    throw new Error('Switch the wallet to BSC testnet (97).')
+  }
+  const provider = new BrowserProvider(ethereum)
+  resetSession()
+  const { web } = await import('@zama-fhe/sdk/web')
+  session.ethereum?.removeListener?.('accountsChanged', onAccounts)
+  session.ethereum?.removeListener?.('chainChanged', onAccounts)
+  session.ethereum = ethereum
+  session.provider = provider
+  session.signer = await provider.getSigner()
+  session.address = getAddress(await session.signer.getAddress())
+  session.sdk = makeClient(session.signer, web({ offloadEncrypt: false }))
+  ethereum.on?.('accountsChanged', onAccounts)
+  ethereum.on?.('chainChanged', onAccounts)
+  return { address: session.address, chainId: CHAIN_ID }
+}
+
+export function disconnectWallet() {
+  session.ethereum?.removeListener?.('accountsChanged', onAccounts)
+  session.ethereum?.removeListener?.('chainChanged', onAccounts)
+  session.ethereum = null
+  resetSession()
+  emitChange()
+}
+
+export function connectedAddress() {
+  return session.address
+}
+
+function contracts(runner) {
+  const d = requireDeployment()
+  return {
+    d,
+    fill: new Contract(d.blindFill, BLINDFILL_ABI, runner),
+    eur: new Contract(d.eur, TOKEN_ABI, runner),
+    usd: new Contract(d.usd, TOKEN_ABI, runner),
+  }
+}
+
+async function send(promise, onStatus) {
+  let tx
+  try {
+    tx = await promise
+    onStatus?.(`Submitted ${tx.hash}`)
+    const receipt = await tx.wait()
+    if (receipt.status !== 1) throw new Error('Transaction reverted.')
+    return receipt
+  } catch (error) {
+    throw new Error(errorMessage(error))
+  }
+}
+
+function asset(name) {
+  if (name !== 'eur' && name !== 'usd') throw new Error('Asset must be "eur" or "usd".')
+  return name
+}
+
+/** Mint public test balance (cents) of the demo EUR or USD token to the connected wallet. */
+export async function claimTestFunds(name, cents, { onStatus } = {}) {
+  const { signer } = requireSession()
+  const token = contracts(signer)[asset(name)]
+  const receipt = await send(token.faucet(toCents(cents)), onStatus)
+  return { hash: receipt.hash }
+}
+
+/** Let BlindFill pull the connected wallet's demo token until `seconds` from now. */
+export async function authorize(name, { seconds = 86_400, onStatus } = {}) {
+  const { signer } = requireSession()
+  const c = contracts(signer)
+  const until = Math.floor(Date.now() / 1000) + Number(seconds)
+  const receipt = await send(c[asset(name)].setOperator(c.d.blindFill, until), onStatus)
+  return { hash: receipt.hash, until }
+}
+
+export async function revoke(name, { onStatus } = {}) {
+  const { signer } = requireSession()
+  const c = contracts(signer)
+  const receipt = await send(c[asset(name)].setOperator(c.d.blindFill, 0), onStatus)
+  return { hash: receipt.hash }
+}
+
+export async function isAuthorized(name, address = session.address) {
+  const provider = await checkedProvider()
+  try {
+    const c = contracts(provider)
+    return await c[asset(name)].isOperator(address, c.d.blindFill)
+  } finally {
+    provider.destroy()
+  }
+}
+
+/** Merchant: lock an encrypted maximum price (USD cents) for one 100 EUR lot. */
+export async function openOrder({ dealers, maxPriceCents, windowSeconds = 900, onStatus } = {}) {
+  const { signer, sdk, address } = requireSession()
+  const c = contracts(signer)
+  const list = (dealers ?? []).map((a) => getAddress(a))
+  if (list.length !== 3 || new Set(list).size !== 3) throw new Error('Enter three distinct dealer addresses.')
+  if (list.includes(address)) throw new Error('The merchant cannot be a dealer.')
+  if (!(await c.usd.isOperator(address, c.d.blindFill))) throw new Error(FRIENDLY.NotOperator)
+  const latest = await signer.provider.getBlock('latest')
+  const deadline = Number(latest.timestamp) + Number(windowSeconds)
+  onStatus?.('Encrypting the maximum price locally')
+  const [handle, proof] = await encryptAmount(sdk, c.d.blindFill, address, maxPriceCents)
+  const receipt = await send(c.fill.open(list, deadline, handle, proof), onStatus)
+  const opened = parseLogs(receipt, c.d.blindFill).find((l) => l.name === 'Opened')
+  return { hash: receipt.hash, orderId: String(opened.args.id), bidDeadline: deadline }
+}
+
+/** Dealer: post one encrypted ask (USD cents) and fund the 100 EUR lot. */
+export async function placeBid(orderId, askCents, { onStatus } = {}) {
+  const { signer, sdk, address } = requireSession()
+  const c = contracts(signer)
+  if (!(await c.eur.isOperator(address, c.d.blindFill))) throw new Error(FRIENDLY.NotOperator)
+  onStatus?.('Encrypting the ask locally')
+  const [handle, proof] = await encryptAmount(sdk, c.d.blindFill, address, askCents)
+  const receipt = await send(c.fill.bid(BigInt(orderId), handle, proof), onStatus)
+  return { hash: receipt.hash }
+}
+
+export async function closeOrder(orderId, { onStatus } = {}) {
+  const { signer } = requireSession()
+  const receipt = await send(contracts(signer).fill.close(BigInt(orderId)), onStatus)
+  return { hash: receipt.hash }
+}
+
+/** Anyone: fetch the KMS-signed winner slot and settle both legs on chain. */
+export async function settleOrder(orderId, { onStatus } = {}) {
+  const { signer, sdk } = requireSession()
+  const { fill } = contracts(signer)
+  const o = await fill.order(BigInt(orderId))
+  if (STAGES[Number(o.stage)] !== 'Closed') throw new Error(FRIENDLY.WrongStage)
+  const { winner, proof } = await decryptWinner(sdk, o.result, { onStatus })
+  const receipt = await send(fill.settle(BigInt(orderId), winner, proof), onStatus)
+  return { hash: receipt.hash, winner }
+}
+
+export async function expireOrder(orderId, { onStatus } = {}) {
+  const { signer } = requireSession()
+  const receipt = await send(contracts(signer).fill.expire(BigInt(orderId)), onStatus)
+  return { hash: receipt.hash }
+}
+
+/** Public view of an order. Works without a wallet. */
+export async function readOrder(orderId, { rpc = RPC_URL } = {}) {
+  const provider = await checkedProvider(rpc)
+  try {
+    const { fill } = contracts(provider)
+    const o = await fill.order(BigInt(orderId))
+    if (Number(o.stage) === 0) return null
+    const me = session.address
+    const slot = me ? o.dealers.findIndex((a) => sameAddress(a, me)) + 1 : 0
+    return {
+      orderId: String(orderId),
+      stage: STAGES[Number(o.stage)],
+      merchant: o.merchant,
+      dealers: [...o.dealers],
+      bidAt: o.bidAt.map(Number),
+      bids: Number(o.bids),
+      bidDeadline: Number(o.bidDeadline),
+      closedAt: Number(o.closedAt),
+      winner: Number(o.stage) >= 3 ? Number(o.winner) : null,
+      role: me && sameAddress(o.merchant, me) ? 'merchant' : slot ? `dealer${slot}` : 'observer',
+    }
+  } finally {
+    provider.destroy()
+  }
+}
+
+async function decryptHandles(entries) {
+  const { sdk } = requireSession()
+  const live = entries.filter(([, h, c]) => h && h !== ZeroHash && c)
+  if (!live.length) return {}
+  const clear = await sdk.decryption.decryptValues(live.map(([, h, c]) => ({ encryptedValue: h, contractAddress: c })))
+  return Object.fromEntries(live.map(([k, h]) => [k, BigInt(clear[h])]))
+}
+
+/** Private receipt for the connected wallet (asks for a decryption signature). Values in cents. */
+export async function readMyReceipt(orderId) {
+  const { address, signer } = requireSession()
+  const { d, fill } = contracts(signer)
+  const id = BigInt(orderId)
+  const o = await fill.order(id)
+  const at = d.blindFill
+  if (sameAddress(o.merchant, address)) {
+    const settled = Number(o.stage) >= 3
+    const values = await decryptHandles([
+      ['maxPrice', o.maxPrice, at],
+      ['budget', o.budget, at],
+      ['price', Number(o.winner) > 0 ? o.price : null, at],
+      ['delivered', settled ? o.delivered : null, at],
+      ['change', settled ? o.change : null, at],
+    ])
+    return { role: 'merchant', ...values }
+  }
+  const slot = o.dealers.findIndex((a) => sameAddress(a, address)) + 1
+  if (!slot) return { role: 'observer' }
+  const q = await fill.quote(id, slot)
+  const won = Number(o.stage) === 3 && Number(o.winner) === slot
+  const values = await decryptHandles([
+    ['ask', q.ask, at],
+    ['funded', q.funded, at],
+    ['refund', q.refund, at],
+    ['price', won ? o.price : null, at],
+    ['paid', won ? o.paid : null, at],
+  ])
+  return { role: `dealer${slot}`, won, ...values }
+}
+
+/** Decrypts the connected wallet's demo EUR and USD balances (cents). */
+export async function readMyBalances() {
+  const { address, signer } = requireSession()
+  const c = contracts(signer)
+  const [e, u] = await Promise.all([c.eur.confidentialBalanceOf(address), c.usd.confidentialBalanceOf(address)])
+  const values = await decryptHandles([
+    ['eur', e, c.d.eur],
+    ['usd', u, c.d.usd],
+  ])
+  return { eur: values.eur ?? 0n, usd: values.usd ?? 0n }
+}
