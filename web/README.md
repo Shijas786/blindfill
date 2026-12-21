@@ -6,15 +6,18 @@ Vite root is this folder (`vite.config.js` at the repo root). Plain ES modules, 
 ```
 index.html          markup for both views (hash routes #/practice and #/receipts)
 styles/main.css     all styles; respects prefers-reduced-motion and forced colors
-js/main.js          router, mark and illustration mounting
+js/main.js          router, mark and illustration mounting, header wallet button
+js/wallet.js        wallet connection controller (Reown modal or injected fallback) and the header button (tested)
 js/practice.js      the practice board (local simulation, never touches a chain)
 js/auction.js       pure matching, settlement, ledger, permitted views (tested)
 js/money.js         integer-cent parsing and formatting (tested)
 js/evidence.js      validation and normalization of chain evidence (tested); lazy-imports ../chain.js
 js/receipts.js      Onchain receipts view and the live wallet desk
 js/art.js           envelope, mark, barcode and tier illustrations
-chain.js            chain adapter, owned by the chain process (do not edit here)
-evidence.json       published deployment and settlement records, owned by the chain process
+chain.js            chain adapter: evidence, verification, wallet session and transactions
+reown.js            Reown AppKit setup (EthersAdapter, BSC testnet only), lazy-loaded on Connect wallet
+evidence.json       published deployment and settlement records (written by npm run export)
+public/icon.svg     app icon served at /blindfill/icon.svg for wallet metadata
 fonts/              Geist and Geist Mono variable fonts (Vercel, SIL OFL 1.1, see fonts/OFL.txt)
 public/fonts/OFL.txt  the same license, copied as-is into the build for the footer link
 tests/              node:test suites for logic, markup ids and the published evidence
@@ -32,6 +35,24 @@ fresh hidden cap; sealed rival prices, funding and the cap are never rendered, a
 caption, receipt line or role view contains them. Practice is labelled a simulation everywhere: the hidden numbers live
 in the tab's memory and nothing is encrypted.
 
+## Wallet connection
+
+The header **Connect wallet** button (every route) and the Live desk **Connect wallet** button share one controller
+(`js/wallet.js`). Nothing connects on page load: the controller loads `reown.js` and `chain.js` only on the first click.
+
+- With `VITE_REOWN_PROJECT_ID` set at build time (`import.meta.env`; CI and Pages pass `vars.VITE_REOWN_PROJECT_ID`),
+  a click creates the Reown AppKit modal once: WalletConnect QR, mobile wallet links and injected/EIP-6963 wallets,
+  BSC testnet (97) only, light theme with the cobalt accent. Swaps, onramp, email and social login, embedded mode and
+  analytics are off. A saved Reown session is restored on that click without reopening the modal.
+- The connected account is bound to `chain.js` with `connectWallet(provider, { requestAccounts: false })`, which reads
+  `eth_accounts` instead of `eth_requestAccounts`, so an approved WalletConnect session never prompts twice.
+- Closing the modal without connecting leaves the button ready to retry. Reown account changes rebind without a prompt; a
+  network change away from 97 asks the user to press Connect wallet again, which switches back.
+- Once connected, the header shows the short address. Clicking it opens Onchain receipts and focuses the Live desk,
+  whose **Disconnect** button ends both the Reown session and the adapter session.
+- Without a project id (a local checkout), Connect wallet uses the injected browser wallet with `eth_requestAccounts`,
+  as before. With neither, it explains that no wallet is available.
+
 ## Chain adapter contract
 
 `js/evidence.js` loads `../chain.js` with a dynamic import, so Practice never downloads ethers or the FHE SDK.
@@ -42,10 +63,10 @@ The receipts view uses these exports and degrades gracefully when one is missing
   absentSlots, openedAt, bidDeadline, settledAt (unix seconds), settledBlock, txs: { open, bids: [{ slot, tx }], close, settle } }`
 - `verifyEvidence(record): Promise<{ ok, checks: [{ label, ok }], error?, block? }>`, read-only, never throws.
 - `getDeployment(): { blindFill, eur, usd, deployer, block, runtimeHash, compiler, txs } | null`
-- Live desk (shown only when a deployment exists and the function is exported): `connectWallet`, `disconnectWallet`,
+- Live desk (shown only when a deployment exists and the function is exported): `connectWallet(provider?, { requestAccounts? })`, `disconnectWallet`,
   `connectedAddress`, `hasInjectedWallet`, `onWalletChange`, `claimTestFunds`, `authorize`, `revoke`, `readOrder`,
   `placeBid`, `closeOrder`, `settleOrder`, `expireOrder`, `openOrder`, `readMyReceipt`, `readMyBalances`, `errorMessage`.
-  Find an order (`readOrder`) is public and also shown without an injected wallet or before connecting; every write and
+  Find an order (`readOrder`) is public and also shown without a wallet or before connecting; every write and
   decrypt action stays hidden and guarded until a wallet is connected.
 - Transactions wait through `send()`: a wallet speed-up (ethers `TRANSACTION_REPLACED`, reason `repriced`) is accepted
   only when the replacement is the same call from the same sender and nonce and its receipt succeeded.

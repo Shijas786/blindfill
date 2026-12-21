@@ -2,12 +2,28 @@ import { $, $$ } from './dom.js';
 import { MARK, tierArt } from './art.js';
 import { initPractice } from './practice.js';
 import { initReceipts } from './receipts.js';
+import { loadAdapter } from './evidence.js';
+import { createWallet, mountWalletButton } from './wallet.js';
 
 for (const slot of $$('[data-mark]')) slot.innerHTML = MARK;
 for (const slot of $$('[data-tier-art]')) slot.innerHTML = tierArt(slot.dataset.tierArt);
 
 initPractice();
-const receipts = initReceipts();
+const wallet = createWallet({
+  projectId: import.meta.env.VITE_REOWN_PROJECT_ID ?? '',
+  loadChain: loadAdapter,
+  loadModal: () => import('../reown.js'),
+});
+const receipts = initReceipts(wallet);
+mountWalletButton(wallet, {
+  button: $('#wallet-btn'),
+  label: $('#wallet-label'),
+  message: $('#wallet-msg'),
+  onReveal: () => {
+    if (!location.hash.startsWith('#/receipts')) location.hash = '#/receipts';
+    receipts.revealLive();
+  },
+});
 
 const TITLES = {
   practice: 'BlindFill \u2014 Can you beat a price you can\u2019t see?',

@@ -106,7 +106,7 @@ kbd { font: 500 10.5px/1 var(--mono); padding: 2px 4px; margin-right: 2px; borde
 .primary-nav a[aria-current="page"] .num { color: var(--cobalt); }
 .primary-nav a[aria-current="page"]::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: -13px; height: 3px; background: var(--cobalt); }
 
-.tools { display: flex; align-items: center; gap: 8px; justify-self: end; }
+.tools { position: relative; display: flex; align-items: center; gap: 8px; justify-self: end; }
 .network {
   display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 11px;
   border: 1px solid var(--hair-2); border-radius: 2px; background: transparent;
@@ -114,6 +114,25 @@ kbd { font: 500 10.5px/1 var(--mono); padding: 2px 4px; margin-right: 2px; borde
 }
 .network i { width: 7px; height: 7px; background: var(--cobalt); }
 .network .chain { color: var(--faint); padding-left: 8px; border-left: 1px solid var(--hair-2); }
+.wallet-btn {
+  display: inline-flex; align-items: center; gap: 7px; height: 34px; min-width: 44px; padding: 0 12px;
+  border: 1px solid var(--cobalt-ink); border-radius: 2px; background: var(--cobalt); color: var(--on-cobalt);
+  box-shadow: 2px 2px 0 var(--ink); font: 600 12px/1 var(--mono); letter-spacing: 0.02em; white-space: nowrap;
+}
+.wallet-btn i { width: 7px; height: 7px; flex: none; border: 1.5px solid currentColor; }
+.wallet-btn:hover { background: var(--cobalt-deep); }
+.wallet-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+.wallet-btn:focus-visible { outline-color: var(--ink); }
+.wallet-btn[aria-busy="true"] { cursor: progress; }
+.wallet-btn[aria-busy="true"] i { animation: pulse 1s ease-in-out infinite; }
+.wallet-btn[data-state="connected"] { background: var(--ticket); color: var(--ink); border-color: var(--ink); }
+.wallet-btn[data-state="connected"] i { background: var(--cobalt); border-color: var(--cobalt); }
+.wallet-btn[data-state="connected"]:hover { background: #fff; }
+.wallet-msg {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 41; width: max-content; max-width: min(340px, calc(100vw - 2 * var(--gutter)));
+  margin: 0; padding: 10px 12px; font-size: 13px; line-height: 1.4; color: var(--ink);
+  background: var(--ticket); border: 1px solid var(--ink); border-left: 3px solid var(--alert); box-shadow: 3px 3px 0 var(--hair-2);
+}
 
 /* ---------------------------------------------------------------- layout */
 .view { max-width: var(--maxw); margin: 0 auto; padding: 0 var(--gutter); }
@@ -642,7 +661,8 @@ kbd { font: 500 10.5px/1 var(--mono); padding: 2px 4px; margin-right: 2px; borde
   html { scroll-padding-top: 116px; }
   .masthead { grid-template-columns: auto auto; grid-template-areas: "brand tools" "nav nav"; row-gap: 6px; padding: 9px var(--gutter) 0; }
   .brand { grid-area: brand; }
-  .tools { grid-area: tools; gap: 6px; }
+  .tools { grid-area: tools; gap: 6px; position: static; }
+  .wallet-msg { top: calc(100% + 10px); right: var(--gutter); pointer-events: none; }
   .primary-nav { grid-area: nav; display: grid; grid-template-columns: 1fr 1fr; margin: 0 calc(var(--gutter) * -1); border-top: 1px solid var(--hair); }
   .primary-nav a { justify-content: center; padding: 12px 8px; font-size: 14px; }
   .primary-nav a + a { border-left: 1px solid var(--hair); }
@@ -651,6 +671,7 @@ kbd { font: 500 10.5px/1 var(--mono); padding: 2px 4px; margin-right: 2px; borde
   .wordmark { font-size: 19px; }
   .network { height: 30px; padding: 0 8px; font-size: 11px; }
   .network .chain { display: none; }
+  .wallet-btn { height: 30px; padding: 0 10px; font-size: 11px; }
   .hero { padding-top: 12px; row-gap: 16px; }
   .eyebrow { margin-bottom: 8px; }
   .tag { padding: 5px 7px; font-size: 9.5px; letter-spacing: 0.1em; }
@@ -705,8 +726,17 @@ kbd { font: 500 10.5px/1 var(--mono); padding: 2px 4px; margin-right: 2px; borde
   .rc-toolbar { align-items: flex-start; }
   .access-table th, .access-table td { padding-right: 8px; font-size: 13px; }
 }
+@media (max-width: 440px) {
+  .masthead { column-gap: 10px; }
+  .wordmark { font-size: 17px; }
+  .brand { gap: 7px; }
+  .wb-wide { display: none; }
+  .wallet-btn { gap: 6px; padding: 0 8px; }
+}
 @media (max-width: 380px) {
   .network > span:first-of-type { font-size: 10.5px; }
+  .network { gap: 6px; padding: 0 6px; }
+  .tools { gap: 5px; }
 }
 
 @media (hover: none) {
@@ -727,6 +757,7 @@ kbd { font: 500 10.5px/1 var(--mono); padding: 2px 4px; margin-right: 2px; borde
 @media (forced-colors: active) {
   .env-body, .ticket, .cta, .segmented label:has(input:checked) { forced-color-adjust: auto; border: 1px solid CanvasText; }
   .slats i, .tb-slats i { background: CanvasText; }
+  .wallet-btn { forced-color-adjust: auto; border: 1px solid ButtonText; }
 }
 
 @media print {

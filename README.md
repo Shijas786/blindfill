@@ -10,10 +10,10 @@ Live on BSC testnet (chain 97) with [Zama FHEVM](https://docs.zama.ai/protocol).
 
 ## Judge quickstart
 
-1. [Open the app](https://shijas786.github.io/blindfill/). In **Public**, press **Undercut 1¢** and watch the last dealer win by one cent.
+1. [Open the app](https://shijas786.github.io/blindfill/). In **Public**, press **Undercut 1¢** to set your price one cent under the best rival, then press **Submit public quote** and watch the last dealer win by one cent. The undercut button only fills in the amount; nothing is quoted until you submit.
 2. Switch to **Sealed**. Every switch draws fresh hidden quotes and a fresh hidden cap, so the one-cent trick stops working.
 3. Go to **Onchain receipts** and press **Verify against chain** on a record. No wallet is needed.
-4. Optional: use the **Live desk** on the same page with four separate test wallets (see [Live wallet walkthrough](#live-wallet-walkthrough)).
+4. Optional: press **Connect wallet** in the header and use the **Live desk** with four separate test wallets (see [Live wallet walkthrough](#live-wallet-walkthrough)).
 
 ## Real fills on chain
 
@@ -131,7 +131,7 @@ The real path is [scripts/scenario.mjs](scripts/scenario.mjs) or the Live desk o
 
 You need four separate test accounts (one merchant, three dealers), each with a little tBNB for gas. Use **Onchain receipts > Live desk**.
 
-1. **Connect** each account in turn. The wallet switches to or adds chain 97.
+1. **Connect** each account in turn with **Connect wallet**, either in the header (on every page) or on the Live desk. Both open the same Reown (WalletConnect) modal: scan the QR code with a mobile wallet, follow a mobile wallet link, or pick a browser wallet. The only network offered is BSC testnet (chain 97). Once connected, the header shows the short address; click it to jump to the Live desk, where **Disconnect** ends the session. With a WalletConnect session, switching accounts in the wallet rebinds the desk to the new account without another prompt.
 2. **Claim test funds** from the public faucet: dealers claim 100.00 EUR, the merchant claims 110.00 USD. Claims and amounts are public.
 3. **Authorize**: dealers authorize EUR, the merchant authorizes USD. This makes BlindFill a token operator for one day.
 4. **Open** (merchant): enter the three dealer addresses and a cap of at most 110.00. The cap is encrypted in the browser.
@@ -162,6 +162,8 @@ BLINDFILL_REDEPLOY=yes npm run deploy               # quote only
 npm run scenario:fill                               # quote only
 BLINDFILL_CONFIRM=yes npm run scenario:nofill       # sends transactions
 ```
+
+**Wallet connection config.** The site reads one build-time variable, `VITE_REOWN_PROJECT_ID`, a public Reown project id (from [dashboard.reown.com](https://dashboard.reown.com), with `https://shijas786.github.io` on its allowed domains). CI and Pages pass it from the GitHub Actions repository variable `vars.VITE_REOWN_PROJECT_ID`; it is never committed. For a local build, export it before `npm run dev` or `npm run build`. Without it, **Connect wallet** falls back to an injected browser wallet (such as a browser extension) and the WalletConnect QR and mobile options are unavailable. The Reown modules load only when someone presses **Connect wallet**, so Practice, order lookup and receipt verification never load them and never prompt a wallet.
 
 **Fresh deploys need `BLINDFILL_REDEPLOY=yes`, even for a dry quote.** The published deployment is checked in through `web/evidence.json`, so without the flag `npm run deploy` stops at "Already deployed". A confirmed redeploy rewrites that evidence, so do it in a disposable checkout with no `*.local.json` files left from earlier runs.
 

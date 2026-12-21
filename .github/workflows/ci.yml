@@ -22,6 +22,8 @@ jobs:
         run: npm test
       - name: Compile contracts, check ABI, build web/
         run: npm run build
+        env:
+          VITE_REOWN_PROJECT_ID: ${{ vars.VITE_REOWN_PROJECT_ID }}
       - name: Node tests (UI logic, proof regression)
         run: node --test web/tests/*.test.mjs
       - uses: actions/upload-artifact@v4

@@ -31,7 +31,7 @@ const fact = (k, v) => h('div', { class: 'ev-fact' }, h('dt', { text: k }), h('d
 /** Adapter values are bigint cents. */
 const cents = (v) => (v == null ? null : Number(v));
 
-export function initReceipts() {
+export function initReceipts(wallet) {
   const root = $('#evidence-root');
   const statusEl = $('#adapter-status');
   const retryBtn = $('#evidence-retry');
@@ -40,7 +40,9 @@ export function initReceipts() {
   let mod = null;
   let started = false;
   let busy = false;
-  let unsubscribe = null;
+  let liveBody = null;
+  let liveAddress = null;
+  let wantLive = false;
 
   function setStatus(state, text) {
     statusEl.dataset.state = state;
@@ -117,6 +119,7 @@ export function initReceipts() {
       busy = false;
       retryBtn.disabled = false;
       root.setAttribute('aria-busy', 'false');
+      revealIfWanted();
     }
   }
 
@@ -199,16 +202,16 @@ export function initReceipts() {
   // ------------------------------------------------------------- live wallet desk
 
   function renderLive() {
-    if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+    liveBody = null;
     liveRoot.replaceChildren();
     if (!mod || typeof mod.connectWallet !== 'function') return;
     const deployed = Boolean(safeDeployment());
-    const hasWallet = typeof mod.hasInjectedWallet === 'function' ? mod.hasInjectedWallet() : Boolean(globalThis.ethereum);
+    const hasWallet = wallet ? wallet.available() : typeof mod.hasInjectedWallet === 'function' && mod.hasInjectedWallet();
     const panel = h('section', { class: 'live', 'aria-labelledby': 'live-title' });
     const head = h('div', { class: 'live-head' },
       h('div', {},
         h('p', { class: 'micro', text: 'Live desk \u00B7 real testnet transactions' }),
-        h('h2', { id: 'live-title', class: 'live-title', text: 'Quote for real, with your own wallet' }),
+        h('h2', { id: 'live-title', class: 'live-title', tabindex: '-1', text: 'Quote for real, with your own wallet' }),
         h('p', { class: 'live-lede', text: 'Reading public evidence and looking up orders is free and needs no signature. Claiming, authorizing, revoking, opening, bidding, closing, settling and expiring are state changes: each one is a BSC testnet transaction your wallet signs and pays a small fee for in tBNB (testnet BNB, no real value). Decrypting your balances or receipts is different: it asks for a private signature only, sends no transaction and costs no tBNB. Prices are encrypted locally with the Zama SDK before they leave the page.' })));
     panel.append(head);
     if (!deployed) {
@@ -222,14 +225,32 @@ export function initReceipts() {
     if (!hasWallet) {
       const log = h('ol', { class: 'live-log', 'aria-live': 'polite' });
       body.append(
-        h('p', { class: 'live-note', text: 'No browser wallet detected. Install or enable an EVM wallet to quote onchain. Looking up an order and the public evidence below work without one.' }),
+        h('p', { class: 'live-note', text: 'No browser wallet detected. Install or enable an EVM wallet to quote onchain. Looking up an order and the public evidence above work without one.' }),
         h('div', { class: 'live-grid' }, orderCard(log)),
         log,
       );
       return;
     }
+    liveBody = body;
     renderConnect(body);
   }
+
+  /** Scrolls to the live desk once it is on screen; used by the header wallet button. */
+  function revealIfWanted() {
+    if (!wantLive || busy || !liveRoot.firstChild) return;
+    wantLive = false;
+    setTimeout(() => {
+      const title = liveRoot.querySelector('.live-title');
+      if (!title) return;
+      liveRoot.scrollIntoView({ block: 'start' });
+      title.focus({ preventScroll: true });
+    }, 60);
+  }
+
+  wallet?.subscribe((s) => {
+    const address = s.status === 'connected' ? s.address : null;
+    if (liveBody && address !== liveAddress) renderConnect(liveBody);
+  });
 
   function logLine(log, text, hash) {
     log.append(h('li', {}, h('span', { text }), hash && isTxHash(hash) ? txLink(hash, text) : null));
@@ -262,25 +283,42 @@ export function initReceipts() {
   function renderConnect(body) {
     const log = h('ol', { class: 'live-log', 'aria-live': 'polite' });
     const address = typeof mod.connectedAddress === 'function' ? mod.connectedAddress() : null;
+    liveAddress = address;
     body.replaceChildren();
     if (!address) {
       const btn = h('button', { class: 'btn btn-primary', type: 'button' }, 'Connect wallet');
       btn.addEventListener('click', async () => {
-        const res = await act(btn, log, 'Connect', () => mod.connectWallet(), { needsWallet: false });
-        if (res) renderConnect(body);
+        if (!wallet) {
+          const res = await act(btn, log, 'Connect', () => mod.connectWallet(), { needsWallet: false });
+          if (res) renderConnect(body);
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Waiting for wallet\u2026';
+        const connected = await wallet.connect();
+        if (btn.isConnected) {
+          btn.disabled = false;
+          btn.textContent = 'Connect wallet';
+          if (!connected && wallet.state.message) log.append(h('li', { class: 'bad', text: `Connect: ${wallet.state.message}` }));
+        }
       });
+      const hint = wallet?.usesReown()
+        ? 'Opens the WalletConnect modal: scan the QR code, open a mobile wallet, or pick a browser wallet. BSC testnet (chain 97) only.'
+        : 'Switches your wallet to BSC testnet (chain 97) if needed.';
       body.append(
-        h('div', { class: 'live-row' }, btn, h('p', { class: 'hint', text: 'Switches your wallet to BSC testnet (chain 97) if needed.' })),
+        h('div', { class: 'live-row' }, btn, h('p', { class: 'hint', text: hint })),
         h('div', { class: 'live-grid' }, orderCard(log)),
         log,
       );
       return;
     }
-    if (typeof mod.onWalletChange === 'function' && !unsubscribe) {
-      unsubscribe = mod.onWalletChange(() => renderConnect(body));
-    }
     const disconnect = h('button', { class: 'btn btn-ghost', type: 'button' }, 'Disconnect');
-    disconnect.addEventListener('click', () => { mod.disconnectWallet?.(); renderConnect(body); });
+    disconnect.addEventListener('click', async () => {
+      disconnect.disabled = true;
+      if (wallet) await wallet.disconnect();
+      else mod.disconnectWallet?.();
+      renderConnect(body);
+    });
     body.append(
       h('div', { class: 'live-row' }, h('span', { class: 'who' }, h('i', { 'aria-hidden': 'true' }), 'Connected ', addrLink(address, 'Your wallet')), disconnect),
       h('div', { class: 'live-grid' }, fundsCard(log), orderCard(log), openCard(log)),
@@ -455,11 +493,18 @@ export function initReceipts() {
 
   retryBtn.addEventListener('click', () => refresh());
 
+  function show() {
+    if (started) return;
+    started = true;
+    refresh();
+  }
+
   return {
-    show() {
-      if (started) return;
-      started = true;
-      refresh();
+    show,
+    revealLive() {
+      wantLive = true;
+      show();
+      revealIfWanted();
     },
   };
 }

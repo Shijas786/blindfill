@@ -469,9 +469,16 @@ export function onWalletChange(fn) {
   return () => session.listeners.delete(fn)
 }
 
-export async function connectWallet(ethereum = globalThis.window?.ethereum) {
+/**
+ * Binds an EIP-1193 provider to the adapter. `requestAccounts: false` reads `eth_accounts` only, for a
+ * provider that is already connected (a Reown/WalletConnect session), so no second wallet prompt appears.
+ */
+export async function connectWallet(ethereum = globalThis.window?.ethereum, { requestAccounts = true } = {}) {
   if (!ethereum) throw new Error('No injected wallet found.')
-  await ethereum.request({ method: 'eth_requestAccounts' })
+  const accounts = await ethereum.request({ method: requestAccounts ? 'eth_requestAccounts' : 'eth_accounts' })
+  if (!Array.isArray(accounts) || !accounts.length || !isAddress(accounts[0])) {
+    throw new Error('The wallet did not share an account.')
+  }
   await ensureChain(ethereum)
   if (BigInt(await ethereum.request({ method: 'eth_chainId' })) !== BigInt(CHAIN_ID)) {
     throw new Error('Switch the wallet to BSC testnet (97).')
@@ -483,7 +490,7 @@ export async function connectWallet(ethereum = globalThis.window?.ethereum) {
   session.ethereum?.removeListener?.('chainChanged', onAccounts)
   session.ethereum = ethereum
   session.provider = provider
-  session.signer = await provider.getSigner()
+  session.signer = await provider.getSigner(getAddress(accounts[0]))
   session.address = getAddress(await session.signer.getAddress())
   session.sdk = makeClient(session.signer, web({ offloadEncrypt: false }))
   ethereum.on?.('accountsChanged', onAccounts)
