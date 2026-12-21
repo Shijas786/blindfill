@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Buffer as NodeBuffer } from 'node:buffer';
 import { Buffer as NpmBuffer } from 'buffer/index.js';
-import { BscTestnetEthersAdapter, ensureBscTestnet, installBuffer, network } from '../reown.js';
+import { BscTestnetEthersAdapter, ensureBscTestnet, installBuffer, network, siteMetadata } from '../reown.js';
 
 const A = '0x1111111111111111111111111111111111111111';
 
@@ -129,6 +129,48 @@ test('constructing the adapter makes no wallet requests', () => {
     assert.deepEqual(wallet.calls, []);
   } finally {
     delete globalThis.window;
+  }
+});
+
+test('wallet metadata on Vercel uses the site root without query or hash', () => {
+  for (const href of [
+    'https://blindfill.vercel.app/',
+    'https://blindfill.vercel.app/#/receipts',
+    'https://blindfill.vercel.app/?ref=x#/practice',
+    'https://blindfill.vercel.app/index.html?ref=x',
+  ]) {
+    assert.deepEqual(siteMetadata(href), {
+      url: 'https://blindfill.vercel.app/',
+      icons: ['https://blindfill.vercel.app/icon.svg'],
+    }, href);
+  }
+});
+
+test('wallet metadata on GitHub Pages keeps the /blindfill/ base', () => {
+  for (const href of [
+    'https://shijas786.github.io/blindfill/',
+    'https://shijas786.github.io/blindfill/#/receipts',
+    'https://shijas786.github.io/blindfill/?utm=1#/practice',
+    'https://shijas786.github.io/blindfill/index.html#/receipts',
+  ]) {
+    assert.deepEqual(siteMetadata(href), {
+      url: 'https://shijas786.github.io/blindfill/',
+      icons: ['https://shijas786.github.io/blindfill/icon.svg'],
+    }, href);
+  }
+});
+
+test('importing the module reads no window or location', async () => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  const trap = { configurable: true, get() { throw new Error('location read at import'); } };
+  Object.defineProperty(globalThis, 'location', trap);
+  Object.defineProperty(globalThis, 'window', trap);
+  try {
+    await import('../reown.js?no-location');
+  } finally {
+    delete globalThis.window;
+    if (saved) Object.defineProperty(globalThis, 'location', saved);
+    else delete globalThis.location;
   }
 });
 

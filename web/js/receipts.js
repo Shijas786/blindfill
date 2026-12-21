@@ -365,21 +365,47 @@ export function initReceipts(wallet) {
     const card = h('div', { class: 'live-card' }, h('h3', { text: 'Find an order' }),
       h('div', { class: 'field-row' }, h('label', { for: id, text: 'Order id' }), input, lookup), view);
     if (typeof mod.readOrder !== 'function') { lookup.disabled = true; return card; }
+    // Every edit or lookup bumps seq; a response only renders if no newer edit or lookup happened meanwhile.
+    let seq = 0;
+    let reading = false;
+    let queued = false;
+    input.addEventListener('input', () => { seq++; view.replaceChildren(); });
     const load = async () => {
       const raw = input.value.trim();
-      if (!/^\d{1,18}$/.test(raw)) { view.replaceChildren(h('p', { class: 'bad', text: 'Enter a whole-number order id.' })); return; }
-      const orderId = String(BigInt(raw));
+      const invalid = !/^\d{1,18}$/.test(raw);
+      const orderId = invalid ? null : String(BigInt(raw));
       const missing = () => view.replaceChildren(h('p', { class: 'hint', text: `No order ${orderId} exists. Order ids start at 1.` }));
-      if (orderId === '0') { missing(); return; }
+      if (invalid || orderId === '0') {
+        seq++;
+        queued = false;
+        if (invalid) view.replaceChildren(h('p', { class: 'bad', text: 'Enter a whole-number order id.' }));
+        else missing();
+        return;
+      }
+      // One read at a time (Enter bypasses the disabled button); a lookup during a read runs after it.
+      if (reading) { queued = true; return; }
+      const token = ++seq;
+      reading = true;
       let absent = false;
-      const o = await act(lookup, log, `Read order ${orderId}`, async () => {
-        const r = await mod.readOrder(orderId);
-        absent = r == null;
-        return r;
-      }, { busyText: 'Reading\u2026', needsWallet: false });
+      let o;
+      try {
+        o = await act(lookup, log, `Read order ${orderId}`, async () => {
+          const r = await mod.readOrder(orderId);
+          absent = r == null;
+          return r;
+        }, { busyText: 'Reading\u2026', needsWallet: false });
+      } finally {
+        reading = false;
+      }
+      const current = token === seq;
+      if (queued) {
+        queued = false;
+        if (!current) { load(); return; }
+      }
+      if (!current) return;
       if (absent) { missing(); return; }
       if (o == null) { view.replaceChildren(h('p', { class: 'bad', text: `Order ${orderId} could not be read. See the activity log.` })); return; }
-      renderOrder(view, o, log, load);
+      renderOrder(view, { ...o, orderId: o.orderId ?? orderId }, log, load);
     };
     lookup.addEventListener('click', load);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); load(); } });
@@ -393,6 +419,7 @@ export function initReceipts(wallet) {
     const expiresAt = o.closedAt ? o.closedAt + DAY_SECONDS : 0;
     const parts = [
       h('dl', { class: 'ev-facts' },
+        fact('Order ID', h('span', { class: 'mono', text: String(o.orderId) })),
         fact('Stage', h('span', { class: 'mono', text: String(o.stage) })),
         fact('Your role', h('span', { class: 'mono', text: String(o.role) })),
         fact('Bids', h('span', { class: 'mono', text: `${o.bids} of 3` })),

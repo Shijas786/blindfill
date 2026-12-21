@@ -4,13 +4,13 @@
 
 Live on BSC testnet (chain 97) with [Zama FHEVM](https://docs.zama.ai/protocol). Mock tokens only, with no value.
 
-**[Open the app](https://shijas786.github.io/blindfill/)** · [Receipts](https://shijas786.github.io/blindfill/#/receipts) · [Contract](src/BlindFill.sol) · [Tests](test/BlindFill.t.sol)
+**[Open the app](https://blindfill.vercel.app/)** · [Receipts](https://blindfill.vercel.app/#/receipts) · [Mirror on GitHub Pages](https://shijas786.github.io/blindfill/) · [Contract](src/BlindFill.sol) · [Tests](test/BlindFill.t.sol)
 
 ![BlindFill auction board](docs/screenshots/auction.png)
 
 ## Judge quickstart
 
-1. [Open the app](https://shijas786.github.io/blindfill/). In **Public**, press **Undercut 1¢** to set your price one cent under the best rival, then press **Submit public quote** and watch the last dealer win by one cent. The undercut button only fills in the amount; nothing is quoted until you submit.
+1. [Open the app](https://blindfill.vercel.app/). In **Public**, press **Undercut 1¢** to set your price one cent under the best rival, then press **Submit public quote** and watch the last dealer win by one cent. The undercut button only fills in the amount; nothing is quoted until you submit.
 2. Switch to **Sealed**. Every switch draws fresh hidden quotes and a fresh hidden cap, so the one-cent trick stops working.
 3. Go to **Onchain receipts** and press **Verify against chain** on a record. No wallet is needed.
 4. Optional: press **Connect wallet** in the header and use the **Live desk** with four separate test wallets (see [Live wallet walkthrough](#live-wallet-walkthrough)).
@@ -89,7 +89,7 @@ What people can still work out:
 
 ## Proof inspector
 
-The [Receipts](https://shijas786.github.io/blindfill/#/receipts) view and `npm run verify` run the same read-only check from [web/chain.js](web/chain.js) (`verifyEvidence`). No wallet or keys are needed. For each record it checks:
+The [Receipts](https://blindfill.vercel.app/#/receipts) view and `npm run verify` run the same read-only check from [web/chain.js](web/chain.js) (`verifyEvidence`). No wallet or keys are needed. For each record it checks:
 
 - RPC chain id is 97, and the contract runtime code hashes to the pinned value.
 - The contract is bound to the published mEUR and mUSD.
@@ -163,7 +163,7 @@ npm run scenario:fill                               # quote only
 BLINDFILL_CONFIRM=yes npm run scenario:nofill       # sends transactions
 ```
 
-**Wallet connection config.** The site reads one build-time variable, `VITE_REOWN_PROJECT_ID`, a public Reown project id (from [dashboard.reown.com](https://dashboard.reown.com), with `https://shijas786.github.io` on its allowed domains). CI and Pages pass it from the GitHub Actions repository variable `vars.VITE_REOWN_PROJECT_ID`; it is never committed. For a local build, export it before `npm run dev` or `npm run build`. Without it, **Connect wallet** falls back to an injected browser wallet (such as a browser extension) and the WalletConnect QR and mobile options are unavailable. The Reown modules load only when someone presses **Connect wallet**, so Practice, order lookup and receipt verification never load them and never prompt a wallet.
+**Wallet connection config.** The site reads one build-time variable, `VITE_REOWN_PROJECT_ID`, a public Reown project id (from [dashboard.reown.com](https://dashboard.reown.com), with both `https://blindfill.vercel.app` and `https://shijas786.github.io` on its allowed domains). CI and Pages pass it from the GitHub Actions repository variable `vars.VITE_REOWN_PROJECT_ID`; it is never committed. The wallet metadata URL and icon come from the page the app is loaded from (without query or hash), so the site root on Vercel and `/blindfill/` on Pages each report their own address. For a local build, export it before `npm run dev` or `npm run build`. Without it, **Connect wallet** falls back to an injected browser wallet (such as a browser extension) and the WalletConnect QR and mobile options are unavailable. The Reown modules load only when someone presses **Connect wallet**, so Practice, order lookup and receipt verification never load them and never prompt a wallet.
 
 **Fresh deploys need `BLINDFILL_REDEPLOY=yes`, even for a dry quote.** The published deployment is checked in through `web/evidence.json`, so without the flag `npm run deploy` stops at "Already deployed". A confirmed redeploy rewrites that evidence, so do it in a disposable checkout with no `*.local.json` files left from earlier runs.
 
@@ -178,7 +178,17 @@ Environment, read from the process only and never written or printed:
 | `BSC_TESTNET_RPC` | Override the public RPC |
 | `BLINDFILL_REDEPLOY=yes` | Replace the published deployment (required for any fresh deploy) |
 
-Scripts resume from gitignored `*.local.json` state files, so you can rerun a step that was cut off. The scenario state file (`scenario-<name>.local.json`) is the only place the demo cap and asks exist in clear. Keep it private. Only whitelisted public fields reach `web/evidence.json`, so it never holds handles, proofs, prices or keys. CI runs the Foundry tests, the build and the Node tests on every push. Pages deploys `dist/` from `main`.
+Scripts resume from gitignored `*.local.json` state files, so you can rerun a step that was cut off. The scenario state file (`scenario-<name>.local.json`) is the only place the demo cap and asks exist in clear. Keep it private. Only whitelisted public fields reach `web/evidence.json`, so it never holds handles, proofs, prices or keys. CI runs the Foundry tests, the build and the Node tests on every push.
+
+**Hosting.** The primary site is [blindfill.vercel.app](https://blindfill.vercel.app/). Vercel serves the built `dist/` folder as static files only: the Vercel project has no Git integration and runs no build, so nothing deploys on push. Deploy it by hand from a clean build that has the Reown project id set:
+
+```sh
+npm ci
+VITE_REOWN_PROJECT_ID=<public Reown project id> npm run build
+vercel deploy dist --project blindfill --prod
+```
+
+The [GitHub Pages mirror](https://shijas786.github.io/blindfill/) updates automatically: the Pages workflow builds and deploys `dist/` on every push to `main`. The build uses relative asset URLs, so the same `dist/` works at the Vercel root and under `/blindfill/`.
 
 ## Limits and the road to mainnet
 

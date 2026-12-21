@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 
-// Served from GitHub Pages at /blindfill/, so every asset URL stays relative.
+// Served from the Vercel root and from the GitHub Pages mirror at /blindfill/, so every asset URL stays relative.
 export default defineConfig({
   root: 'web',
   base: './',

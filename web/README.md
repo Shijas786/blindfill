@@ -17,7 +17,7 @@ js/art.js           envelope, mark, barcode and tier illustrations
 chain.js            chain adapter: evidence, verification, wallet session and transactions
 reown.js            Reown AppKit setup (EthersAdapter, BSC testnet only), lazy-loaded on Connect wallet
 evidence.json       published deployment and settlement records (written by npm run export)
-public/icon.svg     app icon served at /blindfill/icon.svg for wallet metadata
+public/icon.svg     app icon served next to index.html (/icon.svg on Vercel, /blindfill/icon.svg on Pages) for wallet metadata
 fonts/              Geist and Geist Mono variable fonts (Vercel, SIL OFL 1.1, see fonts/OFL.txt)
 public/fonts/OFL.txt  the same license, copied as-is into the build for the footer link
 tests/              node:test suites for logic, markup ids and the published evidence
@@ -43,7 +43,9 @@ The header **Connect wallet** button (every route) and the Live desk **Connect w
 - With `VITE_REOWN_PROJECT_ID` set at build time (`import.meta.env`; CI and Pages pass `vars.VITE_REOWN_PROJECT_ID`),
   a click creates the Reown AppKit modal once: WalletConnect QR, mobile wallet links and injected/EIP-6963 wallets,
   BSC testnet (97) only, light theme with the cobalt accent. Swaps, onramp, email and social login, embedded mode and
-  analytics are off. A saved Reown session is restored on that click without reopening the modal.
+  analytics are off. A saved Reown session is restored on that click without reopening the modal. The metadata URL and
+  icon are derived from the current page URL without query or hash, resolved to its directory, so the Vercel root and
+  the `/blindfill/` Pages mirror each report their own address.
 - The connected account is bound to `chain.js` with `connectWallet(provider, { requestAccounts: false })`, which reads
   `eth_accounts` instead of `eth_requestAccounts`, so an approved WalletConnect session never prompts twice.
 - Closing the modal without connecting leaves the button ready to retry. Reown account changes rebind without a prompt; a
