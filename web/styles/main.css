@@ -395,7 +395,7 @@ kbd { font: 500 10.5px/1 var(--mono); padding: 2px 4px; margin-right: 2px; borde
 .cta:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
 .cta:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .cta:disabled { cursor: progress; opacity: 0.88; }
-.cta-label { flex: 1; white-space: nowrap; }
+.cta-label { flex: 1; }
 .cta-price { font: 600 15px/1 var(--mono); letter-spacing: -0.02em; opacity: 0.9; }
 .cta-arrow { width: 20px; height: 12px; flex: none; transition: transform 0.25s var(--ease); }
 .cta:hover .cta-arrow { transform: translateX(3px); }
