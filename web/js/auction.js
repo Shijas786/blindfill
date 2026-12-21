@@ -418,7 +418,7 @@ export const ROLES = Object.freeze([
 
 /**
  * Who can read what, as rows of { field, access, value, note }.
- * access: visible (value shown) | redacted (that role can read it; you cannot) | hidden (encrypted for that role) | pending.
+ * access: visible (value shown) | redacted (that role can read it; you cannot) | hidden (hidden in this simulation; encrypted onchain) | pending.
  * Only values you are entitled to are ever placed in `value`.
  */
 export function viewFor(round, receipt, role) {
@@ -434,16 +434,16 @@ export function viewFor(round, receipt, role) {
     }
     const owner = slot === YOUR_SLOT ? 'you' : slot === 1 ? 'rival' : null;
     if (role === owner && slot === YOUR_SLOT) {
-      rows.push({ field, access: 'visible', value: receipt ? formatUsd(receipt.yourPriceCents) : 'Not submitted', note: 'Your own encrypted quote' });
+      rows.push({ field, access: 'visible', value: receipt ? formatUsd(receipt.yourPriceCents) : 'Not submitted', note: 'Your own quote. Onchain it is encrypted; only you can decrypt it.' });
     } else if (role === owner) {
       rows.push({ field, access: 'redacted', value: null, note: 'Aldine can decrypt its own quote. Not shown to you.' });
     } else {
-      rows.push({ field, access: 'hidden', value: null, note: 'Encrypted. This role cannot decrypt it.' });
+      rows.push({ field, access: 'hidden', value: null, note: 'Hidden in this simulation. Onchain it is encrypted under Zama FHE; only its dealer can decrypt it.' });
     }
   }
   if (pub) rows.push({ field: 'Requester cap', access: 'visible', value: formatUsd(round.capCents), note: 'Public in this mode' });
   else if (role === 'requester') rows.push({ field: 'Requester cap', access: 'redacted', value: null, note: 'The requester can decrypt its own cap. Not shown to you.' });
-  else rows.push({ field: 'Requester cap', access: 'hidden', value: null, note: 'Encrypted. Only the requester can decrypt it.' });
+  else rows.push({ field: 'Requester cap', access: 'hidden', value: null, note: 'Hidden in this simulation. Onchain the cap is encrypted under Zama FHE; only the requester can decrypt it.' });
 
   if (!m) rows.push({ field: 'Winning slot', access: 'pending', value: null, note: 'Published after the reveal' });
   else rows.push({ field: 'Winning slot', access: 'visible', value: m.filled ? slotName(m.winnerSlot) : 'None, no fill', note: pub ? '' : 'Public by design' });
@@ -456,7 +456,7 @@ export function viewFor(round, receipt, role) {
     const entitled = role === 'requester' || role === winnerRole;
     if (entitled && m.winnerSlot === YOUR_SLOT) rows.push({ field: 'Fill price', access: 'visible', value: formatUsd(m.clearingCents), note: 'Readable by the requester and you, the winner' });
     else if (entitled) rows.push({ field: 'Fill price', access: 'redacted', value: null, note: `Readable by the requester and ${slotName(m.winnerSlot)}. Not shown to you.` });
-    else rows.push({ field: 'Fill price', access: 'hidden', value: null, note: 'Encrypted. Only the requester and the winning dealer can decrypt it.' });
+    else rows.push({ field: 'Fill price', access: 'hidden', value: null, note: 'Hidden in this simulation. Onchain the fill price is encrypted under Zama FHE; only the requester and the winning dealer can decrypt it.' });
   }
 
   if (!receipt) rows.push({ field: 'Payouts and refunds', access: 'pending', value: null, note: 'Settled after the reveal' });
@@ -470,7 +470,7 @@ export function viewFor(round, receipt, role) {
   } else if (role === 'you') {
     rows.push({ field: 'Payouts and refunds', access: 'visible', value: `You: +${formatUsd(receipt.mine.receivedUsd)} USDC \u00B7 refund ${formatMeur(receipt.mine.refundMeur)}`, note: 'Only your own transfers' });
   } else if (role === 'public') {
-    rows.push({ field: 'Payouts and refunds', access: 'hidden', value: null, note: 'Encrypted balances. Observers see that transfers happened, not the amounts.' });
+    rows.push({ field: 'Payouts and refunds', access: 'hidden', value: null, note: 'Hidden in this simulation. Onchain balances are encrypted under Zama FHE; observers see that transfers happened, not the amounts.' });
   } else {
     rows.push({ field: 'Payouts and refunds', access: 'redacted', value: null, note: 'Each party can decrypt its own transfers. Not shown to you.' });
   }

@@ -341,6 +341,12 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
   return {
     connect,
     disconnect,
+    /** Closes the Reown modal if it is open; safe any time, including before the kit loads. */
+    closeModal() {
+      try {
+        kit?.close?.()?.catch?.(() => {});
+      } catch {}
+    },
     get state() {
       return state;
     },

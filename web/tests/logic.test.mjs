@@ -157,6 +157,22 @@ test('public views show everything; captions explain reasons', () => {
   assert.match(resultSummary(round, receipt).detail, /\$0\.08 too high/);
 });
 
+test('sealed hidden rows say hidden in this simulation, never encrypted tab memory', () => {
+  const round = createRound({ mode: 'sealed', number: 42 });
+  const { receipt } = createLedger().settle(round, 10830);
+  const hidden = [];
+  for (const role of ROLES) {
+    for (const row of viewFor(round, receipt, role.id)) {
+      if (row.access === 'hidden') hidden.push(`${role.id}: ${row.field} ${row.note}`);
+    }
+  }
+  assert.ok(hidden.length > 0, 'sealed rounds produce hidden rows');
+  for (const note of hidden) {
+    assert.match(note, /Hidden in this simulation/, note);
+    assert.match(note, /Zama FHE/, note);
+  }
+});
+
 test('sealed win summary states the rule without claiming two prices were beaten', () => {
   // cap 108.15; slot 01 quotes 109.64 (over cap); slot 02 quotes 108.09 unfunded, tying your price.
   const round = createRound({ mode: 'sealed', number: 7, rng: seq(0, 0.99, 0.5, 0.06, 0.05, 0.3) });

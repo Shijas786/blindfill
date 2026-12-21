@@ -20,7 +20,7 @@ mountWalletButton(wallet, {
   label: $('#wallet-label'),
   message: $('#wallet-msg'),
   onReveal: () => {
-    if (!location.hash.startsWith('#/receipts')) location.hash = '#/receipts';
+    if (!location.hash.startsWith('#/live')) location.hash = '#/live';
     receipts.revealLive();
   },
 });
@@ -28,19 +28,29 @@ mountWalletButton(wallet, {
 const TITLES = {
   practice: 'BlindFill \u2014 Can you beat a price you can\u2019t see?',
   receipts: 'Onchain receipts \u2014 BlindFill',
+  live: 'Live desk \u2014 BlindFill',
 };
 let current = null;
 
 function resolveRoute() {
   const hash = location.hash;
   if (hash.startsWith('#/receipts')) return 'receipts';
+  if (hash.startsWith('#/live')) return 'live';
   if (hash === '' || hash === '#' || hash.startsWith('#/')) return 'practice';
   return current ?? 'practice';
 }
 
+function resolveLiveOrder() {
+  return /^#\/live\/(\d{1,18})$/.exec(location.hash)?.[1] ?? null;
+}
+
 function route({ focus = false } = {}) {
   const name = resolveRoute();
-  if (name === current) return;
+  const liveOrder = name === 'live' ? resolveLiveOrder() : null;
+  if (name === current) {
+    if (liveOrder) receipts.showLive(liveOrder);
+    return;
+  }
   current = name;
   for (const v of $$('.view')) v.hidden = v.dataset.view !== name;
   for (const a of $$('[data-route]')) {
@@ -50,13 +60,17 @@ function route({ focus = false } = {}) {
   document.title = TITLES[name];
   document.body.dataset.view = name;
   if (name === 'receipts') receipts.show();
+  if (name === 'live') receipts.showLive(liveOrder);
   if (focus) {
     window.scrollTo(0, 0);
     $(`#view-${name} [data-focus]`)?.focus({ preventScroll: true });
   }
 }
 
-window.addEventListener('hashchange', () => route({ focus: true }));
+window.addEventListener('hashchange', () => {
+  wallet.closeModal?.();
+  route({ focus: true });
+});
 route();
 
 for (const b of $$('[data-scroll]')) {

@@ -24,12 +24,23 @@ test('every label[for] points at an id', () => {
   for (const [, id] of html.matchAll(/<label[^>]*\bfor="([^"]+)"/g)) assert.ok(ids.has(id), `label for=${id}`);
 });
 
-test('both routes show the test-token label above the fold', () => {
-  for (const view of ['practice', 'receipts']) {
+test('every route shows the test-token label above the fold', () => {
+  for (const view of ['practice', 'receipts', 'live']) {
     const start = html.indexOf(`id="view-${view}"`);
     const eyebrow = html.slice(start, html.indexOf('</p>', html.indexOf('class="eyebrow"', start)));
     assert.match(eyebrow, /class="tag tag-test"[^>]*>(<i[^>]*><\/i>)?Test tokens on BSC testnet</, view);
   }
+});
+
+test('practice hero leads with Zama FHEVM and links to receipts and the live desk', () => {
+  const start = html.indexOf('id="view-practice"');
+  const intro = html.slice(start, html.indexOf('</p>', html.indexOf('class="hero-links"', start)) + 4);
+  assert.match(intro, /class="tag tag-chain"[^>]*>Zama FHEVM &middot; BSC Testnet</, 'Zama FHEVM badge in the eyebrow');
+  assert.match(intro, /Zama FHEVM<\/b> on BSC testnet/, 'FHEVM named in the hero lede');
+  assert.doesNotMatch(intro, /not FHE/, 'the old not-FHE disclaimer is gone from the hero');
+  assert.match(intro, /href="#\/receipts"[^>]*>3 verified onchain orders/, 'quick link to receipts');
+  assert.match(intro, /href="#\/live\/3"[^>]*>Inspect Order 3 live/, 'quick link to Order 3 on the live desk');
+  assert.match(html, /href="#\/live" data-route="live"/, 'live desk is a top-level nav tab');
 });
 
 test('user-facing copy uses EURC and USDC, never the old token symbols', () => {
