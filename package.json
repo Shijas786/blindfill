@@ -1,0 +1,33 @@
+{
+  "name": "blindfill",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "forge": "node node_modules/@foundry-rs/forge/bin.mjs",
+    "test": "npm run forge -- test",
+    "build": "npm run forge -- build --skip test && node scripts/check-abi.mjs && vite build",
+    "dev": "vite",
+    "preview": "vite preview",
+    "deploy": "node scripts/deploy.mjs",
+    "scenario:fill": "node scripts/scenario.mjs fill",
+    "scenario:nofill": "node scripts/scenario.mjs nofill",
+    "export": "node scripts/export.mjs",
+    "verify": "node scripts/verify.mjs"
+  },
+  "dependencies": {
+    "@fhevm/solidity": "0.14.9",
+    "@zama-fhe/sdk": "3.9.2",
+    "ethers": "6.18.0"
+  },
+  "devDependencies": {
+    "@fhevm/forge": "0.14.2",
+    "@foundry-rs/forge": "1.5.1",
+    "forge-std": "github:foundry-rs/forge-std#v1.11.0",
+    "vite": "7.3.8"
+  }
+}

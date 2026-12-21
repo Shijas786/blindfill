@@ -1,0 +1,11 @@
+.env*
+*.key
+*.pem
+node_modules/
+cache/
+out/
+dist/
+broadcast/
+*.log
+*.local.json
+.DS_Store
