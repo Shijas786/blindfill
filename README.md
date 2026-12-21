@@ -1,8 +1,10 @@
 # BlindFill
 
-**Sealed quotes, public fills.** A merchant needs 100 EUR and asks three dealers for a USD price. Each dealer quotes once, under encryption. The merchant's maximum price (the cap) is also encrypted. The contract picks the cheapest funded quote at or under the cap and settles both legs in one transaction. The only price-derived value ever decrypted in public is the winning slot number, or 0 for no fill. Addresses, timing and who bid stay public metadata.
+**Sealed quotes, public fills.** A merchant needs 100 EURC and asks three dealers for a USDC price. Each dealer quotes once, under encryption. The merchant's maximum price (the cap) is also encrypted. The contract picks the cheapest funded quote at or under the cap and settles both legs in one transaction. The only price-derived value ever decrypted in public is the winning slot number, or 0 for no fill. Addresses, timing and who bid stay public metadata.
 
-Live on BSC testnet (chain 97) with [Zama FHEVM](https://docs.zama.ai/protocol). Mock tokens only, with no value.
+Live on BSC testnet (chain 97) with [Zama FHEVM](https://docs.zama.ai/protocol).
+
+**Test tokens on BSC testnet.** EURC and USDC in this README and the app are display labels for two demo tokens deployed by this project. They are not real Circle assets, are not issued or backed by Circle, and have no monetary value; anyone can claim them from a public faucet. The deployed contracts are unchanged: only the UI and documentation labels use these names.
 
 **[Open the app](https://blindfill.vercel.app/)** · [Receipts](https://blindfill.vercel.app/#/receipts) · [Mirror on GitHub Pages](https://shijas786.github.io/blindfill/) · [Contract](src/BlindFill.sol) · [Tests](test/BlindFill.t.sol)
 
@@ -21,8 +23,8 @@ Both records come from [web/evidence.json](web/evidence.json). Anyone can re-che
 
 | Order | Result | What happened | Settlement |
 | --- | --- | --- | --- |
-| 2 | **Filled, slot 2** | All three dealers quoted under the cap. Slots 2 and 3 tied at the lowest ask. The lower slot wins ties, so slot 2 sold the lot and slot 3 got its EUR back. | [settle tx](https://testnet.bscscan.com/tx/0x26d83cf1fe5337337f3a61617ba975b31155c3a7aaaf355bb1b3de8c71eefe4d) |
-| 1 | **No fill, all refunded** | Slots 1 and 2 quoted above the cap. Dealer 3 never bid and timed out at the deadline. Nobody qualified, so the merchant's USD and both dealers' EUR went back in full. | [settle tx](https://testnet.bscscan.com/tx/0xef4240f6b3190f8e44d5e99f2e6cbabd7d912c1e415b6a5dc79853a4650381cd) |
+| 2 | **Filled, slot 2** | All three dealers quoted under the cap. Slots 2 and 3 tied at the lowest ask. The lower slot wins ties, so slot 2 sold the lot and slot 3 got its EURC back. | [settle tx](https://testnet.bscscan.com/tx/0x26d83cf1fe5337337f3a61617ba975b31155c3a7aaaf355bb1b3de8c71eefe4d) |
+| 1 | **No fill, all refunded** | Slots 1 and 2 quoted above the cap. Dealer 3 never bid and timed out at the deadline. Nobody qualified, so the merchant's USDC and both dealers' EURC went back in full. | [settle tx](https://testnet.bscscan.com/tx/0xef4240f6b3190f8e44d5e99f2e6cbabd7d912c1e415b6a5dc79853a4650381cd) |
 
 <details>
 <summary>Full transaction trail</summary>
@@ -41,8 +43,8 @@ All three are exact matches on Sourcify.
 | Contract | Address |
 | --- | --- |
 | BlindFill | [0x39d03eB641ff5a7Cf3DfA3613a946c891C58F1d7](https://repo.sourcify.dev/97/0x39d03eB641ff5a7Cf3DfA3613a946c891C58F1d7) |
-| Mock EUR (mEUR) | [0xD0c350049a8764eA96B888FBC8CC29423f812C63](https://repo.sourcify.dev/97/0xD0c350049a8764eA96B888FBC8CC29423f812C63) |
-| Mock USD (mUSD) | [0x8fD19a7eE39a27F1dA3E71fB25A7190EFF2BB805](https://repo.sourcify.dev/97/0x8fD19a7eE39a27F1dA3E71fB25A7190EFF2BB805) |
+| EURC (demo test token, not Circle) | [0xD0c350049a8764eA96B888FBC8CC29423f812C63](https://repo.sourcify.dev/97/0xD0c350049a8764eA96B888FBC8CC29423f812C63) |
+| USDC (demo test token, not Circle) | [0x8fD19a7eE39a27F1dA3E71fB25A7190EFF2BB805](https://repo.sourcify.dev/97/0x8fD19a7eE39a27F1dA3E71fB25A7190EFF2BB805) |
 
 Compiler: solc 0.8.28, cancun, optimizer 200. Runtime hash pinned in [web/evidence.json](web/evidence.json).
 
@@ -52,9 +54,9 @@ In an open request for quotes, the first dealer to quote shows the price, and th
 
 BlindFill escrows both sides at the moment they commit:
 
-- **Merchant:** locks an encrypted cap and escrows that much mUSD.
-- **Each dealer:** posts one encrypted ask and escrows the 100.00 mEUR lot.
-- **Settlement:** happens atomically. The winner gets its own ask, the merchant gets the EUR plus change (cap minus price), and losing dealers get their EUR back. If nobody qualifies, everyone is refunded.
+- **Merchant:** locks an encrypted cap and escrows that much USDC.
+- **Each dealer:** posts one encrypted ask and escrows the 100.00 EURC lot.
+- **Settlement:** happens atomically. The winner gets its own ask, the merchant gets the EURC plus change in USDC (cap minus price), and losing dealers get their EURC back. If nobody qualifies, everyone is refunded.
 
 Nobody can renege, because the funds are already in the contract.
 
@@ -84,7 +86,7 @@ What people can still work out:
 
 - **The outcome leaks a little.** The merchant learns the price it paid, and so learns that every other eligible ask was higher or equal. A losing dealer learns that some funded quote beat or tied its own, or that its own quote was ineligible. A no-fill tells everyone that no quote was eligible.
 - **Metadata is public.** Party addresses, bid times, absent slots and the winning address all show up in events.
-- **The faucets are public.** Mint amounts show up in events. The scenario script mints a fixed 500.00 mUSD for every order, so the mint does not reveal the cap. Users who mint exactly their budget would reveal it.
+- **The faucets are public.** Mint amounts show up in events. The scenario script mints a fixed 500.00 USDC for every order, so the mint does not reveal the cap. Users who mint exactly their budget would reveal it.
 - **This demo harness is not a real market.** The published orders were run by one local script that holds all four keys. It draws the cap and asks at random and knows every term. That proves the contract works end to end. It does not show how independent wallets behave, and it does not make the harness itself blind.
 
 ## Proof inspector
@@ -92,7 +94,7 @@ What people can still work out:
 The [Receipts](https://blindfill.vercel.app/#/receipts) view and `npm run verify` run the same read-only check from [web/chain.js](web/chain.js) (`verifyEvidence`). No wallet or keys are needed. For each record it checks:
 
 - RPC chain id is 97, and the contract runtime code hashes to the pinned value.
-- The contract is bound to the published mEUR and mUSD.
+- The contract is bound to the published EURC and USDC demo tokens.
 - The order's merchant, dealers, stage, winner, bid count and absent slots match the record.
 - Each open, bid, close and settle transaction succeeded, came from the right sender, emitted the right event, and has a block and timestamp that match the record and fall in order.
 - The settle calldata carries this order and winner, and a static call to the Zama KMS verifier confirms the signatures over that winner slot.
@@ -132,15 +134,15 @@ The real path is [scripts/scenario.mjs](scripts/scenario.mjs) or the Live desk o
 You need four separate test accounts (one merchant, three dealers), each with a little tBNB for gas. Use **Onchain receipts > Live desk**.
 
 1. **Connect** each account in turn with **Connect wallet**, either in the header (on every page) or on the Live desk. Both open the same Reown (WalletConnect) modal: scan the QR code with a mobile wallet, follow a mobile wallet link, or pick a browser wallet. The only network offered is BSC testnet (chain 97). Once connected, the header shows the short address; click it to jump to the Live desk, where **Disconnect** ends the session. With a WalletConnect session, switching accounts in the wallet rebinds the desk to the new account without another prompt.
-2. **Claim test funds** from the public faucet: dealers claim 100.00 EUR, the merchant claims 110.00 USD. Claims and amounts are public.
-3. **Authorize**: dealers authorize EUR, the merchant authorizes USD. This makes BlindFill a token operator for one day.
+2. **Claim test funds** from the public faucet: dealers claim 100.00 EURC, the merchant claims 110.00 USDC. Claims and amounts are public.
+3. **Authorize**: dealers authorize EURC, the merchant authorizes USDC. This makes BlindFill a token operator for one day.
 4. **Open** (merchant): enter the three dealer addresses and a cap of at most 110.00. The cap is encrypted in the browser.
 5. **Note the order id** and share it with the dealers.
 6. **Bid** (each dealer): look up the order id and place an ask. It is encrypted in the browser.
 7. **Close** (anyone): after all three bids or once the deadline passes.
 8. **Settle** (anyone): press **Publish winner & settle** to fetch the KMS-signed winner slot and move the funds.
 9. **Decrypt** (each party): **Decrypt my private receipt** or **Decrypt my balances** shows only what that wallet may read.
-10. **Revoke** EUR or USD to end the operator approval now instead of waiting a day.
+10. **Revoke** EURC or USDC to end the operator approval now instead of waiting a day.
 
 ## Run it
 
@@ -192,8 +194,8 @@ The [GitHub Pages mirror](https://shijas786.github.io/blindfill/) updates automa
 
 ## Limits and the road to mainnet
 
-- **Test value only.** `DemoConfidentialToken` is a test ledger with a public faucet. It uses ERC-7984-style names but is not an audited ERC-7984 token.
-- **Fixed shape.** The contract supports one 100.00 EUR lot, exactly three named dealers, and integer cents.
+- **Test value only.** `DemoConfidentialToken` is a test ledger with a public faucet. The EURC and USDC names are UI labels for its two deployments, not real Circle assets, and carry no monetary value. It uses ERC-7984-style names but is not an audited ERC-7984 token.
+- **Fixed shape.** The contract supports one 100.00 EURC lot, exactly three named dealers, and integer cents.
 - **Settlement depends on liveness.** Someone has to fetch the KMS result and call `settle`. After 24 hours anyone can `expire` instead, and the first of the two to land wins.
 - **Metadata is not hidden**, as described above.
 - **Not audited.**

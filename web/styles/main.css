@@ -144,6 +144,8 @@ kbd { font: 500 10.5px/1 var(--mono); padding: 2px 4px; margin-right: 2px; borde
 }
 .tag-sim { color: var(--ink-2); background: repeating-linear-gradient(135deg, transparent 0 5px, rgba(18, 18, 18, 0.06) 5px 6px); }
 .tag-chain { color: var(--cobalt); background: var(--ticket); }
+.tag-test { max-width: 100%; color: var(--cobalt-ink); background: var(--cobalt-tint); border-color: var(--cobalt); font-weight: 600; white-space: nowrap; }
+.tag-test i { width: 6px; height: 6px; flex: none; background: var(--cobalt); }
 .display {
   margin: 0; outline: none;
   font-weight: 650; font-size: clamp(2.45rem, 1.1rem + 3.5vw, 5.1rem); line-height: 0.93; letter-spacing: -0.052em;
@@ -675,6 +677,7 @@ kbd { font: 500 10.5px/1 var(--mono); padding: 2px 4px; margin-right: 2px; borde
   .hero { padding-top: 12px; row-gap: 16px; }
   .eyebrow { margin-bottom: 8px; }
   .tag { padding: 5px 7px; font-size: 9.5px; letter-spacing: 0.1em; }
+  .eyebrow { gap: 6px; }
   .display { font-size: clamp(1.95rem, 0.8rem + 5.4vw, 2.6rem); line-height: 0.95; }
   .lede { display: none; }
   .lede-short { display: block; margin-top: 8px; font-size: 13.5px; line-height: 1.4; }

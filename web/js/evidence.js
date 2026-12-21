@@ -100,8 +100,8 @@ export function normalizeDeployment(d) {
   return {
     contracts: [
       { name: 'BlindFill RFQ', address: addr(d.blindFill), tx: tx(txs.blindFill) },
-      { name: 'Demo EUR token', address: addr(d.eur), tx: tx(txs.eur) },
-      { name: 'Demo USD token', address: addr(d.usd), tx: tx(txs.usd) },
+      { name: 'EURC demo test token', address: addr(d.eur), tx: tx(txs.eur) },
+      { name: 'USDC demo test token', address: addr(d.usd), tx: tx(txs.usd) },
     ],
     deployer: addr(d.deployer),
     block: toInt(d.block),

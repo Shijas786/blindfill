@@ -32,8 +32,8 @@ test('formatting', () => {
   assert.equal(formatRate(10842), '1.0842');
   assert.equal(formatRate(9), '0.0009');
   assert.equal(formatPlain(30000), '300.00');
-  assert.equal(amountInWords(10850), 'One hundred eight and 50/100 test dollars');
-  assert.equal(amountInWords(1), 'Zero and 01/100 test dollars');
+  assert.equal(amountInWords(10850), 'One hundred eight and 50/100 USDC');
+  assert.equal(amountInWords(1), 'Zero and 01/100 USDC');
 });
 
 test('match: lowest funded positive quote at or under cap wins, earlier slot wins ties', () => {

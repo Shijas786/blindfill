@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BlindFill — Can you beat a price you can’t see?</title>
-  <meta name="description" content="BlindFill is a sealed RFQ on BSC testnet using Zama FHE. Practice quoting 100 mock EUR against two sealed rivals, then inspect real onchain receipts.">
+  <meta name="description" content="BlindFill is a sealed RFQ on BSC testnet using Zama FHE. Practice quoting 100 EURC (demo test tokens, no monetary value) against two sealed rivals, then inspect real onchain receipts.">
   <meta name="theme-color" content="#F3EEE3">
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles/main.css">
@@ -36,10 +36,10 @@
     <section class="view view-practice" id="view-practice" data-view="practice" aria-labelledby="practice-title">
       <div class="hero">
         <div class="hero-intro">
-          <p class="eyebrow"><span class="tag tag-sim">Practice &middot; local simulation &middot; not FHE</span></p>
+          <p class="eyebrow"><span class="tag tag-sim">Practice &middot; local simulation &middot; not FHE</span><span class="tag tag-test"><i aria-hidden="true"></i>Test tokens on BSC testnet</span></p>
           <h1 class="display" id="practice-title" tabindex="-1" data-focus>Can you beat a price you <span class="hl">can’t&nbsp;see?</span></h1>
-          <p class="lede">You are the last of three dealers quoting <b>100.00&nbsp;mEUR</b> in test USD. The lowest funded quote at or under the requester’s cap fills. On a tie, the earlier slot wins.</p>
-          <p class="lede lede-short">Last of three dealers. Lowest funded quote at or under the cap fills 100.00&nbsp;mEUR. Ties go to the earlier slot.</p>
+          <p class="lede">You are the last of three dealers quoting <b>100.00&nbsp;EURC</b> in USDC. The lowest funded quote at or under the requester’s cap fills. On a tie, the earlier slot wins.</p>
+          <p class="lede lede-short">Last of three dealers. Lowest funded quote at or under the cap fills 100.00&nbsp;EURC for USDC. Ties go to the earlier slot.</p>
         </div>
 
         <div class="stage-wrap">
@@ -96,11 +96,11 @@
                         <span class="micro" id="ticket-title">Slot 03 &middot; Your quote</span>
                         <span class="serial" id="ticket-serial"></span>
                       </div>
-                      <label class="ticket-label" for="price">Your price for <b>100.00&nbsp;mEUR</b></label>
+                      <label class="ticket-label" for="price">Your price for <b>100.00&nbsp;EURC</b></label>
                       <div class="price-field">
                         <span class="cur" aria-hidden="true">$</span>
                         <input id="price" name="price" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="8" aria-describedby="price-words price-error price-help">
-                        <span class="unit" aria-hidden="true">tUSD</span>
+                        <span class="unit" aria-hidden="true">USDC</span>
                       </div>
                       <p class="price-words" id="price-words"></p>
                       <p class="price-error" id="price-error" aria-live="polite"></p>
@@ -138,7 +138,7 @@
                       <p class="kbd-hint" id="price-help"><kbd>&uarr;</kbd><kbd>&darr;</kbd> 1&cent; &middot; <kbd>Shift</kbd> 10&cent; &middot; <kbd>PgUp</kbd><kbd>PgDn</kbd> $1 &middot; <kbd>Enter</kbd> submits</p>
                       <div class="ticket-readouts">
                         <dl class="ticket-facts">
-                          <div class="fact"><dt>Implied rate</dt><dd><span id="price-rate"></span> tUSD/mEUR</dd></div>
+                          <div class="fact"><dt>Implied rate</dt><dd><span id="price-rate"></span> USDC/EURC</dd></div>
                         </dl>
                         <dl class="ticket-facts" id="ticket-facts"></dl>
                       </div>
@@ -159,8 +159,8 @@
           <h2 class="micro" id="brief-title">The request</h2>
           <dl class="brief">
             <div><dt>Requester</dt><dd>R-7, a fictional treasury desk</dd></div>
-            <div><dt>Buys</dt><dd class="mono">100.00 mEUR</dd></div>
-            <div><dt>Pays in</dt><dd>tUSD, test dollars</dd></div>
+            <div><dt>Buys</dt><dd class="mono">100.00 EURC</dd></div>
+            <div><dt>Pays in</dt><dd>USDC, demo test token</dd></div>
             <div><dt>Cap</dt><dd class="mono cap" id="brief-cap"></dd></div>
             <div><dt>Fill rule</dt><dd>Lowest funded quote above $0.00 and at or under the cap</dd></div>
             <div><dt>Ties</dt><dd>Earlier slot wins</dd></div>
@@ -187,7 +187,7 @@
                 <span id="receipt-title">Practice receipt</span>
                 <span id="receipt-mode"></span>
               </div>
-              <p class="receipt-warn">Simulation &middot; not FHE &middot; no chain transaction &middot; fictional numbers</p>
+              <p class="receipt-warn">Simulation &middot; not FHE &middot; no chain transaction &middot; fictional numbers &middot; demo EURC/USDC, not Circle assets, no monetary value</p>
               <dl class="receipt-lines" id="receipt-lines"></dl>
               <div class="receipt-foot">
                 <div class="barcode" id="receipt-barcode"></div>
@@ -302,9 +302,9 @@
     <section class="view view-receipts" id="view-receipts" data-view="receipts" aria-labelledby="receipts-title" hidden>
       <div class="rc-hero">
         <div>
-          <p class="eyebrow"><span class="tag tag-chain">Onchain &middot; BSC Testnet &middot; chain 97</span></p>
+          <p class="eyebrow"><span class="tag tag-chain">Onchain &middot; BSC Testnet &middot; chain 97</span><span class="tag tag-test"><i aria-hidden="true"></i>Test tokens on BSC testnet</span></p>
           <h1 class="display display-s" id="receipts-title" tabindex="-1" data-focus>Onchain receipts</h1>
-          <p class="lede">Public evidence for settled BlindFill orders, read through the chain adapter. Nothing here is simulated: each entry links to real testnet transactions, and you can re-check it against the chain yourself.</p>
+          <p class="lede">Verify each settlement against BSC testnet without connecting a wallet. EURC and USDC are demo tokens, not real Circle assets, with no monetary value.</p>
         </div>
         <dl class="compare" aria-label="Practice receipts compared with onchain receipts">
           <div class="cmp cmp-practice">
@@ -329,7 +329,7 @@
   </main>
 
   <footer class="site-foot">
-    <p><b>BlindFill</b> &middot; Sealed RFQ on BSC testnet. Practice is a local simulation with fictional numbers. Test tokens only, no real value.</p>
+    <p><b>BlindFill</b> &middot; Sealed RFQ on BSC testnet. Practice is a local simulation with fictional numbers. Test tokens only: EURC and USDC are display labels for demo tokens, not real Circle assets, with no monetary value.</p>
     <p>Set in Geist and Geist Mono by Vercel, used under the <a href="./fonts/OFL.txt">SIL Open Font License 1.1</a>.</p>
   </footer>
 </body>
