@@ -1,0 +1,57 @@
+# BlindFill web
+
+The user-facing app: a sealed RFQ practice board plus real onchain receipts for BSC testnet (chain 97).
+Vite root is this folder (`vite.config.js` at the repo root). Plain ES modules, CSS and inline SVG, no UI framework.
+
+```
+index.html          markup for both views (hash routes #/practice and #/receipts)
+styles/main.css     all styles; respects prefers-reduced-motion and forced colors
+js/main.js          router, sound toggle, mark and illustration mounting
+js/practice.js      the practice board (local simulation, never touches a chain)
+js/auction.js       pure matching, settlement, ledger, permitted views (tested)
+js/money.js         integer-cent parsing and formatting (tested)
+js/evidence.js      validation and normalization of chain evidence (tested); lazy-imports ../chain.js
+js/receipts.js      Onchain receipts view and the live wallet desk
+js/art.js           envelope, mark, barcode and tier illustrations
+js/sound.js         WebAudio feedback, created only after the user turns sound on
+chain.js            chain adapter, owned by the chain process (do not edit here)
+evidence.json       published deployment and settlement records, owned by the chain process
+fonts/              Geist and Geist Mono variable fonts (Vercel, SIL OFL 1.1, see fonts/OFL.txt)
+public/fonts/OFL.txt  the same license, copied as-is into the build for the footer link
+tests/              node:test suites for logic, markup ids and the published evidence
+```
+
+## Practice rules
+
+Requester buys exactly 100.00 mEUR and pays tUSD. Three dealer slots; you are slot 03.
+The lowest funded quote above $0.00 and at or under the cap (inclusive) fills. Equal prices go to the earlier slot.
+No qualifying quote means no fill and every escrow is refunded. The winner delivers 100.00 mEUR and receives its price;
+the requester gets cap minus price back. Each order id settles once in the practice ledger; replays never spend again.
+
+Public mode uses fictional fixtures (fixed, tie, no-fill). Switching to Sealed always draws fresh hidden quotes and a
+fresh hidden cap; sealed rival prices, funding and the cap are never rendered, and the tests check that no sealed
+caption, receipt line or role view contains them. Practice is labelled a simulation everywhere: the hidden numbers live
+in the tab's memory and nothing is encrypted.
+
+## Chain adapter contract
+
+`js/evidence.js` loads `../chain.js` with a dynamic import, so Practice never downloads ethers or the FHE SDK.
+The receipts view uses these exports and degrades gracefully when one is missing or throws:
+
+- `getEvidence(): Promise<Record[]>` (required). `[]` before deployment.
+  Record: `{ scenario, chainId, contract, orderId, merchant, dealers[3], winner (0 = no fill), winningDealer, outcome,
+  absentSlots, openedAt, bidDeadline, settledAt (unix seconds), settledBlock, txs: { open, bids: [{ slot, tx }], close, settle } }`
+- `verifyEvidence(record): Promise<{ ok, checks: [{ label, ok }], error?, block? }>`, read-only, never throws.
+- `getDeployment(): { blindFill, eur, usd, deployer, block, runtimeHash, compiler, txs } | null`
+- Live desk (shown only when a deployment exists and the function is exported): `connectWallet`, `disconnectWallet`,
+  `connectedAddress`, `hasInjectedWallet`, `onWalletChange`, `claimTestFunds`, `authorize`, `revoke`, `readOrder`,
+  `placeBid`, `closeOrder`, `settleOrder`, `expireOrder`, `openOrder`, `readMyReceipt`, `readMyBalances`, `errorMessage`.
+
+Explorer links are built only by `js/evidence.js`, only for strictly validated 32-byte tx hashes and 20-byte addresses,
+and only to `https://testnet.bscscan.com`.
+
+## Checks
+
+```
+node --test web/tests/*.test.mjs
+```
