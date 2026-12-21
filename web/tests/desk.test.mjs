@@ -776,6 +776,145 @@ test('Order writes pass the view predicate down; a stale order never reaches the
   }
 });
 
+// ------------------------------------------------------------------ private details across refreshes
+
+const privOut = (t) => t.live().querySelector('.private-out').textContent;
+
+test('Escrow checked before bidding is cleared once the confirmed bid refreshes the same order', async () => {
+  const t = await mount({ chain: { readMyReceipt: async () => ({ role: 'dealer1' }) } });
+  await t.lookup('7');
+  t.button('Check my escrow privately').click();
+  await flush();
+  assert.match(privOut(t), /No escrow found for your slot yet\. Bid first/);
+  t.chain.placeBid = async () => { t.chain.calls.placeBid++; t.chain.order = orderAt({ bids: 1, bidAt: [NOW, 0, 0] }); return { hash: HASH }; };
+  t.live().querySelector('input.ask').value = '108.50';
+  t.button('Encrypt & bid').click();
+  await until(() => /bid submitted and confirmed/.test(t.log().textContent), 'bid confirmed');
+  await flush();
+  assert.equal(t.chain.calls.placeBid, 1);
+  assert.match(t.text(), /You already bid on this order/);
+  assert.equal(privOut(t), '', 'the pre-bid escrow verdict is gone');
+  assert.doesNotMatch(t.text(), /Bid first/);
+  assert.equal(t.button('Check my escrow privately').disabled, false, 'a fresh check is available');
+});
+
+test('A refresh that moves stage, role or own bid drops private details and a pending private read', async () => {
+  const changes = {
+    stage: { order: orderAt({ stage: 'Closed', closedAt: NOW, bids: 1, bidAt: [0, NOW, 0] }), button: 'Check my escrow privately' },
+    role: { order: orderAt({ role: 'dealer2' }), button: 'Check my escrow privately' },
+    ownBid: { order: orderAt({ bids: 1, bidAt: [NOW, 0, 0] }), button: 'Check my escrow privately' },
+  };
+  for (const [name, c] of Object.entries(changes)) {
+    // Shown result is cleared.
+    const t = await mount({ chain: { readMyReceipt: async () => ({ role: 'dealer1', funded: 10_000n, ask: 10_850n }) } });
+    await t.lookup('7');
+    t.button('Check my escrow privately').click();
+    await flush();
+    assert.match(privOut(t), /^Funded/, `${name}: result shown`);
+    t.chain.order = c.order;
+    document.dispatch('visibilitychange');
+    await flush();
+    assert.equal(privOut(t), '', `${name}: shown result cleared`);
+
+    // A pending read is invalidated, and its rebuilt button is released.
+    const gate = deferred();
+    const p = await mount({ chain: { readMyReceipt: () => { p.chain.calls.readMyReceipt++; return gate.promise; } } });
+    await p.lookup('7');
+    p.button('Check my escrow privately').click();
+    await flush();
+    p.chain.order = c.order;
+    document.dispatch('visibilitychange');
+    await flush();
+    assert.equal(privOut(p), '', `${name}: pending hint cleared`);
+    const rebuilt = p.button('Pending');
+    assert.ok(rebuilt?.disabled, `${name}: rebuilt button shows the read is still pending`);
+    rebuilt.click();
+    assert.equal(p.chain.calls.readMyReceipt, 1, `${name}: duplicate guard holds`);
+    gate.resolve({ role: 'dealer1', funded: 10_000n, ask: 10_850n });
+    await flush();
+    assert.equal(privOut(p), '', `${name}: stale private result never renders`);
+    assert.equal(p.button('Pending'), undefined, `${name}: not stuck Pending`);
+    assert.equal(p.button(c.button).disabled, false, `${name}: button usable again`);
+  }
+});
+
+test('A refresh that changes only public details keeps private details', async () => {
+  const t = await mount({ chain: { readMyReceipt: async () => ({ role: 'dealer1', funded: 10_000n, ask: 10_850n }) } });
+  await t.lookup('7');
+  t.button('Check my escrow privately').click();
+  await flush();
+  t.chain.order = orderAt({ bids: 1, bidAt: [0, 0, NOW] });
+  document.dispatch('visibilitychange');
+  await flush();
+  assert.match(t.text(), /1 of 3/, 're-rendered');
+  assert.match(privOut(t), /^Funded/, 'another dealer bidding does not touch this wallet\'s details');
+});
+
+test('A private read that finishes after a re-render never leaves the rebuilt button stuck Pending', async () => {
+  for (const how of ['poll', 'same-id lookup']) {
+    const gate = deferred();
+    const t = await mount({ chain: { readMyReceipt: () => { t.chain.calls.readMyReceipt++; return gate.promise; } } });
+    await t.lookup('7');
+    t.button('Check my escrow privately').click();
+    await flush();
+    if (how === 'poll') {
+      t.chain.order = orderAt({ bids: 1, bidAt: [0, 0, NOW] });
+      document.dispatch('visibilitychange');
+    } else {
+      t.button('Look up').click();
+    }
+    await flush();
+    const rebuilt = t.button('Pending');
+    assert.ok(rebuilt?.disabled, `${how}: rebuilt as Pending`);
+    rebuilt.click();
+    assert.equal(t.chain.calls.readMyReceipt, 1, `${how}: duplicate guard holds`);
+    gate.resolve({ role: 'dealer1', funded: 10_000n, ask: 10_850n });
+    await flush();
+    assert.equal(t.button('Pending'), undefined, `${how}: not stuck Pending`);
+    const b = t.button('Check my escrow privately');
+    assert.equal(b.disabled, false, `${how}: usable again`);
+    if (how === 'poll') assert.match(privOut(t), /^Funded/, 'a public-only poll keeps the result');
+    else assert.equal(privOut(t), '', 'an explicit same-id lookup drops the result');
+    b.click();
+    assert.equal(t.chain.calls.readMyReceipt, 2, `${how}: a new read can start`);
+  }
+});
+
+test('A poll that clears private details does not cancel a pending write', async () => {
+  for (const kind of ['bid', 'settle']) {
+    const gate = deferred();
+    const after = kind === 'bid'
+      ? orderAt({ bids: 1, bidAt: [NOW, 0, 0] })
+      : orderAt({ stage: 'Filled', winner: 1, closedAt: NOW, bids: 3, bidAt: [1, 1, 1] });
+    const t = await mount({ chain: { readMyReceipt: async () => ({ role: 'dealer1', funded: 10_000n, ask: 10_850n }) } });
+    t.chain.order = kind === 'bid' ? orderAt() : orderAt({ stage: 'Closed', closedAt: NOW, bids: 3, bidAt: [1, 1, 1] });
+    const fn = kind === 'bid' ? 'placeBid' : 'settleOrder';
+    let prompted = 0;
+    t.chain[fn] = async (...args) => {
+      const opts = args.at(-1);
+      await gate.promise;
+      if (!opts.viewCurrent()) throw Object.assign(new Error('stale'), { code: 'STALE_VIEW' });
+      prompted++;
+      return { hash: HASH, winner: 1 };
+    };
+    await t.lookup('7');
+    t.button('Check my escrow privately').click();
+    await flush();
+    assert.match(privOut(t), /^Funded/);
+    if (kind === 'bid') t.live().querySelector('input.ask').value = '108.50';
+    t.button(kind === 'bid' ? 'Encrypt & bid' : 'Publish winner & settle').click();
+    await flush();
+    t.chain.order = after;
+    document.dispatch('visibilitychange');
+    await flush();
+    assert.equal(privOut(t), '', `${kind}: private details cleared by the refresh`);
+    gate.resolve();
+    await until(() => /confirmed/.test(t.log().textContent), `${kind}: write completed`);
+    assert.equal(prompted, 1, `${kind}: the write still reached the wallet`);
+    assert.doesNotMatch(t.log().textContent, /cancelled/, `${kind}: not cancelled by the poll`);
+  }
+});
+
 test('A poll re-render during a pending write does not cancel it', async () => {
   const gate = deferred();
   const t = await mount({ chain: { readMyBalances: () => gate.promise } });

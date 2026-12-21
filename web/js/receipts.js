@@ -391,6 +391,14 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
     button.textContent = button.dataset.label;
     delete button.dataset.label;
   }
+  /** Re-enables buttons that were rebuilt as Pending for `key` while the original was busy. */
+  function releasePending(key) {
+    for (const b of liveRoot.querySelectorAll('button')) {
+      if (b.dataset.pending !== key) continue;
+      delete b.dataset.pending;
+      clearBusy(b);
+    }
+  }
 
   /** Simple wallet actions (faucet, authorize, revoke, balances). One at a time per account and label. */
   async function act(button, label, fn) {
@@ -633,9 +641,12 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
     if (typeof mod.readOrder !== 'function') { lookup.disabled = true; return card; }
 
     // `seq` changes on every edit and lookup, so a read only renders if nothing newer happened meanwhile.
-    // `viewGen` changes on edits and user lookups only (not polls); private results are bound to it.
+    // `viewGen` changes on edits and user lookups only (not polls); writes and private results are bound to it.
+    // `privGen` also changes when a refresh of the same order moves its stage, the wallet's role or the
+    // wallet's own bid. Only private results are bound to it, so a poll never cancels a pending write.
     let seq = 0;
     let viewGen = 0;
+    let privGen = 0;
     let reading = false;
     let queued = false;
     let timer = null;
@@ -732,6 +743,13 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
       return JSON.stringify([o.stage, o.bids, o.bidAt, o.closedAt, o.winner, o.role, o.merchant, o.dealers, o.bidDeadline, late, expirable]);
     }
 
+    const ownBidAt = (o) => {
+      const m = /^dealer([123])$/.exec(String(o?.role ?? ''));
+      return m ? Number(o.bidAt?.[Number(m[1]) - 1] ?? 0) : 0;
+    };
+    // Private details describe the order as it was when they were read; these changes make them wrong.
+    const privateStale = (a, b) => a.stage !== b.stage || a.role !== b.role || ownBidAt(a) !== ownBidAt(b);
+
     function show(orderId, o, readAt, { force }) {
       const order = { ...o, orderId: o.orderId ?? orderId };
       const prev = shown;
@@ -739,13 +757,16 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
       shown = next;
       desk.activeId = orderId;
       desk.typedId = input.value;
-      if (!prev || prev.orderId !== orderId) priv.replaceChildren();
+      if (!prev || prev.orderId !== orderId || privateStale(prev.o, order)) {
+        privGen++;
+        priv.replaceChildren();
+      }
       if (!force && prev && prev.orderId === orderId && prev.sig === next.sig) { schedule(); return; }
       // Keep a half-typed ask and its focus across re-renders.
       const oldAsk = info.querySelector('input.ask');
       const askValue = oldAsk?.value ?? '';
       const hadFocus = Boolean(oldAsk) && globalThis.document?.activeElement === oldAsk;
-      renderOrder(info, priv, next, { cardLive, viewGen: () => viewGen });
+      renderOrder(info, priv, next, { cardLive, viewGen: () => viewGen, privGen: () => privGen });
       const newAsk = info.querySelector('input.ask');
       if (newAsk && oldAsk) {
         newAsk.value = askValue;
@@ -788,7 +809,7 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
     return card;
   }
 
-  function renderOrder(info, priv, shownOrder, { cardLive, viewGen }) {
+  function renderOrder(info, priv, shownOrder, { cardLive, viewGen, privGen = () => 0 }) {
     const { o, readAt } = shownOrder;
     const orderId = String(o.orderId);
     const tok = session();
@@ -818,9 +839,12 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
     const notes = [];
     const writeBtn = (kind, label, cls = 'btn btn-ghost') => {
       const b = h('button', { class: cls, type: 'button' }, label);
-      if (tok.address && inflight.has(`${tok.address.toLowerCase()}:${orderId}:${kind}`)) {
+      const key = tok.address ? `${tok.address.toLowerCase()}:${orderId}:${kind}` : null;
+      if (key && inflight.has(key)) {
         b.disabled = true;
         b.textContent = 'Pending\u2026';
+        b.dataset.label = label;
+        b.dataset.pending = key;
       }
       return b;
     };
@@ -910,7 +934,8 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
       b.addEventListener('click', async () => {
         const key = `${tok.address.toLowerCase()}:${orderId}:receipt`;
         if (inflight.has(key)) return;
-        const current = () => live(tok) && viewCurrent();
+        const pg = privGen();
+        const current = () => live(tok) && viewCurrent() && privGen() === pg;
         inflight.add(key);
         setBusy(b, 'Waiting for signature\u2026');
         priv.replaceChildren(h('p', { class: 'hint', text: `Order ${orderId}: ${SIGNATURE_NOTE}` }));
@@ -923,6 +948,7 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
         } finally {
           inflight.delete(key);
           clearBusy(b);
+          releasePending(key);
         }
         if (!current()) return;
         priv.replaceChildren(error
