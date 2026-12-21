@@ -30,6 +30,7 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
   // After a disconnect nothing rebinds on its own, even if AppKit still reports a session, until the
   // user presses Connect again.
   let suppressed = false;
+  let closedByRoute = false;
   // The AppKit provider the adapter is bound to; a new provider for the same address needs a rebind.
   let bound = null;
   // Set while reconcile drops a binding it gave up on, so that drop does not queue another reconcile.
@@ -264,7 +265,7 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
     if (!kitAccount(k).isConnected) {
       const connected = await openAndWait(k);
       if (!connected) {
-        set({ status: 'idle', address: null, message: 'Connection cancelled. Press Connect wallet to try again.' });
+        set({ status: 'idle', address: null, message: closedByRoute ? '' : 'Connection cancelled. Press Connect wallet to try again.' });
         return null;
       }
     }
@@ -287,6 +288,7 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
   function connect() {
     pending ??= (async () => {
       suppressed = false;
+      closedByRoute = false;
       set({ status: 'connecting', message: '' });
       try {
         const address = id ? await connectReown() : await connectInjected();
@@ -343,6 +345,7 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
     disconnect,
     /** Closes the Reown modal if it is open; safe any time, including before the kit loads. */
     closeModal() {
+      if (pending) closedByRoute = true;
       try {
         kit?.close?.()?.catch?.(() => {});
       } catch {}
