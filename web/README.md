@@ -55,8 +55,10 @@ The header **Connect wallet** button (every route) and the Live desk **Connect w
   the `/blindfill/` Pages mirror each report their own address.
 - The connected account is bound to `chain.js` with `connectWallet(provider, { requestAccounts: false })`, which reads
   `eth_accounts` instead of `eth_requestAccounts`, so an approved WalletConnect session never prompts twice.
-- Closing the modal without connecting leaves the button ready to retry. Reown account changes rebind without a prompt; a
-  network change away from 97 asks the user to press Connect wallet again, which switches back.
+- Closing the modal without connecting leaves the button ready to retry. Reown account changes rebind without a prompt; an
+  injected-wallet account change needs Connect wallet again; a network change away from 97 asks the user to press Connect
+  wallet again, which switches back. An action in flight during a wallet change stops ("Try again") and its result is not
+  shown to the new account; the user retries it.
 - Once connected, the header shows the short address. Clicking it opens Onchain receipts and focuses the Live desk,
   whose **Disconnect** button ends both the Reown session and the adapter session.
 - Without a project id (a local checkout), Connect wallet uses the injected browser wallet with `eth_requestAccounts`,
@@ -77,6 +79,14 @@ The receipts view uses these exports and degrades gracefully when one is missing
   `placeBid`, `closeOrder`, `settleOrder`, `expireOrder`, `openOrder`, `readMyReceipt`, `readMyBalances`, `errorMessage`.
   Find an order (`readOrder`) is public and also shown without a wallet or before connecting; every write and
   decrypt action stays hidden and guarded until a wallet is connected.
+- Live desk behavior: open and bid first check the needed USDC or EURC balance privately with `readMyBalances` (a
+  decryption signature, not a transaction) and send nothing if it is short. A confirmed open or bid is reported as
+  submitted, not funded; **Check my escrow privately** (`readMyReceipt` before settlement) shows whether the escrow
+  covers the cap or lot. **Your orders · this wallet, this tab** keeps public references (order id, kind, tx hash) per
+  account in `sessionStorage`, not live history and never decrypted values. A looked-up order re-reads itself while
+  Open or Closed and on tab focus.
+- Receipt verification shows **Not confirmed** when the RPC cannot be read (`unavailable: true`), distinct from
+  **Failed** for a real mismatch.
 - Transactions wait through `send()`: a wallet speed-up (ethers `TRANSACTION_REPLACED`, reason `repriced`) is accepted
   only when the replacement is the same call from the same sender and nonce and its receipt succeeded.
 
@@ -86,5 +96,6 @@ and only to `https://testnet.bscscan.com`.
 ## Checks
 
 ```
+npm run build                     # produces out/, which the tests need
 node --test web/tests/*.test.mjs
 ```

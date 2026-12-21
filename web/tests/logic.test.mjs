@@ -4,6 +4,7 @@ import { parsePrice, formatUsd, formatRate, amountInWords, formatPlain } from '.
 import {
   SCENARIOS, createRound, resolveMatch, computeSettlement, createLedger, publicLots, bestFundedRival,
   projectOutcome, lotOutcome, receiptLines, resultSummary, viewFor, ROLES, NOTIONAL_CENTS,
+  bestEligibleRival, projectQuote, rivalComparison, bestRivalFact, quoteActionStatus, rivalActionHints,
 } from '../js/auction.js';
 import {
   explorerTxUrl, explorerAddressUrl, normalizeRecord, normalizeVerification, normalizeDeployment, classifyError,
@@ -154,6 +155,86 @@ test('public views show everything; captions explain reasons', () => {
   const rows = viewFor(round, receipt, 'public');
   assert.ok(rows.every((r) => r.access === 'visible'));
   assert.match(resultSummary(round, receipt).detail, /\$0\.08 too high/);
+});
+
+test('sealed win summary states the rule without claiming two prices were beaten', () => {
+  // cap 108.15; slot 01 quotes 109.64 (over cap); slot 02 quotes 108.09 unfunded, tying your price.
+  const round = createRound({ mode: 'sealed', number: 7, rng: seq(0, 0.99, 0.5, 0.06, 0.05, 0.3) });
+  assert.equal(round.capCents, 10815);
+  assert.deepEqual(round.rivals.map((r) => [r.priceCents, r.funded]), [[10964, true], [10809, false]]);
+  const { receipt } = createLedger().settle(round, 10809);
+  assert.equal(receipt.youWon, true);
+  assert.deepEqual(receipt.match.outcomes.map((o) => o.reason), ['above-cap', 'unfunded', 'winner']);
+  const sum = resultSummary(round, receipt);
+  assert.doesNotMatch(sum.detail, /beat/i);
+  assert.match(sum.detail, /lowest funded quote at or under the hidden cap/);
+  for (const secret of ['$108.15', '$109.64']) assert.equal(`${sum.title} ${sum.detail}`.includes(secret), false);
+});
+
+test('public no-fill: Match and Undercut never claim a win or lead over cap', () => {
+  const round = createRound({ mode: 'public', scenarioId: 'nofill', number: 1 });
+  assert.equal(bestFundedRival(round).priceCents, 10850);
+  assert.equal(bestEligibleRival(round), null);
+  for (const [kind, price] of [['match', 10850], ['undercut', 10849]]) {
+    assert.equal(projectOutcome(round, price, true).filled, false);
+    const [label, value, tone] = rivalComparison(round, price, true);
+    assert.equal(label, 'vs best eligible rival');
+    assert.equal(value, 'No eligible rival \u00B7 over cap, cannot count');
+    assert.equal(tone, 'bad');
+    const status = quoteActionStatus(round, kind, price, true);
+    assert.doesNotMatch(status, /wins|leading|fill at/i);
+    assert.match(status, /over the \$105\.00 cap, so it cannot count\. Nothing would fill\.$/);
+    assert.equal(projectQuote(round, price, true).result, 'No fill');
+  }
+  assert.deepEqual(bestRivalFact(round), ['Best eligible rival', 'None \u00B7 slot 01 is over cap']);
+  const hints = rivalActionHints(round, true);
+  assert.match(hints.match, /\(over cap, cannot count\)$/);
+  assert.match(hints.undercut, /\(over cap, cannot count\)$/);
+  assert.equal(rivalComparison(round, 10500, true)[1], 'No eligible rival \u00B7 leading');
+});
+
+test('unfunded desk is never shown as leading or tying for the win', () => {
+  const round = createRound({ mode: 'public', scenarioId: 'fixed', number: 1 });
+  assert.equal(projectOutcome(round, 10841, false).winnerSlot, 1);
+  assert.deepEqual(rivalComparison(round, 10841, false), ['vs best eligible rival', '\u2212$0.01 vs slot 01 \u00B7 unfunded, cannot count', 'bad']);
+  const status = quoteActionStatus(round, 'undercut', 10841, false);
+  assert.match(status, /cannot count\. Slot 01 would fill at \$108\.42\.$/);
+  assert.doesNotMatch(rivalActionHints(round, false).undercut, /leading/);
+  const tie = createRound({ mode: 'public', scenarioId: 'tie', number: 1 });
+  assert.match(quoteActionStatus(tie, 'match', 10790, false), /unfunded|cannot count/);
+});
+
+test('Match and Undercut keep their prices; funded statuses follow the match', () => {
+  const fixed = createRound({ mode: 'public', scenarioId: 'fixed', number: 1 });
+  assert.equal(quoteActionStatus(fixed, 'undercut', 10841, true),
+    'Undercut to $108.41. Lowest eligible quote, so you would fill at $108.41. In a public market, the last dealer always gets this option.');
+  assert.equal(quoteActionStatus(fixed, 'match', 10842, true), 'Matched $108.42. A tie goes to the earlier slot, so Slot 01 would fill.');
+  assert.deepEqual(rivalComparison(fixed, 10842, true), ['vs best eligible rival', '\u00B1$0.00 vs slot 01 \u00B7 tie, slot 01 wins', 'bad']);
+  assert.deepEqual(rivalComparison(fixed, 10841, true), ['vs best eligible rival', '\u2212$0.01 vs slot 01 \u00B7 leading', 'good']);
+  assert.deepEqual(bestRivalFact(fixed), ['Best eligible rival', '$108.42 \u00B7 slot 01']);
+});
+
+test('comparison facts, hints and statuses never contradict projectOutcome', () => {
+  for (const id of Object.keys(SCENARIOS)) {
+    const round = createRound({ mode: 'public', scenarioId: id, number: 1 });
+    for (let price = 10300; price <= 11000; price++) {
+      for (const funded of [true, false]) {
+        const m = projectOutcome(round, price, funded);
+        const [, value, tone] = rivalComparison(round, price, funded);
+        const status = quoteActionStatus(round, 'match', price, funded);
+        const ctx = `${id} ${price} ${funded}`;
+        assert.equal(/leading/.test(value), m.winnerSlot === 3, ctx);
+        assert.equal(tone === 'good', m.winnerSlot === 3, ctx);
+        assert.equal(/you would fill/.test(status), m.winnerSlot === 3, ctx);
+        const named = value.match(/slot (\d\d) wins/);
+        if (named) assert.equal(Number(named[1]), m.winnerSlot, ctx);
+        const fills = status.match(/Slot (\d\d) (?:would fill|is lower)/);
+        if (fills) assert.equal(Number(fills[1]), m.winnerSlot, ctx);
+        if (!m.filled) assert.match(status, /Nothing would fill\.$/, ctx);
+        if (!funded) assert.match(value, /unfunded, cannot count/, ctx);
+      }
+    }
+  }
 });
 
 test('explorer links only for validated testnet hashes and addresses', () => {

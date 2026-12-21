@@ -87,6 +87,7 @@ What people can still work out:
 - **The outcome leaks a little.** The merchant learns the price it paid, and so learns that every other eligible ask was higher or equal. A losing dealer learns that some funded quote beat or tied its own, or that its own quote was ineligible. A no-fill tells everyone that no quote was eligible.
 - **Metadata is public.** Party addresses, bid times, absent slots and the winning address all show up in events.
 - **The faucets are public.** Mint amounts show up in events. The scenario script mints a fixed 500.00 USDC for every order, so the mint does not reveal the cap. Users who mint exactly their budget would reveal it.
+- **Live desk references stay in the tab.** The **Your orders** list keeps only public references (order id, action, transaction hash) per account in this tab's session storage. Private balance checks and receipts are decrypted for the connected wallet only and are never saved.
 - **This demo harness is not a real market.** The published orders were run by one local script that holds all four keys. It draws the cap and asks at random and knows every term. That proves the contract works end to end. It does not show how independent wallets behave, and it does not make the harness itself blind.
 
 ## Proof inspector
@@ -133,15 +134,15 @@ The real path is [scripts/scenario.mjs](scripts/scenario.mjs) or the Live desk o
 
 You need four separate test accounts (one merchant, three dealers), each with a little tBNB for gas. Use **Onchain receipts > Live desk**.
 
-1. **Connect** each account in turn with **Connect wallet**, either in the header (on every page) or on the Live desk. Both open the same Reown (WalletConnect) modal: scan the QR code with a mobile wallet, follow a mobile wallet link, or pick a browser wallet. The only network offered is BSC testnet (chain 97). Once connected, the header shows the short address; click it to jump to the Live desk, where **Disconnect** ends the session. With a WalletConnect session, switching accounts in the wallet rebinds the desk to the new account without another prompt.
+1. **Connect** each account in turn with **Connect wallet**, either in the header (on every page) or on the Live desk. Both open the same Reown (WalletConnect) modal: scan the QR code with a mobile wallet, follow a mobile wallet link, or pick a browser wallet. The only network offered is BSC testnet (chain 97). Once connected, the header shows the short address; click it to jump to the Live desk, where **Disconnect** ends the session. With a WalletConnect session, switching accounts in the wallet rebinds the desk to the new account without another prompt; with an injected browser wallet, press **Connect wallet** again after switching. An action still in progress when the account changes stops with "Try again" and its result is not shown to the new account, so retry it from the new account.
 2. **Claim test funds** from the public faucet: dealers claim 100.00 EURC, the merchant claims 110.00 USDC. Claims and amounts are public.
 3. **Authorize**: dealers authorize EURC, the merchant authorizes USDC. This makes BlindFill a token operator for one day.
-4. **Open** (merchant): enter the three dealer addresses and a cap of at most 110.00. The cap is encrypted in the browser.
-5. **Note the order id** and share it with the dealers.
-6. **Bid** (each dealer): look up the order id and place an ask. It is encrypted in the browser.
+4. **Open** (merchant): enter the three dealer addresses and a cap of at most 110.00. The desk first checks your USDC balance privately, which asks for a decryption signature (not a transaction, no tBNB); a short balance stops before anything is sent. The cap is encrypted in the browser. A confirmed open means the order was submitted, not that the cap is funded.
+5. **Note the order id** and share it with the dealers. It also appears under **Your orders · this wallet, this tab**: public references (order id, opened or bid, transaction link) kept per account for this browser tab only. It is not live history and holds no decrypted values.
+6. **Bid** (each dealer): look up the order id and place an ask. The desk first checks your EURC balance privately the same way. The ask is encrypted in the browser. A confirmed bid means submitted, not funded: press **Check my escrow privately** to see whether your escrow covers the lot. The order view updates on its own while it is open or closed, so stage, bids and deadlines stay current without another lookup.
 7. **Close** (anyone): after all three bids or once the deadline passes.
 8. **Settle** (anyone): press **Publish winner & settle** to fetch the KMS-signed winner slot and move the funds.
-9. **Decrypt** (each party): **Decrypt my private receipt** or **Decrypt my balances** shows only what that wallet may read.
+9. **Decrypt** (each party): before settlement the button is **Check my escrow privately**; after it, **Decrypt my private receipt**. Together with **Decrypt my balances**, it shows only what that wallet may read.
 10. **Revoke** EURC or USDC to end the operator approval now instead of waiting a day.
 
 ## Run it
@@ -150,8 +151,8 @@ Requires Node 22.12 or later. Foundry comes in through npm.
 
 ```sh
 npm ci
+npm run build                     # compile, ABI drift check, build web/ into dist/ (run before the tests)
 npm test                          # Foundry tests on the fhevm cleartext stack
-npm run build                     # compile, ABI drift check, build web/ into dist/
 node --test web/tests/*.test.mjs  # UI logic and proof regression tests (needs out/ from the build)
 npm run verify                    # read-only re-check of the published records
 npm run dev                       # local app
@@ -176,11 +177,11 @@ Environment, read from the process only and never written or printed:
 | `BLINDFILL_DEPLOYER_KEY`, `BLINDFILL_MERCHANT_KEY`, `BLINDFILL_DEALER1_KEY` … `DEALER3_KEY` | Dedicated testnet accounts |
 | `BLINDFILL_CONFIRM=yes` | Actually send (default is dry run) |
 | `BLINDFILL_SPONSOR=yes` | Deployer tops up role accounts with tBNB, quoted first |
-| `BLINDFILL_MAX_TBNB` (default 0.05), `BLINDFILL_MAX_GWEI` (default 5) | Spend and gas price ceilings |
+| `BLINDFILL_MAX_TBNB` (default 0.05), `BLINDFILL_MAX_GWEI` (default 5) | Spend and gas price ceilings. Scenario spend counts role gas, the tBNB value of sponsor top-ups and their gas, and what earlier runs already spent |
 | `BSC_TESTNET_RPC` | Override the public RPC |
 | `BLINDFILL_REDEPLOY=yes` | Replace the published deployment (required for any fresh deploy) |
 
-Scripts resume from gitignored `*.local.json` state files, so you can rerun a step that was cut off. The scenario state file (`scenario-<name>.local.json`) is the only place the demo cap and asks exist in clear. Keep it private. Only whitelisted public fields reach `web/evidence.json`, so it never holds handles, proofs, prices or keys. CI runs the Foundry tests, the build and the Node tests on every push.
+Scripts resume from gitignored `*.local.json` state files, so you can rerun a step that was cut off. A scenario state file is bound to the merchant and dealer wallets (in slot order) it started with; a rerun with other keys stops before sending anything. If a role's operator approval expired before its open or bid was sent, the rerun sends a renewal first. The scenario state file (`scenario-<name>.local.json`) is the only place the demo cap and asks exist in clear. Keep it private. Only whitelisted public fields reach `web/evidence.json`, so it never holds handles, proofs, prices or keys. CI runs the Foundry tests, the build and the Node tests on every push.
 
 **Hosting.** The primary site is [blindfill.vercel.app](https://blindfill.vercel.app/). Vercel serves the built `dist/` folder as static files only: the Vercel project has no Git integration and runs no build, so nothing deploys on push. Deploy it by hand from a clean build that has the Reown project id set. Set `REOWN_PROJECT_ID` in your shell to the public Reown project id first (for example `export REOWN_PROJECT_ID=...`):
 
@@ -197,6 +198,7 @@ The [GitHub Pages mirror](https://shijas786.github.io/blindfill/) updates automa
 - **Test value only.** `DemoConfidentialToken` is a test ledger with a public faucet. The EURC and USDC names are UI labels for its two deployments, not real Circle assets, and carry no monetary value. It uses ERC-7984-style names but is not an audited ERC-7984 token.
 - **Fixed shape.** The contract supports one 100.00 EURC lot, exactly three named dealers, and integer cents.
 - **Settlement depends on liveness.** Someone has to fetch the KMS result and call `settle`. After 24 hours anyone can `expire` instead, and the first of the two to land wins.
+- **Verification depends on a public RPC.** If BSC testnet cannot be read, a receipt shows **Not confirmed**, which is not a mismatch; retry later. **Failed** means a check disagreed with chain state.
 - **Metadata is not hidden**, as described above.
 - **Not audited.**
 

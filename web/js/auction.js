@@ -223,6 +223,85 @@ export function projectOutcome(round, priceCents, funded) {
 
 const slotName = (slot) => `Slot ${pad(slot, 2)}`;
 
+/** Lowest rival quote that would count: funded, positive and at or under the cap. */
+export function bestEligibleRival(round) {
+  assertPublic(round);
+  return [...round.rivals]
+    .filter((r) => r.funded && r.priceCents > 0 && r.priceCents <= round.capCents)
+    .sort((a, b) => a.priceCents - b.priceCents || a.slot - b.slot)[0] ?? null;
+}
+
+/**
+ * Your quote's projected fate, phrased from projectOutcome so that facts, hints
+ * and statuses can never disagree with the actual match.
+ */
+export function projectQuote(round, priceCents, funded) {
+  const match = projectOutcome(round, priceCents, funded);
+  const mine = match.outcomes.find((o) => o.slot === YOUR_SLOT);
+  const wins = match.winnerSlot === YOUR_SLOT;
+  const note = {
+    winner: 'leading',
+    'tie-later-slot': `tie, ${slotName(match.winnerSlot).toLowerCase()} wins`,
+    outbid: `behind, ${slotName(match.winnerSlot).toLowerCase()} wins`,
+    'above-cap': 'over cap, cannot count',
+    unfunded: 'unfunded, cannot count',
+  }[mine.reason] ?? 'invalid price, cannot count';
+  const result = wins
+    ? `You fill at ${formatUsd(match.clearingCents)}`
+    : match.filled ? `${slotName(match.winnerSlot)} fills at ${formatUsd(match.clearingCents)}` : 'No fill';
+  return { match, mine, wins, note, result };
+}
+
+/** Fact row [label, value, tone] comparing your quote with the best rival that can actually win. */
+export function rivalComparison(round, priceCents, funded) {
+  const best = bestEligibleRival(round);
+  const p = projectQuote(round, priceCents, funded);
+  const lead = best ? `${formatUsd(priceCents - best.priceCents, { sign: true })} vs ${slotName(best.slot).toLowerCase()}` : 'No eligible rival';
+  return ['vs best eligible rival', `${lead} \u00B7 ${p.note}`, p.wins ? 'good' : 'bad'];
+}
+
+/** Fact row shown before a valid price is entered. */
+export function bestRivalFact(round) {
+  const best = bestEligibleRival(round);
+  if (best) return ['Best eligible rival', `${formatUsd(best.priceCents)} \u00B7 slot ${pad(best.slot, 2)}`];
+  const funded = bestFundedRival(round);
+  return ['Best eligible rival', funded ? `None \u00B7 slot ${pad(funded.slot, 2)} is over cap` : 'None funded'];
+}
+
+/** Status line after Match or Undercut sets your price. */
+export function quoteActionStatus(round, kind, priceCents, funded) {
+  const p = projectQuote(round, priceCents, funded);
+  const m = p.match;
+  const prefix = kind === 'match' ? `Matched ${formatUsd(priceCents)}.` : `Undercut to ${formatUsd(priceCents)}.`;
+  const tail = m.filled ? `${slotName(m.winnerSlot)} would fill at ${formatUsd(m.clearingCents)}.` : 'Nothing would fill.';
+  switch (p.mine.reason) {
+    case 'winner':
+      return `${prefix} Lowest eligible quote, so you would fill at ${formatUsd(priceCents)}.${kind === 'undercut' ? ' In a public market, the last dealer always gets this option.' : ''}`;
+    case 'tie-later-slot':
+      return `${prefix} A tie goes to the earlier slot, so ${slotName(m.winnerSlot)} would fill.`;
+    case 'outbid':
+      return `${prefix} ${slotName(m.winnerSlot)} is lower and would fill at ${formatUsd(m.clearingCents)}.`;
+    case 'above-cap':
+      return `${prefix} That is ${formatUsd(priceCents - round.capCents)} over the ${formatUsd(round.capCents)} cap, so it cannot count. ${tail}`;
+    case 'unfunded':
+      return `${prefix} Your desk has less than 100.00 EURC to escrow, so this quote cannot count. ${tail}`;
+    default:
+      return `${prefix} Invalid price, so it cannot count. ${tail}`;
+  }
+}
+
+/** Accessible labels for the Match and Undercut buttons, including what each would lead to. */
+export function rivalActionHints(round, funded) {
+  const best = bestFundedRival(round);
+  if (!best) return null;
+  const matchNote = projectQuote(round, best.priceCents, funded).note;
+  const under = best.priceCents - 1;
+  const underNote = under > 0 ? projectQuote(round, under, funded).note : 'invalid price';
+  return {
+    match: `Match the best funded rival at ${formatUsd(best.priceCents)} (${matchNote})`,
+    undercut: `Undercut the best funded rival by one cent, to ${formatUsd(under)} (${underNote})`,
+  };
+}
 /** Caption for one lot after the reveal. Sealed rivals never expose a price or a reason. */
 export function lotOutcome(round, receipt, slot) {
   const m = receipt.match;
@@ -257,7 +336,7 @@ export function resultSummary(round, receipt) {
       title: `Filled. Your ${formatUsd(p)} took the order.`,
       detail: pub
         ? `Lowest funded quote at or under the ${formatUsd(round.capCents)} cap. You delivered 100.00 EURC and received ${formatUsd(p)} USDC.`
-        : `You beat two prices you never saw, under a cap you never saw. You delivered 100.00 EURC and received ${formatUsd(p)} USDC.`,
+        : `Yours was the lowest funded quote at or under the hidden cap. Rival prices, their funding and the cap stay private. You delivered 100.00 EURC and received ${formatUsd(p)} USDC.`,
     };
   }
   if (!m.filled) {

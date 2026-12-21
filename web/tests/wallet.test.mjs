@@ -268,6 +268,7 @@ test('Reown selecting B of eth_accounts [A, B] binds and signs with B, never A',
     await assert.rejects(chain.claimTestFunds('eur', 100));
     assert.equal(provider.sent.length, 1);
     assert.equal(provider.sent[0].from.toLowerCase(), B.toLowerCase());
+    await wallet.disconnect();
   } finally {
     chain.disconnectWallet();
   }
@@ -319,4 +320,358 @@ test('an account switch during binding rebinds to the newest Reown account', asy
   assert.equal(await wallet.connect(), B);
   assert.equal(chain.address, B);
   assert.deepEqual(chain.calls.map((c) => c.opts.address), [A, B]);
+});
+
+/** EIP-1193 double with per-method hooks that can switch accounts or chains mid-request. */
+function liveWallet(accounts, hooks = {}) {
+  const p = {
+    accounts: [...accounts],
+    chainId: '0x61',
+    methods: [],
+    sent: [],
+    signed: [],
+    counts: {},
+    listeners: {},
+    async request({ method, params }) {
+      p.methods.push(method);
+      p.counts[method] = (p.counts[method] ?? 0) + 1;
+      await hooks[method]?.(p, p.counts[method], params);
+      switch (method) {
+        case 'eth_requestAccounts':
+        case 'eth_accounts': return [...p.accounts];
+        case 'eth_chainId': return p.chainId;
+        case 'eth_estimateGas': return '0x5208';
+        case 'eth_blockNumber': return '0x1';
+        case 'eth_call': return `0x${'00'.repeat(32)}`;
+        case 'eth_sendTransaction':
+          p.sent.push(params[0]);
+          throw Object.assign(new Error('User rejected the request.'), { code: 4001 });
+        case 'eth_signTypedData_v4':
+          p.signed.push(params[0]);
+          return `0x${'11'.repeat(65)}`;
+        default: throw new Error(`unexpected ${method}`);
+      }
+    },
+    emit(event, value) { for (const fn of [...(p.listeners[event] ?? [])]) fn(value); },
+    count: (event) => p.listeners[event]?.size ?? 0,
+    on(event, fn) { (p.listeners[event] ??= new Set()).add(fn); },
+    removeListener(event, fn) { p.listeners[event]?.delete(fn); },
+  };
+  return p;
+}
+
+const noListeners = (p) => ['accountsChanged', 'chainChanged', 'disconnect'].every((e) => p.count(e) === 0);
+
+test('chain.js: an account switch announced while the signer lookup resolves aborts the bind', async () => {
+  const chain = await import('../chain.js');
+  try {
+    // The 2nd eth_accounts is ethers resolving getSigner(A).
+    const provider = liveWallet([A, B], {
+      eth_accounts: (p, n) => { if (n === 2) { p.accounts = [B]; p.emit('accountsChanged', [B]); } },
+    });
+    await assert.rejects(chain.connectWallet(provider, { requestAccounts: false, address: A }), /changed/);
+    assert.equal(chain.connectedAddress(), null);
+    assert.ok(!provider.methods.includes('eth_requestAccounts'), 'the ethers fallback prompt never reaches the wallet');
+    assert.ok(noListeners(provider), 'no listeners leak from the aborted bind');
+    await assert.rejects(chain.claimTestFunds('eur', 100), /Connect a wallet first/);
+    assert.equal(provider.sent.length, 0);
+  } finally {
+    chain.disconnectWallet();
+  }
+});
+
+test('chain.js: a silent account switch during the signer lookup is caught by the final re-check', async () => {
+  const chain = await import('../chain.js');
+  try {
+    const provider = liveWallet([A], { eth_accounts: (p, n) => { if (n === 2) p.accounts = [B]; } });
+    await assert.rejects(chain.connectWallet(provider), /account changed/);
+    assert.equal(chain.connectedAddress(), null);
+    assert.ok(noListeners(provider));
+  } finally {
+    chain.disconnectWallet();
+  }
+});
+
+test('chain.js: a chain change away from 97 during bind aborts it; the switch to 97 itself does not', async () => {
+  const chain = await import('../chain.js');
+  try {
+    const away = liveWallet([A], { eth_accounts: (p, n) => { if (n === 2) { p.chainId = '0x38'; p.emit('chainChanged', '0x38'); } } });
+    await assert.rejects(chain.connectWallet(away, { requestAccounts: false, address: A }));
+    assert.equal(chain.connectedAddress(), null);
+    assert.ok(noListeners(away));
+
+    const to97 = liveWallet([A], { eth_accounts: (p, n) => { if (n === 2) p.emit('chainChanged', '0x61'); } });
+    assert.deepEqual(await chain.connectWallet(to97, { requestAccounts: false, address: A }), { address: A, chainId: 97 });
+    to97.emit('disconnect', { code: 4900 });
+    assert.equal(chain.connectedAddress(), null, 'a provider disconnect event ends the binding');
+    assert.ok(noListeners(to97));
+  } finally {
+    chain.disconnectWallet();
+  }
+});
+
+for (const [name, change] of [
+  ['an announced account switch', (p) => { p.accounts = [B]; p.emit('accountsChanged', [B]); }],
+  ['a silent account switch', (p) => { p.accounts = [B]; }],
+  ['a silent chain switch', (p) => { p.chainId = '0x38'; }],
+]) {
+  test(`chain.js: ${name} from A to B during estimateGas never prompts`, async () => {
+    const chain = await import('../chain.js');
+    try {
+      const provider = liveWallet([A, B], { eth_estimateGas: change });
+      await chain.connectWallet(provider, { requestAccounts: false, address: A });
+      await assert.rejects(chain.claimTestFunds('eur', 100), /changed|no longer|network/i);
+      assert.equal(provider.sent.length, 0, 'no stale eth_sendTransaction');
+      assert.ok(provider.methods.includes('eth_estimateGas'));
+      assert.equal(chain.connectedAddress(), null, 'the stale binding is dropped');
+      await assert.rejects(chain.claimTestFunds('eur', 100), /Connect a wallet first/);
+    } finally {
+      chain.disconnectWallet();
+    }
+  });
+}
+
+test('chain.js: AppKit selecting the non-first account still signs as that account after the guard', async () => {
+  const chain = await import('../chain.js');
+  try {
+    const provider = liveWallet([A, B]);
+    await chain.connectWallet(provider, { requestAccounts: false, address: B });
+    await assert.rejects(chain.claimTestFunds('eur', 100), /rejected/);
+    assert.equal(provider.sent.length, 1);
+    assert.equal(provider.sent[0].from.toLowerCase(), B.toLowerCase());
+  } finally {
+    chain.disconnectWallet();
+  }
+});
+
+test('chain.js: a private read started for A never returns after a rebind to B', async () => {
+  const chain = await import('../chain.js');
+  try {
+    const second = liveWallet([B]);
+    let rebind = null;
+    const first = liveWallet([A], {
+      eth_call: async (p, n) => {
+        if (n === 1) {
+          rebind = chain.connectWallet(second, { requestAccounts: false, address: B });
+          await rebind;
+        }
+      },
+    });
+    await chain.connectWallet(first, { requestAccounts: false, address: A });
+    await assert.rejects(chain.readMyBalances(), /changed/);
+    await rebind;
+    assert.equal(chain.connectedAddress(), B);
+    assert.deepEqual(await chain.readMyBalances(), { eur: 0n, usd: 0n }, 'the new binding reads normally');
+  } finally {
+    chain.disconnectWallet();
+  }
+});
+
+test('chain.js: a silent switch during a private read is refused before decryption', async () => {
+  const chain = await import('../chain.js');
+  try {
+    const provider = liveWallet([A], { eth_call: (p) => { p.accounts = [B]; } });
+    await chain.connectWallet(provider, { requestAccounts: false, address: A });
+    await assert.rejects(chain.readMyBalances(), /changed/);
+    assert.equal(chain.connectedAddress(), null);
+  } finally {
+    chain.disconnectWallet();
+  }
+});
+
+test('guardProvider re-checks typed-data and other signing requests at the wallet boundary', async () => {
+  const { guardProvider } = await import('../js/network.js');
+  let current = true;
+  let stale = 0;
+  const inner = liveWallet([A, B]);
+  const guarded = guardProvider(inner, { address: B, pinned: true, isCurrent: () => current, onStale: () => { stale++; } });
+  const typed = (addr) => guarded.request({ method: 'eth_signTypedData_v4', params: [addr, '{}'] });
+
+  assert.match(await typed(B), /^0x11/);
+  assert.equal(inner.signed.length, 1, 'a current, matching request goes through');
+  await assert.rejects(typed(A), /different account/);
+  inner.accounts = [A];
+  await assert.rejects(typed(B), /changed/);
+  assert.equal(stale, 1);
+  inner.accounts = [A, B];
+  inner.chainId = '0x38';
+  await assert.rejects(typed(B), /BSC testnet/);
+  inner.chainId = '0x61';
+  current = false;
+  const before = inner.methods.length;
+  await assert.rejects(typed(B), /changed/);
+  assert.equal(inner.methods.length, before, 'a superseded binding never reaches the wallet');
+  assert.equal(inner.signed.length, 1);
+  assert.deepEqual(await guarded.request({ method: 'eth_accounts' }), [A, B], 'reads pass through');
+});
+
+test('Reown provider switch for the same address rebinds to the new provider', async () => {
+  const kit = fakeKit({ address: A });
+  const { wallet, chain } = setup({ kit });
+  await wallet.connect();
+  const next = { kind: 'other-provider' };
+  kit.provider = next;
+  kit.setAccount(A);
+  await tick(10);
+  assert.equal(chain.calls.length, 2);
+  assert.equal(chain.calls[1].provider, next);
+  assert.equal(wallet.state.address, A);
+});
+
+test('a Reown chain switch during binding leaves the wallet unbound with a network message', async () => {
+  const kit = fakeKit({ address: A });
+  const { wallet, chain } = setup({ kit });
+  const bind = chain.connectWallet;
+  chain.connectWallet = async (provider, opts) => {
+    const res = await bind(provider, opts);
+    kit.chainId = 56;
+    return res;
+  };
+  await wallet.connect();
+  assert.equal(chain.address, null);
+  assert.equal(wallet.state.status, 'idle');
+  assert.match(wallet.state.message, /another network/);
+});
+
+test('a Reown network change on the same account unbinds the adapter', async () => {
+  const kit = fakeKit({ address: A });
+  const { wallet, chain } = setup({ kit });
+  await wallet.connect();
+  kit.chainId = 56;
+  kit.setAccount(A);
+  await tick(10);
+  assert.equal(chain.address, null);
+  assert.equal(wallet.state.status, 'idle');
+});
+
+test('a rejected AppKit disconnect still clears local state, warns, and never auto-reconnects', async () => {
+  const kit = fakeKit({ address: A });
+  kit.disconnect = async () => { kit.disconnects++; throw new Error('relay unreachable'); };
+  const { wallet, chain } = setup({ kit });
+  await wallet.connect();
+  const seen = [];
+  wallet.subscribe((s) => seen.push(s.status));
+  await wallet.disconnect();
+  assert.equal(kit.disconnects, 1);
+  assert.equal(chain.address, null);
+  assert.equal(wallet.state.status, 'idle');
+  assert.match(wallet.state.message, /did not confirm the disconnect/);
+  assert.equal(kitAccountAddress(kit), A, 'AppKit still reports the session');
+
+  kit.setAccount(A);
+  chain.accountsChanged();
+  await tick(10);
+  assert.equal(chain.calls.length, 1, 'no automatic rebind');
+  assert.equal(wallet.state.address, null);
+  assert.ok(!seen.includes('connected'));
+
+  assert.equal(await wallet.connect(), A, 'an explicit Connect binds again');
+  assert.equal(chain.calls.length, 2);
+  assert.equal(kit.opens, 0);
+});
+
+function kitAccountAddress(kit) {
+  return kit.getAccount().isConnected ? kit.getAccount().address : null;
+}
+
+test('local state is cleared before a slow AppKit disconnect settles', async () => {
+  const kit = fakeKit({ address: A });
+  let release;
+  kit.disconnect = () => new Promise((r) => { release = r; });
+  const { wallet, chain } = setup({ kit });
+  await wallet.connect();
+  const done = wallet.disconnect();
+  await tick();
+  assert.equal(chain.address, null);
+  assert.equal(wallet.state.status, 'idle');
+  release();
+  await done;
+  assert.equal(wallet.state.message, '');
+});
+
+test('a Reown provider switch for the same address clears connected state before rebinding', async () => {
+  const kit = fakeKit({ address: A });
+  const { wallet, chain } = setup({ kit });
+  await wallet.connect();
+  const seen = [];
+  wallet.subscribe((s) => seen.push({ status: s.status, address: s.address }));
+  const bind = chain.connectWallet;
+  let atBind = null;
+  chain.connectWallet = async (provider, opts) => {
+    atBind = { ...wallet.state };
+    return bind(provider, opts);
+  };
+  kit.provider = { kind: 'other-provider' };
+  kit.setAccount(A);
+  await tick(10);
+  assert.equal(atBind.status, 'connecting', 'visible state is cleared before the async bind');
+  assert.equal(atBind.address, null);
+  assert.deepEqual(seen[0], { status: 'connecting', address: null }, 'subscribers see the old binding end first');
+  assert.deepEqual(seen.at(-1), { status: 'connected', address: A });
+  assert.equal(chain.calls.at(-1).provider, kit.provider);
+});
+
+test('a Reown provider that keeps changing after the last retry fails closed', async () => {
+  const kit = fakeKit({ address: A });
+  const { wallet, chain } = setup({ kit });
+  const bind = chain.connectWallet;
+  chain.connectWallet = async (provider, opts) => {
+    const res = await bind(provider, opts);
+    kit.provider = { kind: `provider-${chain.calls.length}` };
+    return res;
+  };
+  const seen = [];
+  wallet.subscribe((s) => seen.push(s.status));
+  assert.equal(await wallet.connect(), null);
+  assert.equal(chain.calls.length, 4, 'one bind plus three bounded retries');
+  assert.equal(chain.address, null, 'the last binding is dropped');
+  assert.equal(wallet.state.status, 'idle');
+  assert.equal(wallet.state.address, null);
+  assert.match(wallet.state.message, /kept changing/);
+  assert.ok(!seen.includes('connected'));
+  await tick(10);
+  assert.equal(chain.calls.length, 4, 'no automatic rebind afterwards');
+});
+
+test('an event-driven rebind for the same address that keeps moving never publishes connected', async () => {
+  const kit = fakeKit({ address: A });
+  const { wallet, chain } = setup({ kit });
+  await wallet.connect();
+  const bind = chain.connectWallet;
+  chain.connectWallet = async (provider, opts) => {
+    const res = await bind(provider, opts);
+    kit.provider = { kind: `provider-${chain.calls.length}` };
+    return res;
+  };
+  const seen = [];
+  wallet.subscribe((s) => seen.push(s.status));
+  kit.provider = { kind: 'switched' };
+  kit.setAccount(A);
+  await tick(10);
+  assert.equal(chain.calls.length, 5);
+  assert.equal(chain.address, null);
+  assert.equal(wallet.state.status, 'idle');
+  assert.equal(wallet.state.address, null);
+  assert.equal(seen[0], 'connecting');
+  assert.ok(!seen.includes('connected'));
+  await tick(10);
+  assert.equal(chain.calls.length, 5, 'no automatic rebind loop');
+});
+
+test('a failing bind while the Reown account keeps moving stops after the last retry', async () => {
+  const kit = fakeKit({ address: A });
+  const { wallet, chain } = setup({ kit });
+  chain.fail = new Error('The wallet account changed while connecting. Try again.');
+  const bind = chain.connectWallet;
+  chain.connectWallet = async (provider, opts) => {
+    kit.account = { isConnected: true, address: opts.address === A ? B : A, status: 'connected' };
+    return bind(provider, opts);
+  };
+  assert.equal(await wallet.connect(), null);
+  assert.equal(chain.calls.length, 4);
+  assert.equal(chain.address, null);
+  assert.equal(wallet.state.status, 'idle');
+  assert.match(wallet.state.message, /kept changing/);
+  await tick(10);
+  assert.equal(chain.calls.length, 4);
 });

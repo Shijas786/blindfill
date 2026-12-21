@@ -10,7 +10,8 @@ async function main() {
   }
   for (const record of records) {
     const result = await verifyEvidence(record, { rpc: rpcUrl() })
-    log(`${record.scenario} order ${record.orderId} -> ${result.ok ? result.outcome + ', winner slot ' + result.winner : 'FAILED'}`)
+    const status = result.ok ? `${result.outcome}, winner slot ${result.winner}` : result.unavailable ? 'NOT CONFIRMED' : 'FAILED'
+    log(`${record.scenario} order ${record.orderId} -> ${status}`)
     for (const c of result.checks) log(`  ${c.ok ? 'ok  ' : 'FAIL'} ${c.label}`)
     if (!result.ok) {
       log('  reason:', result.error)
