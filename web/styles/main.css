@@ -395,7 +395,7 @@ kbd { font: 500 10.5px/1 var(--mono); padding: 2px 4px; margin-right: 2px; borde
 .cta:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
 .cta:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .cta:disabled { cursor: progress; opacity: 0.88; }
-.cta-label { flex: 1; }
+.cta-label { flex: 1; white-space: nowrap; }
 .cta-price { font: 600 15px/1 var(--mono); letter-spacing: -0.02em; opacity: 0.9; }
 .cta-arrow { width: 20px; height: 12px; flex: none; transition: transform 0.25s var(--ease); }
 .cta:hover .cta-arrow { transform: translateX(3px); }
@@ -429,7 +429,7 @@ kbd { font: 500 10.5px/1 var(--mono); padding: 2px 4px; margin-right: 2px; borde
 
 /* An in-flow corner badge in the ticket head: it can never cover the price or the fact readouts. */
 .ticket-stamp {
-  position: relative; z-index: 6; flex: none; transform: rotate(-4deg);
+  position: relative; inset: auto; margin-left: auto; z-index: 6; flex: none; transform: rotate(-4deg);
   padding: 4px 7px; color: var(--cobalt); background: rgba(255, 253, 247, 0.92); font-size: 11px;
 }
 @keyframes ticket-stamp-in { from { opacity: 0; transform: rotate(-4deg) scale(1.45); } to { opacity: 1; transform: rotate(-4deg) scale(1); } }
@@ -578,7 +578,10 @@ kbd { font: 500 10.5px/1 var(--mono); padding: 2px 4px; margin-right: 2px; borde
 
 .deploy { margin: 24px 0 0; padding: 18px 20px; border: 1px solid var(--hair-3); border-radius: 3px; background: var(--ticket); }
 .deploy-grid { margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 28px; }
-.pair { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.deploy-grid .ev-fact { flex-direction: column; align-items: flex-start; gap: 4px; }
+.deploy-grid .ev-fact dd { text-align: left; }
+.pair { display: inline-grid; justify-items: start; gap: 3px; }
+.pair .hash { white-space: nowrap; }
 .pair-item { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
 .pair-k { flex: none; font: 500 10px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 
@@ -780,6 +783,10 @@ kbd { font: 500 10.5px/1 var(--mono); padding: 2px 4px; margin-right: 2px; borde
   .empty-art { width: 120px; }
   .rc-toolbar { align-items: flex-start; }
   .access-table th, .access-table td { padding-right: 8px; font-size: 13px; }
+  .access-table thead { display: none; }
+  .access-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; border-bottom: 1px solid var(--hair); }
+  .access-table tbody th, .access-table td { border-bottom: 0; padding: 10px 0 0; }
+  .access-table td:last-child { grid-column: 1 / -1; padding: 6px 0 10px; }
 }
 @media (max-width: 440px) {
   .masthead { column-gap: 10px; }

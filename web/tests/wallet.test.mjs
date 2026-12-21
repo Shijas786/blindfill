@@ -121,6 +121,23 @@ test('closeModal asks AppKit to close, and is a no-op before the kit loads', asy
   assert.equal(wallet.state.status, 'connected');
 });
 
+test('closing the modal on navigation shows no cancellation notice', async () => {
+  const { wallet, kit } = setup();
+  const p = wallet.connect();
+  await tick();
+  wallet.closeModal();
+  kit.closeModal();
+  assert.equal(await p, null);
+  assert.equal(wallet.state.status, 'idle');
+  assert.equal(wallet.state.message, '');
+
+  const retry = wallet.connect();
+  await tick();
+  kit.closeModal();
+  assert.equal(await retry, null);
+  assert.match(wallet.state.message, /cancelled/i, 'a later user dismissal still explains itself');
+});
+
 test('dismissing the modal resolves without connecting, and retry opens it again', async () => {
   const { wallet, kit, chain, loads } = setup();
   const p = wallet.connect();
