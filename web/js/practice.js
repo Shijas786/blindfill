@@ -4,7 +4,6 @@ import {
   SCENARIOS, NOTIONAL_CENTS, YOUR_SLOT, ROLES, createRound, createLedger, bestFundedRival, projectOutcome,
   publicLots, lotOutcome, receiptLines, resultSummary, viewFor, timelineFor,
 } from './auction.js';
-import { sound } from './sound.js';
 import { envelopeHTML, barcodeSVG } from './art.js';
 
 const BUSY = new Set(['sealing', 'matching', 'replaying']);
@@ -196,7 +195,6 @@ export function initPractice() {
     const p = parseCurrent();
     const base = p.ok ? p.cents : SCENARIOS[st.scenarioId].suggestedCents;
     setPrice(base + delta);
-    sound.play('tick');
   }
 
   function clearOutcome() {
@@ -261,12 +259,10 @@ export function initPractice() {
     el.stage.classList.remove('is-matching');
     void el.stage.offsetWidth;
     el.stage.classList.add('is-matching');
-    sound.play('scan');
     setStatus(st.round.mode === 'sealed' ? 'Comparing three sealed quotes. Simulated in this tab, not FHE.' : 'Matching three public quotes.');
     await wait(1150);
     el.stage.classList.remove('is-matching');
     applyOutcome(receipt);
-    sound.play(receipt.youWon ? 'fill' : receipt.match.filled ? 'reveal' : 'nofill');
     await wait(380);
   }
 
@@ -277,7 +273,6 @@ export function initPractice() {
     const parsed = parseCurrent();
     if (!parsed.ok) {
       updateTicket();
-      sound.play('error');
       el.price.focus();
       setStatus(parsed.error);
       return;
@@ -292,7 +287,6 @@ export function initPractice() {
     el.sealOrder.textContent = round.id;
     el.ticketStamp.textContent = sealed ? '' : 'Submitted';
     el.youLot.classList.add(sealed ? 'is-sealed' : 'is-submitted');
-    sound.play(sealed ? 'seal' : 'press');
     setStatus(sealed
       ? 'Sealing your quote. In practice the number stays in this tab; nothing is encrypted.'
       : 'Your quote is public. Both rivals can read it.');
@@ -376,7 +370,6 @@ export function initPractice() {
   function switchMode(mode) {
     if (mode === st.mode || BUSY.has(st.phase)) return;
     st.mode = mode;
-    sound.play('toggle');
     const n = pad(st.roundNo + 1);
     if (mode === 'sealed') {
       startRound({ notice: `Fresh sealed round ${n}. Both rivals re-quoted privately and the cap is now hidden. Prices you saw in Public do not carry over.` });
@@ -387,8 +380,7 @@ export function initPractice() {
 
   // Events
   el.ticket.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
-  el.price.addEventListener('input', (e) => {
-    if (e.inputType?.startsWith('insert')) sound.play('tick');
+  el.price.addEventListener('input', () => {
     updateTicket();
   });
   el.price.addEventListener('blur', () => {
@@ -406,14 +398,12 @@ export function initPractice() {
     const best = bestFundedRival(st.round);
     if (!best) return;
     setPrice(best.priceCents);
-    sound.play('step');
     setStatus(`Matched ${formatUsd(best.priceCents)}. A tie goes to the earlier slot.`);
   });
   el.undercut.addEventListener('click', () => {
     const best = bestFundedRival(st.round);
     if (!best) return;
     setPrice(best.priceCents - 1);
-    sound.play('step');
     setStatus(`Undercut to ${formatUsd(best.priceCents - 1)}. In a public market, the last dealer always gets this option.`);
   });
   for (const i of el.modeInputs) i.addEventListener('change', () => { if (i.checked) switchMode(i.value); });
@@ -421,16 +411,13 @@ export function initPractice() {
     i.addEventListener('change', () => {
       if (!i.checked || BUSY.has(st.phase)) return;
       st.scenarioId = i.value;
-      sound.play('toggle');
       startRound({ price: SCENARIOS[i.value].suggestedCents });
     });
   }
   el.redraw.addEventListener('click', () => {
-    sound.play('toggle');
     startRound({ notice: `Fresh sealed round ${pad(st.roundNo + 1)}. New hidden quotes and a new hidden cap.` });
   });
   el.next.addEventListener('click', () => {
-    sound.play('toggle');
     if (st.mode === 'sealed') startRound({ notice: `Fresh sealed round ${pad(st.roundNo + 1)}. New hidden quotes and a new hidden cap.` });
     else startRound({ price: SCENARIOS[st.scenarioId].suggestedCents });
     el.price.focus();
@@ -444,13 +431,11 @@ export function initPractice() {
     i.addEventListener('change', () => {
       if (!i.checked) return;
       st.role = i.value;
-      sound.play('tick');
       renderViews();
     });
   }
   el.resetBalance.addEventListener('click', () => {
     ledger.reset();
-    sound.play('toggle');
     renderBrief();
     updateTicket();
     setStatus('Practice balance reset to 300.00 mEUR. Orders already settled stay settled.');

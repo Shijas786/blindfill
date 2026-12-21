@@ -6,14 +6,13 @@ Vite root is this folder (`vite.config.js` at the repo root). Plain ES modules, 
 ```
 index.html          markup for both views (hash routes #/practice and #/receipts)
 styles/main.css     all styles; respects prefers-reduced-motion and forced colors
-js/main.js          router, sound toggle, mark and illustration mounting
+js/main.js          router, mark and illustration mounting
 js/practice.js      the practice board (local simulation, never touches a chain)
 js/auction.js       pure matching, settlement, ledger, permitted views (tested)
 js/money.js         integer-cent parsing and formatting (tested)
 js/evidence.js      validation and normalization of chain evidence (tested); lazy-imports ../chain.js
 js/receipts.js      Onchain receipts view and the live wallet desk
 js/art.js           envelope, mark, barcode and tier illustrations
-js/sound.js         WebAudio feedback, created only after the user turns sound on
 chain.js            chain adapter, owned by the chain process (do not edit here)
 evidence.json       published deployment and settlement records, owned by the chain process
 fonts/              Geist and Geist Mono variable fonts (Vercel, SIL OFL 1.1, see fonts/OFL.txt)
@@ -46,6 +45,10 @@ The receipts view uses these exports and degrades gracefully when one is missing
 - Live desk (shown only when a deployment exists and the function is exported): `connectWallet`, `disconnectWallet`,
   `connectedAddress`, `hasInjectedWallet`, `onWalletChange`, `claimTestFunds`, `authorize`, `revoke`, `readOrder`,
   `placeBid`, `closeOrder`, `settleOrder`, `expireOrder`, `openOrder`, `readMyReceipt`, `readMyBalances`, `errorMessage`.
+  Find an order (`readOrder`) is public and also shown without an injected wallet or before connecting; every write and
+  decrypt action stays hidden and guarded until a wallet is connected.
+- Transactions wait through `send()`: a wallet speed-up (ethers `TRANSACTION_REPLACED`, reason `repriced`) is accepted
+  only when the replacement is the same call from the same sender and nonce and its receipt succeeded.
 
 Explorer links are built only by `js/evidence.js`, only for strictly validated 32-byte tx hashes and 20-byte addresses,
 and only to `https://testnet.bscscan.com`.

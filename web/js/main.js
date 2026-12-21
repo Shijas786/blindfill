@@ -1,6 +1,5 @@
 import { $, $$ } from './dom.js';
 import { MARK, tierArt } from './art.js';
-import { sound } from './sound.js';
 import { initPractice } from './practice.js';
 import { initReceipts } from './receipts.js';
 
@@ -43,20 +42,6 @@ function route({ focus = false } = {}) {
 
 window.addEventListener('hashchange', () => route({ focus: true }));
 route();
-
-const toggle = $('#sound-toggle');
-const stateLabel = $('#sound-state');
-if (!sound.supported()) {
-  toggle.disabled = true;
-  stateLabel.textContent = 'n/a';
-  toggle.title = 'This browser does not support Web Audio';
-} else {
-  toggle.addEventListener('click', () => {
-    sound.setEnabled(!sound.enabled);
-    toggle.setAttribute('aria-pressed', String(sound.enabled));
-    stateLabel.textContent = sound.enabled ? 'On' : 'Off';
-  });
-}
 
 for (const b of $$('[data-scroll]')) {
   b.addEventListener('click', () => {
