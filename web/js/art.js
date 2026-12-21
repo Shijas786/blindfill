@@ -45,7 +45,7 @@ export function envelopeHTML(lot) {
     </div>
     <div class="env-flap-wrap" aria-hidden="true"><div class="env-flap"></div></div>
     <div class="env-top" aria-hidden="true"><span>Slot ${n}</span><span>${status}</span></div>
-    <div class="env-seal" aria-hidden="true">${lockSVG()}</div>
+    ${open ? '' : `<div class="env-seal" aria-hidden="true">${lockSVG()}</div>`}
     <div class="stamp" aria-hidden="true"><span>Filled</span></div>
   </article>`;
 }

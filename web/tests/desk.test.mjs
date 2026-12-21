@@ -296,6 +296,55 @@ test('verification: unavailable is Not confirmed with Retry, explicit mismatch i
   assert.match(out.textContent, /^Failed/);
 });
 
+test('verification checks collapse behind a one-line summary, open when failed', async () => {
+  let next = { ok: true, checks: [{ label: 'A', ok: true }, { label: 'B', ok: true }] };
+  const t = await mount({ chain: { verifyEvidence: async () => next } });
+  const card = t.$('#evidence-root').querySelector('li.ev-card');
+  t.button('Verify against chain', card).click();
+  await flush();
+  let out = card.querySelector('.verify-out');
+  assert.equal(out.dataset.state, 'verified');
+  let det = out.querySelector('details.checks-details');
+  assert.ok(det, 'checks are wrapped in a details element');
+  assert.equal(det.getAttribute('open'), null, 'collapsed when verified');
+  assert.match(det.querySelector('summary').textContent, /All 2 checks passed/);
+  next = { ok: false, error: 'Order merchant matches', checks: [{ label: 'A', ok: true }, { label: 'B', ok: false }] };
+  t.button('Verify again', card).click();
+  await flush();
+  out = card.querySelector('.verify-out');
+  det = out.querySelector('details.checks-details');
+  assert.equal(det.getAttribute('open'), '', 'open when failed');
+  assert.match(det.querySelector('summary').textContent, /1 of 2 checks failed/);
+});
+
+test('published deployment labels each hex link pair', async () => {
+  const t = await mount();
+  const deploy = t.$('#deploy-root');
+  assert.match(deploy.textContent, /Contract/);
+  assert.match(deploy.textContent, /Deploy tx/);
+  const pairs = deploy.querySelectorAll('.pair');
+  assert.equal(pairs.length, 3, 'one pair per contract');
+  for (const pair of pairs) {
+    const items = pair.querySelectorAll('.pair-item');
+    assert.equal(items.length, 2, 'a contract link and a deploy-tx link');
+    assert.equal(items[0].querySelector('.pair-k').textContent, 'Contract');
+    assert.equal(items[1].querySelector('.pair-k').textContent, 'Deploy tx');
+    for (const item of items) assert.ok(item.querySelector('a.hash'), 'every item links');
+  }
+});
+
+test('one-click chips look up the published orders', async () => {
+  const t = await mount();
+  t.button('Inspect Order 3').click();
+  await flush();
+  assert.equal(t.orderInput().value, '3');
+  assert.match(t.text(), /Order ID3/);
+  t.button('Inspect Order 2').click();
+  await flush();
+  assert.equal(t.orderInput().value, '2');
+  assert.match(t.text(), /Order ID2/);
+});
+
 test('normalizeVerification keeps unavailable apart from mismatch', () => {
   assert.equal(normalizeVerification({ ok: false, unavailable: true }).state, 'unknown');
   assert.equal(normalizeVerification({ ok: true, unavailable: true }).state, 'unknown');

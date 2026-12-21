@@ -21,6 +21,7 @@
     <nav class="primary-nav" aria-label="Primary">
       <a href="#/practice" data-route="practice"><span class="num" aria-hidden="true">01</span>Practice</a>
       <a href="#/receipts" data-route="receipts"><span class="num" aria-hidden="true">02</span>Onchain receipts</a>
+      <a href="#/live" data-route="live"><span class="num" aria-hidden="true">03</span>Live desk</a>
     </nav>
     <div class="tools">
       <span class="network" title="All onchain activity uses BNB Smart Chain testnet, chain id 97">
@@ -36,10 +37,14 @@
     <section class="view view-practice" id="view-practice" data-view="practice" aria-labelledby="practice-title">
       <div class="hero">
         <div class="hero-intro">
-          <p class="eyebrow"><span class="tag tag-sim">Practice &middot; local simulation &middot; not FHE</span><span class="tag tag-test"><i aria-hidden="true"></i>Test tokens on BSC testnet</span></p>
+          <p class="eyebrow"><span class="tag tag-chain">Zama FHEVM &middot; BSC Testnet</span><span class="tag tag-test"><i aria-hidden="true"></i>Test tokens on BSC testnet</span></p>
           <h1 class="display" id="practice-title" tabindex="-1" data-focus>Can you beat a price you <span class="hl">can’t&nbsp;see?</span></h1>
-          <p class="lede">You are the last of three dealers quoting <b>100.00&nbsp;EURC</b> in USDC. The lowest funded quote at or under the requester’s cap fills. On a tie, the earlier slot wins.</p>
-          <p class="lede lede-short">Last of three dealers. Lowest funded quote at or under the cap fills 100.00&nbsp;EURC for USDC. Ties go to the earlier slot.</p>
+          <p class="lede">You are the last of three dealers quoting <b>100.00&nbsp;EURC</b> in USDC. BlindFill settles these sealed quotes onchain under <b>Zama FHEVM</b> on BSC testnet; this desk lets you practice locally first. The lowest funded quote at or under the requester’s cap fills, and ties go to the earlier slot.</p>
+          <p class="lede lede-short">Sealed quotes settle onchain under Zama FHEVM on BSC testnet; practice here first. Lowest funded quote at or under the cap fills 100.00&nbsp;EURC for USDC. Ties go to the earlier slot.</p>
+          <p class="hero-links">
+            <a class="btn btn-ghost btn-sm" href="#/receipts">3 verified onchain orders <span aria-hidden="true">&rarr;</span></a>
+            <a class="btn btn-ghost btn-sm" href="#/live">Inspect Order 3 live <span aria-hidden="true">&rarr;</span></a>
+          </p>
         </div>
 
         <div class="stage-wrap">
@@ -72,7 +77,7 @@
 
             <div class="control sealed-round" id="sealed-round" hidden>
               <p class="micro">Sealed round</p>
-              <p class="scenario-blurb">Rival quotes, their funding and the cap are drawn at random and never shown. In practice they live in this tab’s memory; that is a simulation, not encryption.</p>
+              <p class="scenario-blurb">Rival quotes, their funding and the cap are drawn at random and never shown until the reveal.</p>
               <button class="btn btn-ghost btn-sm" id="redraw" type="button">Draw a fresh sealed round</button>
             </div>
           </div>
@@ -84,6 +89,7 @@
                 <h2 class="micro" id="board-title">Quote board</h2>
                 <span class="round-id" id="round-id"></span>
               </div>
+              <div id="stage-verdict" class="stage-verdict" hidden aria-live="polite"></div>
 
               <div class="board">
                 <div class="lot" id="lot-1" data-slot="1"></div>
@@ -95,6 +101,7 @@
                       <div class="ticket-head">
                         <span class="micro" id="ticket-title">Slot 03 &middot; Your quote</span>
                         <span class="serial" id="ticket-serial"></span>
+                        <div class="stamp ticket-stamp" aria-hidden="true"><span id="ticket-stamp"></span></div>
                       </div>
                       <label class="ticket-label" for="price">Your price for <b>100.00&nbsp;EURC</b></label>
                       <div class="price-field">
@@ -121,12 +128,11 @@
                           <span class="serial" id="seal-order"></span>
                         </div>
                       </div>
-                      <div class="stamp ticket-stamp" aria-hidden="true"><span id="ticket-stamp"></span></div>
                     </div>
 
                     <div class="ticket-stub">
                       <button class="cta" id="submit" type="submit">
-                        <span class="cta-label" id="submit-label">Submit public quote</span>
+                        <span class="cta-label" id="submit-label">Submit quote</span>
                         <span class="cta-price" id="submit-price"></span>
                         <svg class="cta-arrow" viewBox="0 0 20 12" aria-hidden="true"><path d="M0 6h17M12 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
                       </button>
@@ -187,7 +193,7 @@
                 <span id="receipt-title">Practice receipt</span>
                 <span id="receipt-mode"></span>
               </div>
-              <p class="receipt-warn">Simulation &middot; not FHE &middot; no chain transaction &middot; fictional numbers &middot; demo EURC/USDC, not Circle assets, no monetary value</p>
+              <p class="receipt-warn">Practice receipt &middot; fictional numbers &middot; no chain transaction &middot; demo EURC/USDC, not Circle assets, no monetary value</p>
               <dl class="receipt-lines" id="receipt-lines"></dl>
               <div class="receipt-foot">
                 <div class="barcode" id="receipt-barcode"></div>
@@ -248,7 +254,7 @@
             <div class="tier-top"><span class="tier-n">02</span><span data-tier-art="practice"></span></div>
             <h3>Sealed practice</h3>
             <p>The interface hides rival quotes and the cap. The numbers still exist in this browser tab, so this is a rehearsal of the rules, not cryptography.</p>
-            <p class="tier-tag">Practice &middot; Sealed mode &middot; not FHE</p>
+            <p class="tier-tag">Practice &middot; Sealed mode</p>
           </li>
           <li class="tier tier-zama">
             <div class="tier-top"><span class="tier-n">03</span><span data-tier-art="zama"></span></div>
@@ -325,6 +331,17 @@
       <div id="deploy-root"></div>
       <h2 class="micro rc-section" id="evidence-title">Published examples &middot; not live history</h2>
       <div id="evidence-root" aria-busy="false" aria-labelledby="evidence-title"></div>
+    </section>
+
+    <!-- ============================== LIVE DESK ============================== -->
+    <section class="view view-live" id="view-live" data-view="live" aria-labelledby="live-view-title" hidden>
+      <div class="rc-hero">
+        <div>
+          <p class="eyebrow"><span class="tag tag-chain">Live desk &middot; BSC Testnet &middot; chain 97</span><span class="tag tag-test"><i aria-hidden="true"></i>Test tokens on BSC testnet</span></p>
+          <h1 class="display display-s" id="live-view-title" tabindex="-1" data-focus>Live desk</h1>
+          <p class="lede">Open a request, bid, settle and inspect real BlindFill orders on BSC testnet with your own wallet. Asks and caps are encrypted under Zama FHEVM before they leave this page; only the winning slot is publicly decrypted.</p>
+        </div>
+      </div>
       <div id="live-root"></div>
     </section>
   </main>

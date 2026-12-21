@@ -8,7 +8,7 @@ import {
 import { envelopeHTML, barcodeSVG } from './art.js';
 
 const BUSY = new Set(['sealing', 'matching', 'replaying']);
-const ACCESS_LABEL = { visible: 'Readable', redacted: 'Theirs only', hidden: 'Encrypted', pending: 'Not yet' };
+const ACCESS_LABEL = { visible: 'Readable', redacted: 'Theirs only', hidden: 'Hidden (simulated)', pending: 'Not yet' };
 
 export function initPractice() {
   const ledger = createLedger();
@@ -25,6 +25,7 @@ export function initPractice() {
     modeNote: $('#mode-note'),
     stage: $('#stage'),
     roundId: $('#round-id'),
+    stageVerdict: $('#stage-verdict'),
     rivalHosts: [$('#lot-1'), $('#lot-2')],
     youLot: $('#lot-3'),
     youCaption: $('#lot-3-caption'),
@@ -89,7 +90,7 @@ export function initPractice() {
     el.next.disabled = busy;
     el.jump.disabled = busy;
     el.resetBalance.disabled = busy;
-    if (quoting) el.submitLabel.textContent = st.mode === 'sealed' ? 'Seal & submit' : 'Submit public quote';
+    if (quoting) el.submitLabel.textContent = st.mode === 'sealed' ? 'Seal & submit' : 'Submit quote';
   }
 
   function renderModeUI() {
@@ -199,6 +200,9 @@ export function initPractice() {
       if (cap) cap.textContent = '';
     }
     el.stage.removeAttribute('data-outcome');
+    el.stageVerdict.hidden = true;
+    el.stageVerdict.removeAttribute('data-outcome');
+    el.stageVerdict.textContent = '';
     if (el.youLot.classList.contains('is-submitted')) el.ticketStamp.textContent = 'Submitted';
   }
 
@@ -246,6 +250,18 @@ export function initPractice() {
     el.youCaption.textContent = you.label;
     el.ticketStamp.textContent = you.won ? 'Filled' : r.mode === 'public' ? 'Not filled' : '';
     el.stage.dataset.outcome = receipt.match.filled ? 'filled' : 'nofill';
+    const m = receipt.match;
+    if (receipt.youWon) {
+      el.stageVerdict.dataset.outcome = 'won';
+      el.stageVerdict.textContent = `You won · Filled at ${formatUsd(m.clearingCents)}`;
+    } else if (m.filled) {
+      el.stageVerdict.dataset.outcome = 'lost';
+      el.stageVerdict.textContent = `Slot ${pad(m.winnerSlot, 2)} won · Your quote did not fill`;
+    } else {
+      el.stageVerdict.dataset.outcome = 'nofill';
+      el.stageVerdict.textContent = 'No fill · All escrows refunded';
+    }
+    el.stageVerdict.hidden = false;
   }
 
   async function runReveal(receipt, isReplay) {
@@ -254,7 +270,7 @@ export function initPractice() {
     el.stage.classList.remove('is-matching');
     void el.stage.offsetWidth;
     el.stage.classList.add('is-matching');
-    setStatus(st.round.mode === 'sealed' ? 'Comparing three sealed quotes. Simulated in this tab, not FHE.' : 'Matching three public quotes.');
+    setStatus(st.round.mode === 'sealed' ? 'Comparing three sealed quotes in this local simulation.' : 'Matching three public quotes.');
     await wait(1150);
     el.stage.classList.remove('is-matching');
     applyOutcome(receipt);
@@ -283,7 +299,7 @@ export function initPractice() {
     el.ticketStamp.textContent = sealed ? '' : 'Submitted';
     el.youLot.classList.add(sealed ? 'is-sealed' : 'is-submitted');
     setStatus(sealed
-      ? 'Sealing your quote. In practice the number stays in this tab; nothing is encrypted.'
+      ? 'Sealing your quote. The number stays hidden in this tab until the reveal.'
       : 'Your quote is public. Both rivals can read it.');
     await wait(sealed ? 950 : 520);
     const { receipt } = ledger.settle(round, price);
@@ -317,7 +333,7 @@ export function initPractice() {
     let v;
     if (row.access === 'visible') v = h('span', { class: 'v-val', text: row.value });
     else if (row.access === 'redacted') v = h('span', { class: 'redact', role: 'img', 'aria-label': 'Redacted for you' }, '000.00');
-    else if (row.access === 'hidden') v = h('span', { class: 'cipher', role: 'img', 'aria-label': 'Encrypted' }, '0x\u2022\u2022\u2022\u2022');
+    else if (row.access === 'hidden') v = h('span', { class: 'cipher', role: 'img', 'aria-label': 'Hidden in simulation' }, '\u2022\u2022\u2022\u2022');
     else v = h('span', { class: 'v-pending', text: '\u2014' });
     return h('div', { class: 'v-cell' }, v, row.note ? h('small', { text: row.note }) : null);
   }

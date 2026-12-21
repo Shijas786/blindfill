@@ -181,7 +181,7 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
           root.replaceChildren(withArt(notice(info)));
           if (!deskMounted) {
             deployRoot.replaceChildren();
-            liveRoot.replaceChildren();
+            liveRoot.replaceChildren(withArt(notice(info)));
           }
           return;
         }
@@ -212,14 +212,14 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
       if (!records.length) {
         setStatus(deployed ? 'empty' : 'idle', deployed ? 'Deployed. No published example orders yet.' : 'Not deployed yet. No onchain receipts exist.');
         root.replaceChildren(withArt(notice(deployed
-          ? { kind: 'empty', title: 'No published examples yet', message: 'The contracts are live on BSC testnet, but no settled example order has been published with this build. Orders you open on the live desk below appear under Your orders.' }
+          ? { kind: 'empty', title: 'No published examples yet', message: 'The contracts are live on BSC testnet, but no settled example order has been published with this build. Orders you open on the Live desk tab appear under Your orders there.' }
           : { kind: 'not-deployed', title: 'Contracts not deployed yet', message: 'There is no published BlindFill deployment on BSC testnet yet, so there is nothing to show. This page will list real transactions once they exist. It never shows practice results.' })));
         return;
       }
       setStatus('ready', `${records.length} published example order${records.length === 1 ? '' : 's'} \u00B7 not live history`);
       root.replaceChildren(
         h('p', { class: 'ev-label' }, h('b', { text: 'Published examples, not live history.' }),
-          ' These settled orders ship with this build as fixed samples. Each one is real and can be re-verified against BSC testnet. Orders you open on the live desk are listed there, not here.'),
+          ' These settled orders ship with this build as fixed samples. Each one is real and can be re-verified against BSC testnet. Orders you open are listed on the Live desk tab, not here.'),
         h('ol', { class: 'ev-list' }, records.map(safeRecord)),
       );
     } finally {
@@ -244,7 +244,9 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
     deployRoot.replaceChildren(h('section', { class: 'deploy', 'aria-labelledby': 'deploy-title' },
       h('h2', { id: 'deploy-title', class: 'micro', text: 'Published deployment' }),
       h('dl', { class: 'deploy-grid' },
-        d.contracts.map((c) => fact(c.name, h('span', { class: 'pair' }, addrLink(c.address, c.name), c.tx ? txLink(c.tx, `${c.name} deployment`) : null))),
+        d.contracts.map((c) => fact(c.name, h('span', { class: 'pair' },
+          h('span', { class: 'pair-item' }, h('span', { class: 'pair-k', text: 'Contract' }), addrLink(c.address, c.name)),
+          c.tx ? h('span', { class: 'pair-item' }, h('span', { class: 'pair-k', text: 'Deploy tx' }), txLink(c.tx, `${c.name} deployment`)) : null))),
         fact('Deployer', addrLink(d.deployer, 'Deployer')),
         fact('Block', h('span', { class: 'mono', text: d.block ?? '\u2014' })),
         fact('Runtime hash', h('span', { class: 'mono', title: d.runtimeHash ?? '', text: d.runtimeHash ? shortHex(d.runtimeHash, 10, 8) : '\u2014' })),
@@ -285,11 +287,19 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
         v = { state: 'unknown', message: `${c.title}. ${c.message}`, checks: [] };
       }
       out.dataset.state = v.state;
+      const failedChecks = v.checks.filter((c) => c.ok === false).length;
+      const summary = v.state === 'verified'
+        ? `All ${v.checks.length} checks passed \u2014 view details`
+        : v.state === 'failed'
+          ? `${failedChecks} of ${v.checks.length} checks failed \u2014 view details`
+          : 'Verification not confirmed \u2014 view details';
       out.replaceChildren(
         h('p', { class: 'verdict' }, h('b', { text: v.state === 'verified' ? 'Verified' : v.state === 'failed' ? 'Failed' : 'Not confirmed' }), ` ${v.message}`),
-        v.checks.length ? h('ul', { class: 'checks' }, v.checks.map((c) => h('li', { class: c.ok === true ? 'ok' : c.ok === false ? 'bad' : '' },
-          h('span', { class: 'ck', 'aria-hidden': 'true', text: c.ok === true ? '\u2713' : c.ok === false ? '\u00D7' : '\u2013' }),
-          h('span', { class: 'sr-only', text: c.ok === true ? 'Passed: ' : c.ok === false ? 'Failed: ' : 'Not run: ' }), c.label))) : null,
+        v.checks.length ? h('details', { class: 'checks-details', open: v.state !== 'verified' },
+          h('summary', { text: summary }),
+          h('ul', { class: 'checks' }, v.checks.map((c) => h('li', { class: c.ok === true ? 'ok' : c.ok === false ? 'bad' : '' },
+            h('span', { class: 'ck', 'aria-hidden': 'true', text: c.ok === true ? '\u2713' : c.ok === false ? '\u00D7' : '\u2013' }),
+            h('span', { class: 'sr-only', text: c.ok === true ? 'Passed: ' : c.ok === false ? 'Failed: ' : 'Not run: ' }), c.label)))) : null,
       );
       btn.disabled = false;
       btn.textContent = v.state === 'unknown' ? 'Retry' : 'Verify again';
@@ -329,9 +339,8 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
     const panel = h('section', { class: 'live', 'aria-labelledby': 'live-title' });
     const head = h('div', { class: 'live-head' },
       h('div', {},
-        h('p', { class: 'micro', text: 'Live desk \u00B7 real testnet transactions' }),
         h('h2', { id: 'live-title', class: 'live-title', tabindex: '-1', text: 'Quote for real, with your own wallet' }),
-        h('p', { class: 'live-lede', text: 'Reading public evidence and looking up orders is free and needs no signature. Claiming, authorizing, revoking, opening, bidding, closing, settling and expiring are state changes: each one is a BSC testnet transaction your wallet signs and pays a small fee for in tBNB (testnet BNB, no real value). Decrypting your balances or receipts is different: it asks for a private signature only, sends no transaction and costs no tBNB. Prices are encrypted locally with the Zama SDK before they leave the page.' })));
+        h('p', { class: 'live-lede', text: 'Reading public evidence and looking up orders is free and needs no signature. Claiming, authorizing, revoking, opening, bidding, closing, settling and expiring are state changes: each one is a BSC testnet transaction your wallet signs and pays a small fee for in tBNB (testnet BNB, no real value). Decrypting your balances or receipts is different: it asks for a private signature only, sends no transaction and costs no tBNB.' })));
     panel.append(head);
     if (!deployed) {
       panel.append(h('p', { class: 'live-note', text: 'Live actions unlock once the BlindFill contracts are deployed and published. Nothing here can be signed yet.' }));
@@ -344,7 +353,7 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
     if (!hasWallet) {
       resetDesk();
       body.append(
-        h('p', { class: 'live-note', text: 'No browser wallet detected. Install or enable an EVM wallet to quote onchain. Looking up an order and the public evidence above work without one.' }),
+        h('p', { class: 'live-note', text: 'No browser wallet detected. Install or enable an EVM wallet to quote onchain. Looking up an order and the published examples on the Onchain receipts tab work without one.' }),
         h('div', { class: 'live-grid' }, orderCard()),
         desk.log,
       );
@@ -636,9 +645,17 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
     const info = h('div', { class: 'order-info' });
     const priv = h('div', { class: 'private-out', 'aria-live': 'polite' });
     const view = h('div', { class: 'order-view', 'aria-live': 'polite' }, info, priv);
+    const canRead = typeof mod.readOrder === 'function';
     const card = h('div', { class: 'live-card' }, h('h3', { text: 'Find an order' }),
-      h('div', { class: 'field-row' }, h('label', { for: input.id, text: 'Order id' }), input, lookup), view);
-    if (typeof mod.readOrder !== 'function') { lookup.disabled = true; return card; }
+      h('div', { class: 'field-row' }, h('label', { for: input.id, text: 'Order id' }),
+        h('div', { class: 'lookup-row' }, input, lookup)),
+      canRead ? h('div', { class: 'quick-row' }, [3, 2, 1].map((n) => {
+        const b = h('button', { class: n === 3 ? 'chip-btn accent' : 'chip-btn', type: 'button' }, `Inspect Order ${n}`);
+        b.addEventListener('click', () => quick(String(n)));
+        return b;
+      })) : null,
+      view);
+    if (!canRead) { lookup.disabled = true; return card; }
 
     // `seq` changes on every edit and lookup, so a read only renders if nothing newer happened meanwhile.
     // `viewGen` changes on edits and user lookups only (not polls); writes and private results are bound to it.
@@ -790,15 +807,19 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
       }, Math.max(Math.min(1000, pollMs), wait));
     }
 
+    /** One-click selection, shared by the inspect chips and programmatic reveals. */
+    const quick = (id) => {
+      input.value = id;
+      invalidate();
+      desk.typedId = id;
+      load();
+    };
     /** Programmatic selection; `auto` never replaces an order being viewed or an id being typed. */
     desk.showOrder = (orderId, { auto = false } = {}) => {
       const id = String(orderId ?? '');
       if (!/^\d{1,18}$/.test(id) || !cardLive()) return;
       if (auto && (desk.activeId || (input.value.trim() && input.value.trim() !== id))) return;
-      input.value = id;
-      invalidate();
-      desk.typedId = id;
-      load();
+      quick(id);
     };
     lookup.addEventListener('click', load);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); load(); } });
@@ -1075,6 +1096,10 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
 
   return {
     show,
+    /** Visiting the Live desk tab mounts the desk right away, without scrolling to it. */
+    showLive() {
+      show();
+    },
     revealLive() {
       wantLive = true;
       show();

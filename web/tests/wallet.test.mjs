@@ -16,6 +16,7 @@ function fakeKit({ address = null, chainId = 97, status = 'disconnected' } = {})
     opens: 0,
     switches: 0,
     disconnects: 0,
+    closes: 0,
     provider: { kind: 'reown-provider' },
     ready: async () => {},
     getAccount: () => kit.account,
@@ -26,6 +27,7 @@ function fakeKit({ address = null, chainId = 97, status = 'disconnected' } = {})
     async open() { kit.opens++; for (const fn of [...stateSubs]) fn({ open: true }); },
     async switchNetwork() { kit.switches++; kit.chainId = 97; },
     async disconnect() { kit.disconnects++; kit.setAccount(null); },
+    async close() { kit.closes++; },
     setAccount(addr) {
       kit.account = { isConnected: Boolean(addr), address: addr ?? undefined, status: addr ? 'connected' : 'disconnected' };
       for (const fn of [...accountSubs]) fn(kit.account);
@@ -103,6 +105,20 @@ test('connect opens the modal once and binds with eth_accounts', async () => {
   assert.deepEqual(chain.calls[0].opts, { requestAccounts: false, address: A });
   assert.equal(wallet.state.status, 'connected');
   assert.equal(wallet.state.address, A);
+});
+
+test('closeModal asks AppKit to close, and is a no-op before the kit loads', async () => {
+  const { wallet, kit } = setup();
+  wallet.closeModal();
+  assert.equal(kit.closes, 0, 'no kit yet, nothing to close');
+  const p = wallet.connect();
+  await tick();
+  wallet.closeModal();
+  assert.equal(kit.closes, 1, 'the kit close method runs exactly once');
+  kit.setAccount(A);
+  kit.closeModal();
+  assert.equal(await p, A);
+  assert.equal(wallet.state.status, 'connected');
 });
 
 test('dismissing the modal resolves without connecting, and retry opens it again', async () => {
