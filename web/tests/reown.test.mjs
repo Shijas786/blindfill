@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BscTestnetEthersAdapter, ensureBscTestnet, network } from '../reown.js';
+import { Buffer as NodeBuffer } from 'node:buffer';
+import { Buffer as NpmBuffer } from 'buffer/index.js';
+import { BscTestnetEthersAdapter, ensureBscTestnet, installBuffer, network } from '../reown.js';
 
 const A = '0x1111111111111111111111111111111111111111';
 
@@ -128,4 +130,39 @@ test('constructing the adapter makes no wallet requests', () => {
   } finally {
     delete globalThis.window;
   }
+});
+
+async function withGlobalBuffer(value, fn) {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'Buffer');
+  if (value === undefined) delete globalThis.Buffer;
+  else globalThis.Buffer = value;
+  try {
+    return await fn();
+  } finally {
+    Object.defineProperty(globalThis, 'Buffer', saved);
+  }
+}
+
+test('a browser without Buffer gets the npm implementation', async () => {
+  await withGlobalBuffer(undefined, () => {
+    installBuffer();
+    assert.equal(globalThis.Buffer, NpmBuffer);
+    assert.notEqual(globalThis.Buffer, NodeBuffer);
+    assert.equal(globalThis.Buffer.from('hi').toString('hex'), '6869');
+  });
+});
+
+test('an existing global Buffer is never replaced', async () => {
+  const existing = function ExistingBuffer() {};
+  await withGlobalBuffer(existing, () => {
+    installBuffer();
+    assert.equal(globalThis.Buffer, existing);
+  });
+});
+
+test('importing the module does not touch the global Buffer', async () => {
+  await withGlobalBuffer(undefined, async () => {
+    await import('../reown.js?import-only');
+    assert.equal(globalThis.Buffer, undefined);
+  });
 });

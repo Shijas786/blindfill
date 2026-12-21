@@ -2,6 +2,8 @@
 import { createAppKit } from '@reown/appkit'
 import { EthersAdapter } from '@reown/appkit-adapter-ethers'
 import { bscTestnet } from '@reown/appkit/networks'
+// The npm implementation, not Node's builtin or Vite's browser-external stub.
+import { Buffer } from 'buffer/index.js'
 
 export const network = bscTestnet
 
@@ -68,8 +70,17 @@ export class BscTestnetEthersAdapter extends EthersAdapter {
   }
 }
 
+/**
+ * WalletConnect session proposals use the global Buffer. AppKit's polyfills package declares
+ * sideEffects:false, so Vite drops its global assignment from the production bundle.
+ */
+export function installBuffer() {
+  globalThis.Buffer ??= Buffer
+}
+
 export function createModal(projectId) {
   if (!projectId) throw new Error('WalletConnect is not configured in this build.')
+  installBuffer()
   return createAppKit({
     adapters: [new BscTestnetEthersAdapter()],
     networks: [bscTestnet],
