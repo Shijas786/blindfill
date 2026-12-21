@@ -143,7 +143,7 @@ export function resolveMatch({ quotes, capCents }) {
   return Object.freeze({ filled: Boolean(winner), winnerSlot: winner?.slot ?? null, clearingCents: winner?.priceCents ?? null, outcomes });
 }
 
-/** Every escrow movement for one round. Requester escrows the cap; funded dealers escrow 100.00 mEUR. */
+/** Every escrow movement for one round. Requester escrows the cap; funded dealers escrow 100.00 EURC. */
 export function computeSettlement({ quotes, capCents, match }) {
   const paid = match.filled ? match.clearingCents : 0;
   const requester = { escrowUsd: capCents, paidUsd: paid, refundUsd: capCents - paid, receivedMeur: match.filled ? NOTIONAL_CENTS : 0 };
@@ -256,15 +256,15 @@ export function resultSummary(round, receipt) {
     return {
       title: `Filled. Your ${formatUsd(p)} took the order.`,
       detail: pub
-        ? `Lowest funded quote at or under the ${formatUsd(round.capCents)} cap. You delivered 100.00 mEUR and received ${formatUsd(p)} tUSD.`
-        : `You beat two prices you never saw, under a cap you never saw. You delivered 100.00 mEUR and received ${formatUsd(p)} tUSD.`,
+        ? `Lowest funded quote at or under the ${formatUsd(round.capCents)} cap. You delivered 100.00 EURC and received ${formatUsd(p)} USDC.`
+        : `You beat two prices you never saw, under a cap you never saw. You delivered 100.00 EURC and received ${formatUsd(p)} USDC.`,
     };
   }
   if (!m.filled) {
     return {
       title: 'No fill. Every escrow is refunded.',
       detail: mine.reason === 'unfunded'
-        ? 'Your desk had less than 100.00 mEUR to escrow, so your quote could not count, and no other quote qualified.'
+        ? 'Your desk had less than 100.00 EURC to escrow, so your quote could not count, and no other quote qualified.'
         : pub
           ? `No funded quote was at or under the ${formatUsd(round.capCents)} cap.`
           : 'No funded quote cleared the hidden cap. Nobody learns by how much.',
@@ -275,7 +275,7 @@ export function resultSummary(round, receipt) {
     return {
       title: `${w} filled. Your quote did not.`,
       detail: mine.reason === 'unfunded'
-        ? 'Your desk had less than 100.00 mEUR to escrow, so your quote could not count.'
+        ? 'Your desk had less than 100.00 EURC to escrow, so your quote could not count.'
         : 'Sealed mode publishes only the winning slot. The winning price, the cap and the other losing quote stay private.',
     };
   }
@@ -283,7 +283,7 @@ export function resultSummary(round, receipt) {
     outbid: `You were ${formatUsd(p - m.clearingCents)} too high.`,
     'tie-later-slot': `You tied at ${formatUsd(p)}. Ties go to the earlier slot, so one cent lower would have won.`,
     'above-cap': `Your quote was ${formatUsd(p - round.capCents)} over the ${formatUsd(round.capCents)} cap.`,
-    unfunded: 'Your desk had less than 100.00 mEUR to escrow, so your quote could not count.',
+    unfunded: 'Your desk had less than 100.00 EURC to escrow, so your quote could not count.',
   }[mine.reason] ?? '';
   return { title: `${w} filled at ${formatUsd(m.clearingCents)}.`, detail };
 }
@@ -310,9 +310,9 @@ export function receiptLines(round, receipt) {
     ['Order', receipt.orderId],
     ['Market', pub ? 'Public' : 'Sealed'],
     ['Source', pub ? `Fixture \u201C${round.fixture.label}\u201D \u00B7 sig ${round.fixture.signature}` : 'Fresh hidden draw'],
-    ['Your quote', `${formatUsd(receipt.yourPriceCents)} tUSD`],
+    ['Your quote', `${formatUsd(receipt.yourPriceCents)} USDC`],
     ['Notional', formatMeur(NOTIONAL_CENTS)],
-    ['Implied rate', `${formatRate(receipt.yourPriceCents)} tUSD/mEUR`],
+    ['Implied rate', `${formatRate(receipt.yourPriceCents)} USDC/EURC`],
     ['Outcome', outcome, receipt.youWon ? 'win' : 'em'],
   ];
   if (pub) {
@@ -322,9 +322,9 @@ export function receiptLines(round, receipt) {
   lines.push(
     ['Escrowed', formatMeur(receipt.mine.escrowMeur)],
     ['Delivered', formatMeur(receipt.mine.deliveredMeur)],
-    ['Received', `${formatUsd(receipt.mine.receivedUsd)} tUSD`],
+    ['Received', `${formatUsd(receipt.mine.receivedUsd)} USDC`],
     ['Refunded', formatMeur(receipt.mine.refundMeur)],
-    ['Balance after', `${formatMeur(receipt.after.meurCents)} \u00B7 ${formatUsd(receipt.after.tusdCents)} tUSD`],
+    ['Balance after', `${formatMeur(receipt.after.meurCents)} \u00B7 ${formatUsd(receipt.after.tusdCents)} USDC`],
     ['Settled', `${timeFmt(receipt.settledAt)} local`],
   );
   return lines;
@@ -345,7 +345,7 @@ export const ROLES = Object.freeze([
 export function viewFor(round, receipt, role) {
   const pub = round.mode === 'public';
   const m = receipt?.match ?? null;
-  const rows = [{ field: 'Request', access: 'visible', value: '100.00 mEUR for tUSD', note: '' }];
+  const rows = [{ field: 'Request', access: 'visible', value: '100.00 EURC for USDC', note: '' }];
   for (const slot of [1, 2, 3]) {
     const field = slot === YOUR_SLOT ? 'Slot 03 quote (yours)' : `Slot ${pad(slot, 2)} quote`;
     if (pub) {
@@ -389,7 +389,7 @@ export function viewFor(round, receipt, role) {
       note: 'Every transfer is public',
     });
   } else if (role === 'you') {
-    rows.push({ field: 'Payouts and refunds', access: 'visible', value: `You: +${formatUsd(receipt.mine.receivedUsd)} tUSD \u00B7 refund ${formatMeur(receipt.mine.refundMeur)}`, note: 'Only your own transfers' });
+    rows.push({ field: 'Payouts and refunds', access: 'visible', value: `You: +${formatUsd(receipt.mine.receivedUsd)} USDC \u00B7 refund ${formatMeur(receipt.mine.refundMeur)}`, note: 'Only your own transfers' });
   } else if (role === 'public') {
     rows.push({ field: 'Payouts and refunds', access: 'hidden', value: null, note: 'Encrypted balances. Observers see that transfers happened, not the amounts.' });
   } else {
@@ -401,7 +401,7 @@ export function viewFor(round, receipt, role) {
 export function timelineFor(mode) {
   const pub = mode === 'public';
   return [
-    { title: 'Request opens', pub: 'Pair, size of 100.00 mEUR, three dealer slots, deadline', priv: pub ? 'Nothing. The cap is public too.' : 'The requester\u2019s cap, encrypted' },
+    { title: 'Request opens', pub: 'Pair, size of 100.00 EURC, three dealer slots, deadline', priv: pub ? 'Nothing. The cap is public too.' : 'The requester\u2019s cap, encrypted' },
     { title: 'Dealers fund and quote', pub: pub ? 'Every price and every escrow' : 'Which slots have quoted', priv: pub ? 'Nothing' : 'Prices and escrow amounts, encrypted' },
     { title: 'Window closes', pub: 'Close time. No more quotes', priv: pub ? 'Nothing' : 'Still every price' },
     { title: pub ? 'Matching in the open' : 'Encrypted comparison', pub: pub ? 'Anyone can recompute the winner' : 'That matching ran', priv: pub ? 'Nothing' : 'Every comparison. Practice simulates this step in your browser; onchain it runs under FHE.' },

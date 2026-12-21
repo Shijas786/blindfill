@@ -34,9 +34,9 @@ export function formatUsd(cents, { sign = false } = {}) {
   return cents > 0 ? `+${body}` : `\u00B1${body}`;
 }
 
-export const formatMeur = (cents) => `${formatPlain(cents)} mEUR`;
+export const formatMeur = (cents) => `${formatPlain(cents)} EURC`;
 
-/** Price for 100.00 mEUR in cents -> USD per EUR with four decimals. */
+/** Price for 100.00 EURC in cents -> USDC per EURC with four decimals. */
 export function formatRate(cents) {
   return `${Math.floor(cents / 10000)}.${pad(cents % 10000, 4)}`;
 }
@@ -50,8 +50,8 @@ function words(n) {
   return `${ONES[Math.floor(n / 100)]} hundred${n % 100 ? ` ${words(n % 100)}` : ''}`;
 }
 
-/** Cheque-style readback: "One hundred eight and 50/100 test dollars". */
+/** Cheque-style readback: "One hundred eight and 50/100 USDC". */
 export function amountInWords(cents) {
   const w = words(Math.floor(cents / 100));
-  return `${w[0].toUpperCase()}${w.slice(1)} and ${pad(cents % 100, 2)}/100 test dollars`;
+  return `${w[0].toUpperCase()}${w.slice(1)} and ${pad(cents % 100, 2)}/100 USDC`;
 }

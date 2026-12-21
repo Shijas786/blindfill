@@ -118,7 +118,7 @@ export function initPractice() {
     el.briefCap.classList.toggle('is-sealed', r.mode === 'sealed');
     el.briefData.textContent = r.mode === 'public' ? `Fictional fixture \u00B7 sig ${r.fixture.signature}` : 'Fresh hidden draw \u00B7 fictional';
     const b = ledger.balances();
-    el.briefBalance.textContent = `${formatMeur(b.meurCents)} \u00B7 ${formatUsd(b.tusdCents)} tUSD`;
+    el.briefBalance.textContent = `${formatMeur(b.meurCents)} \u00B7 ${formatUsd(b.tusdCents)} USDC`;
     el.resetBalance.hidden = b.meurCents >= NOTIONAL_CENTS;
   }
 
@@ -150,7 +150,7 @@ export function initPractice() {
       rows.push(['Requester cap', 'Sealed']);
       rows.push(['If sent now', 'Unknown until reveal']);
     }
-    rows.push(['Your escrow', funded ? `100.00 of ${formatPlain(bal.meurCents)} mEUR` : `Unfunded \u00B7 ${formatPlain(bal.meurCents)} mEUR`, funded ? '' : 'bad']);
+    rows.push(['Your escrow', funded ? `100.00 of ${formatPlain(bal.meurCents)} EURC` : `Unfunded \u00B7 ${formatPlain(bal.meurCents)} EURC`, funded ? '' : 'bad']);
     el.facts.replaceChildren(...rows.map(([k, v, tone]) => h('div', { class: tone ? `fact is-${tone}` : 'fact' }, h('dt', { text: k }), h('dd', { text: v }))));
   }
 
@@ -309,7 +309,7 @@ export function initPractice() {
     await runReveal(st.receipt, true);
     setPhase('settled');
     renderReplayNote();
-    setStatus(`Replay only. Order ${st.receipt.orderId} settled once and nothing was spent twice. Balance unchanged: ${formatMeur(b.meurCents)} \u00B7 ${formatUsd(b.tusdCents)} tUSD.`);
+    setStatus(`Replay only. Order ${st.receipt.orderId} settled once and nothing was spent twice. Balance unchanged: ${formatMeur(b.meurCents)} \u00B7 ${formatUsd(b.tusdCents)} USDC.`);
   }
 
   function renderReplayNote() {
@@ -438,7 +438,7 @@ export function initPractice() {
     ledger.reset();
     renderBrief();
     updateTicket();
-    setStatus('Practice balance reset to 300.00 mEUR. Orders already settled stay settled.');
+    setStatus('Practice balance reset to 300.00 EURC. Orders already settled stay settled.');
   });
 
   startRound({ price: SCENARIOS.fixed.suggestedCents });

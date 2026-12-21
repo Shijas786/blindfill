@@ -23,11 +23,18 @@ public/fonts/OFL.txt  the same license, copied as-is into the build for the foot
 tests/              node:test suites for logic, markup ids and the published evidence
 ```
 
+## Token names
+
+EURC and USDC are UI display labels for the two demo tokens this project deployed on BSC testnet. They are test tokens
+from a public faucet, not real Circle assets, and have no monetary value. The deployed contracts, ABIs, addresses and
+evidence are unchanged; internal field and function names (for example `meurCents`, `formatMeur`) keep their old names.
+Both routes show a "Test tokens on BSC testnet" label above the fold, and every receipt repeats the no-value note.
+
 ## Practice rules
 
-Requester buys exactly 100.00 mEUR and pays tUSD. Three dealer slots; you are slot 03.
+Requester buys exactly 100.00 EURC and pays USDC. Three dealer slots; you are slot 03.
 The lowest funded quote above $0.00 and at or under the cap (inclusive) fills. Equal prices go to the earlier slot.
-No qualifying quote means no fill and every escrow is refunded. The winner delivers 100.00 mEUR and receives its price;
+No qualifying quote means no fill and every escrow is refunded. The winner delivers 100.00 EURC and receives its price;
 the requester gets cap minus price back. Each order id settles once in the practice ledger; replays never spend again.
 
 Public mode uses fictional fixtures (fixed, tie, no-fill). Switching to Sealed always draws fresh hidden quotes and a

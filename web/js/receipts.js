@@ -181,7 +181,7 @@ export function initReceipts(wallet) {
       h('header', { class: 'ev-head' },
         h('span', { class: 'micro', text: `Order ${rec.orderId ?? '?'}${rec.scenario ? ` \u00B7 ${rec.scenario}` : ''}` }),
         h('span', { class: 'ev-outcome', text: outcome })),
-      h('p', { class: 'ev-title', text: rec.outcome === 'filled' ? `Slot ${pad(rec.winner, 2)} filled 100 EUR. Price and payouts stay encrypted.` : rec.outcome === 'no-fill' ? 'No quote cleared the encrypted cap. Every escrow was refunded.' : 'Record could not be fully read.' }),
+      h('p', { class: 'ev-title', text: rec.outcome === 'filled' ? `Slot ${pad(rec.winner, 2)} filled 100 EURC. Price and payouts stay encrypted.` : rec.outcome === 'no-fill' ? 'No quote cleared the encrypted cap. Every escrow was refunded.' : 'Record could not be fully read.' }),
       rec.problems.length ? h('p', { class: 'ev-warn', text: rec.problems.join('. ') }) : null,
       h('ol', { class: 'ev-steps', 'aria-label': 'Transactions' }, rec.steps.map((s) => h('li', {},
         h('span', { class: 's-dot', 'aria-hidden': 'true' }),
@@ -328,27 +328,27 @@ export function initReceipts(wallet) {
 
   function fundsCard(log) {
     const card = h('div', { class: 'live-card' }, h('h3', { text: 'Test funds' }),
-      h('p', { class: 'hint', text: 'Dealers fund 100.00 demo EUR per quote; requesters fund their cap in demo USD. The faucets are public: anyone can claim, and each claim and its amount are visible on chain. Balances after that are encrypted.' }),
+      h('p', { class: 'hint', text: 'Test tokens on BSC testnet: EURC and USDC here are labels for demo tokens, not real Circle assets, and have no monetary value. Dealers fund 100.00 EURC per quote; requesters fund their cap in USDC. The faucets are public: anyone can claim, and each claim and its amount are visible on chain. Balances after that are encrypted.' }),
       h('p', { class: 'hint', text: 'Authorizing makes BlindFill an operator of that token for one day; the authorization then expires by itself. Revoke ends it now. Each of these is a transaction paid in tBNB.' }));
     const row = h('div', { class: 'btn-row' });
     const add = (label, fn) => { const b = h('button', { class: 'btn btn-ghost', type: 'button' }, label); b.addEventListener('click', () => act(b, log, label, fn)); row.append(b); };
     if (typeof mod.claimTestFunds === 'function') {
-      add('Claim 100.00 EUR', (onStatus) => mod.claimTestFunds('eur', 10000, { onStatus }));
-      add('Claim 110.00 USD', (onStatus) => mod.claimTestFunds('usd', 11000, { onStatus }));
+      add('Claim 100.00 EURC', (onStatus) => mod.claimTestFunds('eur', 10000, { onStatus }));
+      add('Claim 110.00 USDC', (onStatus) => mod.claimTestFunds('usd', 11000, { onStatus }));
     }
     if (typeof mod.authorize === 'function') {
-      add('Authorize EUR', (onStatus) => mod.authorize('eur', { onStatus }));
-      add('Authorize USD', (onStatus) => mod.authorize('usd', { onStatus }));
+      add('Authorize EURC', (onStatus) => mod.authorize('eur', { onStatus }));
+      add('Authorize USDC', (onStatus) => mod.authorize('usd', { onStatus }));
     }
     if (typeof mod.revoke === 'function') {
-      add('Revoke EUR', (onStatus) => mod.revoke('eur', { onStatus }));
-      add('Revoke USD', (onStatus) => mod.revoke('usd', { onStatus }));
+      add('Revoke EURC', (onStatus) => mod.revoke('eur', { onStatus }));
+      add('Revoke USDC', (onStatus) => mod.revoke('usd', { onStatus }));
     }
     if (typeof mod.readMyBalances === 'function') {
       const b = h('button', { class: 'btn btn-ghost', type: 'button' }, 'Decrypt my balances');
       b.addEventListener('click', () => act(b, log, 'Balances', async () => {
         const r = await mod.readMyBalances();
-        logLine(log, `Your balances: ${formatMeur(cents(r.eur)).replace('mEUR', 'EUR')} \u00B7 ${formatUsd(cents(r.usd))} USD (decrypted for you only)`);
+        logLine(log, `Your balances: ${formatMeur(cents(r.eur))} \u00B7 ${formatUsd(cents(r.usd))} USDC (demo test tokens, decrypted for you only)`);
         return null;
       }));
       row.append(b);
@@ -455,7 +455,7 @@ export function initReceipts(wallet) {
         if (!p.ok) { logLine(log, p.error); ask.focus(); return; }
         if (await act(send, log, `Encrypted bid on order ${o.orderId}`, (onStatus) => mod.placeBid(o.orderId, p.cents, { onStatus }))) reload();
       });
-      parts.push(h('div', { class: 'field-row' }, h('label', { for: pid, text: `Your ask for 100 EUR (slot ${slot})` }), ask, send));
+      parts.push(h('div', { class: 'field-row' }, h('label', { for: pid, text: `Your ask for 100 EURC in USDC (slot ${slot})` }), ask, send));
     }
     if (connected && o.stage === 'Open' && typeof mod.closeOrder === 'function') {
       const b = btn('Close bidding', (onStatus) => mod.closeOrder(o.orderId, { onStatus }));
@@ -483,10 +483,10 @@ export function initReceipts(wallet) {
       const b = h('button', { class: 'btn btn-ghost', type: 'button' }, 'Decrypt my private receipt');
       b.addEventListener('click', () => act(b, log, 'Private receipt', async () => {
         const r = await mod.readMyReceipt(o.orderId);
-        const show = (k, v) => (v == null ? null : `${k} ${/eur|delivered/i.test(k) ? formatMeur(cents(v)).replace('mEUR', 'EUR') : formatUsd(cents(v))}`);
+        const show = (k, v, eurc = false) => (v == null ? null : `${k} ${eurc ? formatMeur(cents(v)) : `${formatUsd(cents(v))} USDC`}`);
         const items = r.role === 'merchant'
-          ? [show('cap', r.maxPrice), show('budget', r.budget), show('price', r.price), show('delivered EUR', r.delivered), show('change', r.change)]
-          : [show('ask', r.ask), show('funded EUR', r.funded), show('refund EUR', r.refund), show('price', r.price), show('paid', r.paid)];
+          ? [show('cap', r.maxPrice), show('budget', r.budget), show('price', r.price), show('delivered', r.delivered, true), show('change', r.change)]
+          : [show('ask', r.ask), show('funded', r.funded, true), show('refund', r.refund, true), show('price', r.price), show('paid', r.paid)];
         logLine(log, `Private receipt (${r.role}): ${items.filter(Boolean).join(' \u00B7 ') || 'nothing to decrypt'}`);
         return null;
       }));
@@ -498,7 +498,7 @@ export function initReceipts(wallet) {
 
   function openCard(log) {
     const card = h('div', { class: 'live-card' }, h('h3', { text: 'Open a request' }),
-      h('p', { class: 'hint', text: 'As requester: name three dealer wallets and lock an encrypted cap for 100 EUR. This desk gives dealers 15 minutes to bid.' }));
+      h('p', { class: 'hint', text: 'As requester: name three dealer wallets and lock an encrypted USDC cap for 100 EURC. This desk gives dealers 15 minutes to bid.' }));
     if (typeof mod.openOrder !== 'function') return card;
     const uid = Math.random().toString(36).slice(2, 7);
     const dealers = [1, 2, 3].map((n) => h('input', { id: `d${n}-${uid}`, class: 'field mono', placeholder: '0x\u2026', autocomplete: 'off', spellcheck: 'false' }));
@@ -517,7 +517,7 @@ export function initReceipts(wallet) {
     });
     card.append(
       ...dealers.map((d, i) => h('div', { class: 'field-row' }, h('label', { for: d.id, text: `Dealer slot ${pad(i + 1, 2)}` }), d)),
-      h('div', { class: 'field-row' }, h('label', { for: cap.id, text: 'Cap for 100 EUR (USD)' }), cap),
+      h('div', { class: 'field-row' }, h('label', { for: cap.id, text: 'Cap for 100 EURC (USDC)' }), cap),
       go,
     );
     return card;

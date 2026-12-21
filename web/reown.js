@@ -99,7 +99,7 @@ export function createModal(projectId) {
     projectId,
     metadata: {
       name: 'BlindFill',
-      description: 'Sealed RFQ on BSC testnet with Zama FHE. Test tokens only.',
+      description: 'Sealed RFQ on BSC testnet with Zama FHE. Demo EURC and USDC test tokens only, no monetary value.',
       url,
       icons,
     },
