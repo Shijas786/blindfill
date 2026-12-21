@@ -8,6 +8,8 @@ import {
   ZeroHash,
   getAddress,
   isAddress,
+  isError,
+  isHexString,
   keccak256,
 } from 'ethers'
 import { ZamaSDK, bscTestnet } from '@zama-fhe/sdk'
@@ -511,19 +513,44 @@ function contracts(runner) {
   }
 }
 
-async function send(promise, onStatus) {
+/**
+ * The receipt of a wallet speed-up (same call, same nonce, higher fee) that ethers reports as
+ * TRANSACTION_REPLACED, or null for anything else: cancellations, other calls, reverts, mismatches.
+ */
+export function repricedReceipt(tx, error) {
+  if (!isError(error, 'TRANSACTION_REPLACED')) return null
+  if (error.reason !== 'repriced' || error.cancelled !== false) return null
+  const r = error.replacement
+  const receipt = error.receipt
+  if (!tx || !r || !receipt || receipt.status !== 1) return null
+  if (!isHexString(r.hash, 32) || r.hash === tx.hash || error.hash !== r.hash || receipt.hash !== r.hash) return null
+  const same = (a, b) => (a == null && b == null) || (a != null && b != null && sameAddress(a, b))
+  if (!sameAddress(r.from, tx.from) || !sameAddress(receipt.from, tx.from)) return null
+  if (!same(r.to, tx.to) || !same(receipt.to, tx.to)) return null
+  if (r.nonce !== tx.nonce || String(r.data).toLowerCase() !== String(tx.data).toLowerCase() || BigInt(r.value ?? 0) !== BigInt(tx.value ?? 0)) return null
+  if (r.chainId != null && tx.chainId != null && BigInt(r.chainId) !== BigInt(tx.chainId)) return null
+  return receipt
+}
+
+export async function send(promise, onStatus) {
   let tx
   try {
     tx = await promise
     onStatus?.(`Submitted ${tx.hash}`)
-    const receipt = await tx.wait()
-    if (receipt.status !== 1) throw new Error('Transaction reverted.')
+    let receipt
+    try {
+      receipt = await tx.wait()
+    } catch (error) {
+      receipt = repricedReceipt(tx, error)
+      if (!receipt) throw error
+      onStatus?.(`Sped up as ${receipt.hash}`)
+    }
+    if (receipt?.status !== 1) throw new Error('Transaction reverted.')
     return receipt
   } catch (error) {
     throw new Error(errorMessage(error))
   }
 }
-
 function asset(name) {
   if (name !== 'eur' && name !== 'usd') throw new Error('Asset must be "eur" or "usd".')
   return name
