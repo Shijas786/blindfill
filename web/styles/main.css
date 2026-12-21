@@ -783,10 +783,10 @@ kbd { font: 500 10.5px/1 var(--mono); padding: 2px 4px; margin-right: 2px; borde
   .empty-art { width: 120px; }
   .rc-toolbar { align-items: flex-start; }
   .access-table th, .access-table td { padding-right: 8px; font-size: 13px; }
-  .access-table thead { display: none; }
-  .access-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; border-bottom: 1px solid var(--hair); }
-  .access-table tbody th, .access-table td { border-bottom: 0; padding: 10px 0 0; }
-  .access-table td:last-child { grid-column: 1 / -1; padding: 6px 0 10px; }
+  .access-table:not(.tiers-table) thead { display: none; }
+  .access-table:not(.tiers-table) tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; border-bottom: 1px solid var(--hair); }
+  .access-table:not(.tiers-table) tbody th, .access-table:not(.tiers-table) td { border-bottom: 0; padding: 10px 0 0; }
+  .access-table:not(.tiers-table) td:last-child { grid-column: 1 / -1; padding: 6px 0 10px; }
 }
 @media (max-width: 440px) {
   .masthead { column-gap: 10px; }
