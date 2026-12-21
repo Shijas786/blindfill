@@ -216,14 +216,18 @@ export function initReceipts() {
       liveRoot.append(panel);
       return;
     }
-    if (!hasWallet) {
-      panel.append(h('p', { class: 'live-note', text: 'No browser wallet detected. Install or enable an EVM wallet to quote onchain. Public evidence below works without one.' }));
-      liveRoot.append(panel);
-      return;
-    }
     const body = h('div', { class: 'live-body' });
     panel.append(body);
     liveRoot.append(panel);
+    if (!hasWallet) {
+      const log = h('ol', { class: 'live-log', 'aria-live': 'polite' });
+      body.append(
+        h('p', { class: 'live-note', text: 'No browser wallet detected. Install or enable an EVM wallet to quote onchain. Looking up an order and the public evidence below work without one.' }),
+        h('div', { class: 'live-grid' }, orderCard(log)),
+        log,
+      );
+      return;
+    }
     renderConnect(body);
   }
 
@@ -231,10 +235,16 @@ export function initReceipts() {
     log.append(h('li', {}, h('span', { text }), hash && isTxHash(hash) ? txLink(hash, text) : null));
   }
 
-  async function act(button, log, label, fn) {
+  const isConnected = () => Boolean(typeof mod?.connectedAddress === 'function' && mod.connectedAddress());
+
+  async function act(button, log, label, fn, { busyText = 'Waiting for wallet\u2026', needsWallet = true } = {}) {
+    if (needsWallet && !isConnected()) {
+      log.append(h('li', { class: 'bad', text: `${label} failed: Connect a wallet first.` }));
+      return null;
+    }
     button.disabled = true;
     const original = button.textContent;
-    button.textContent = 'Waiting for wallet\u2026';
+    button.textContent = busyText;
     try {
       const res = await fn((s) => logLine(log, String(s).slice(0, 200)));
       logLine(log, `${label}: done`, res?.hash);
@@ -256,10 +266,14 @@ export function initReceipts() {
     if (!address) {
       const btn = h('button', { class: 'btn btn-primary', type: 'button' }, 'Connect wallet');
       btn.addEventListener('click', async () => {
-        const res = await act(btn, log, 'Connect', () => mod.connectWallet());
+        const res = await act(btn, log, 'Connect', () => mod.connectWallet(), { needsWallet: false });
         if (res) renderConnect(body);
       });
-      body.append(h('div', { class: 'live-row' }, btn, h('p', { class: 'hint', text: 'Switches your wallet to BSC testnet (chain 97) if needed.' })), log);
+      body.append(
+        h('div', { class: 'live-row' }, btn, h('p', { class: 'hint', text: 'Switches your wallet to BSC testnet (chain 97) if needed.' })),
+        h('div', { class: 'live-grid' }, orderCard(log)),
+        log,
+      );
       return;
     }
     if (typeof mod.onWalletChange === 'function' && !unsubscribe) {
@@ -314,10 +328,19 @@ export function initReceipts() {
       h('div', { class: 'field-row' }, h('label', { for: id, text: 'Order id' }), input, lookup), view);
     if (typeof mod.readOrder !== 'function') { lookup.disabled = true; return card; }
     const load = async () => {
-      const orderId = input.value.trim();
-      if (!/^\d{1,18}$/.test(orderId)) { view.replaceChildren(h('p', { class: 'bad', text: 'Enter a whole-number order id.' })); return; }
-      const o = await act(lookup, log, `Read order ${orderId}`, () => mod.readOrder(orderId));
-      if (o === null) { view.replaceChildren(h('p', { class: 'hint', text: `No order ${orderId} found, or it could not be read.` })); return; }
+      const raw = input.value.trim();
+      if (!/^\d{1,18}$/.test(raw)) { view.replaceChildren(h('p', { class: 'bad', text: 'Enter a whole-number order id.' })); return; }
+      const orderId = String(BigInt(raw));
+      const missing = () => view.replaceChildren(h('p', { class: 'hint', text: `No order ${orderId} exists. Order ids start at 1.` }));
+      if (orderId === '0') { missing(); return; }
+      let absent = false;
+      const o = await act(lookup, log, `Read order ${orderId}`, async () => {
+        const r = await mod.readOrder(orderId);
+        absent = r == null;
+        return r;
+      }, { busyText: 'Reading\u2026', needsWallet: false });
+      if (absent) { missing(); return; }
+      if (o == null) { view.replaceChildren(h('p', { class: 'bad', text: `Order ${orderId} could not be read. See the activity log.` })); return; }
       renderOrder(view, o, log, load);
     };
     lookup.addEventListener('click', load);
@@ -338,10 +361,16 @@ export function initReceipts() {
         fact('Deadline', h('span', { class: 'mono', text: fmtTime(o.bidDeadline * 1000) })),
         o.winner != null ? fact('Winning slot', h('span', { class: 'mono', text: o.winner ? pad(o.winner, 2) : 'None, no fill' })) : null),
     ];
+    const connected = isConnected();
     const row = h('div', { class: 'btn-row' });
     const btn = (label, fn) => { const b = h('button', { class: 'btn btn-ghost', type: 'button' }, label); b.addEventListener('click', async () => { if (await act(b, log, label, fn)) reload(); }); row.append(b); return b; };
     const notes = [];
-    if (o.stage === 'Open' && slot && typeof mod.placeBid === 'function') {
+    if (!connected && ['Open', 'Closed', 'Filled', 'NoFill', 'Expired'].includes(o.stage)) {
+      notes.push(o.stage === 'Open' || o.stage === 'Closed'
+        ? 'Connect a wallet to bid, close, settle or expire. Reading this order needs no wallet.'
+        : 'Connect the requester or a dealer wallet to decrypt a private receipt.');
+    }
+    if (connected && o.stage === 'Open' && slot && typeof mod.placeBid === 'function') {
       const pid = `ask-${o.orderId}`;
       const already = Boolean(o.bidAt?.[slot - 1]);
       const ask = h('input', { id: pid, class: 'field', inputmode: 'decimal', placeholder: '108.50', autocomplete: 'off' });
@@ -358,15 +387,15 @@ export function initReceipts() {
       });
       parts.push(h('div', { class: 'field-row' }, h('label', { for: pid, text: `Your ask for 100 EUR (slot ${slot})` }), ask, send));
     }
-    if (o.stage === 'Open' && typeof mod.closeOrder === 'function') {
+    if (connected && o.stage === 'Open' && typeof mod.closeOrder === 'function') {
       const b = btn('Close bidding', (onStatus) => mod.closeOrder(o.orderId, { onStatus }));
       if (o.bids < 3 && !late) {
         b.disabled = true;
         notes.push(`Bidding can close once all three dealers bid or after the deadline (${fmtTime(o.bidDeadline * 1000)}).`);
       }
     }
-    if (o.stage === 'Closed' && typeof mod.settleOrder === 'function') btn('Publish winner & settle', (onStatus) => mod.settleOrder(o.orderId, { onStatus }));
-    if (o.stage === 'Closed' && typeof mod.expireOrder === 'function') {
+    if (connected && o.stage === 'Closed' && typeof mod.settleOrder === 'function') btn('Publish winner & settle', (onStatus) => mod.settleOrder(o.orderId, { onStatus }));
+    if (connected && o.stage === 'Closed' && typeof mod.expireOrder === 'function') {
       const b = btn('Expire & refund everyone', (onStatus) => mod.expireOrder(o.orderId, { onStatus }));
       if (!expiresAt || now < expiresAt) {
         b.disabled = true;
@@ -380,7 +409,7 @@ export function initReceipts() {
       notes.push('Times use your device clock as a best effort; the chain\u2019s block time decides what succeeds.');
       parts.push(...notes.map((t) => h('p', { class: 'hint', text: t })));
     }
-    if ((o.stage === 'Filled' || o.stage === 'NoFill' || o.stage === 'Expired') && o.role !== 'observer' && typeof mod.readMyReceipt === 'function') {
+    if (connected && (o.stage === 'Filled' || o.stage === 'NoFill' || o.stage === 'Expired') && o.role !== 'observer' && typeof mod.readMyReceipt === 'function') {
       const b = h('button', { class: 'btn btn-ghost', type: 'button' }, 'Decrypt my private receipt');
       b.addEventListener('click', () => act(b, log, 'Private receipt', async () => {
         const r = await mod.readMyReceipt(o.orderId);
