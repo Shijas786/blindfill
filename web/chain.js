@@ -405,7 +405,7 @@ function parseLogs(receipt, address) {
 
 // ------------------------------------------------------ injected wallet (live)
 
-const session = { ethereum: null, provider: null, signer: null, address: null, sdk: null, listeners: new Set() }
+const session = { ethereum: null, provider: null, signer: null, address: null, sdk: null, generation: 0, listeners: new Set() }
 
 function requireDeployment() {
   const d = evidence.deployment
@@ -455,6 +455,7 @@ function resetSession() {
 }
 
 const onAccounts = () => {
+  session.generation++
   resetSession()
   emitChange()
 }
@@ -469,43 +470,63 @@ export function onWalletChange(fn) {
   return () => session.listeners.delete(fn)
 }
 
-/**
- * Binds an EIP-1193 provider to the adapter. `requestAccounts: false` reads `eth_accounts` only, for a
- * provider that is already connected (a Reown/WalletConnect session), so no second wallet prompt appears.
- */
-export async function connectWallet(ethereum = globalThis.window?.ethereum, { requestAccounts = true } = {}) {
-  if (!ethereum) throw new Error('No injected wallet found.')
-  const accounts = await ethereum.request({ method: requestAccounts ? 'eth_requestAccounts' : 'eth_accounts' })
-  if (!Array.isArray(accounts) || !accounts.length || !isAddress(accounts[0])) {
-    throw new Error('The wallet did not share an account.')
-  }
-  await ensureChain(ethereum)
-  if (BigInt(await ethereum.request({ method: 'eth_chainId' })) !== BigInt(CHAIN_ID)) {
-    throw new Error('Switch the wallet to BSC testnet (97).')
-  }
-  const provider = new BrowserProvider(ethereum)
-  resetSession()
-  const { web } = await import('@zama-fhe/sdk/web')
-  session.ethereum?.removeListener?.('accountsChanged', onAccounts)
-  session.ethereum?.removeListener?.('chainChanged', onAccounts)
-  session.ethereum = ethereum
-  session.provider = provider
-  session.signer = await provider.getSigner(getAddress(accounts[0]))
-  session.address = getAddress(await session.signer.getAddress())
-  session.sdk = makeClient(session.signer, web({ offloadEncrypt: false }))
-  ethereum.on?.('accountsChanged', onAccounts)
-  ethereum.on?.('chainChanged', onAccounts)
-  return { address: session.address, chainId: CHAIN_ID }
-}
-
-export function disconnectWallet() {
+function dropSession() {
   session.ethereum?.removeListener?.('accountsChanged', onAccounts)
   session.ethereum?.removeListener?.('chainChanged', onAccounts)
   session.ethereum = null
   resetSession()
-  emitChange()
 }
 
+/**
+ * Binds an EIP-1193 provider to the adapter. `requestAccounts: false` reads `eth_accounts` only, for a
+ * provider that is already connected (a Reown/WalletConnect session), so no second wallet prompt appears.
+ * `address` pins the account to sign with; it must be one of the provider's accounts. Any previous
+ * session is dropped first, so a failed or superseded bind never leaves an old signer behind.
+ */
+export async function connectWallet(ethereum = globalThis.window?.ethereum, { requestAccounts = true, address } = {}) {
+  if (!ethereum) throw new Error('No injected wallet found.')
+  const generation = ++session.generation
+  dropSession()
+  const stale = () => generation !== session.generation
+  try {
+    const accounts = await ethereum.request({ method: requestAccounts ? 'eth_requestAccounts' : 'eth_accounts' })
+    if (!Array.isArray(accounts) || !accounts.length || !isAddress(accounts[0])) {
+      throw new Error('The wallet did not share an account.')
+    }
+    let selected = accounts[0]
+    if (address != null) {
+      selected = accounts.find((a) => sameAddress(a, address))
+      if (!selected) throw new Error('The selected account is not available in the wallet. Reconnect and try again.')
+    }
+    selected = getAddress(selected)
+    await ensureChain(ethereum)
+    if (BigInt(await ethereum.request({ method: 'eth_chainId' })) !== BigInt(CHAIN_ID)) {
+      throw new Error('Switch the wallet to BSC testnet (97).')
+    }
+    const provider = new BrowserProvider(ethereum)
+    const signer = await provider.getSigner(selected)
+    if (getAddress(await signer.getAddress()) !== selected) throw new Error('The wallet returned a different account.')
+    const { web } = await import('@zama-fhe/sdk/web')
+    if (stale()) throw new Error('The wallet connection changed. Try again.')
+    session.ethereum = ethereum
+    session.provider = provider
+    session.signer = signer
+    session.address = selected
+    session.sdk = makeClient(signer, web({ offloadEncrypt: false }))
+    ethereum.on?.('accountsChanged', onAccounts)
+    ethereum.on?.('chainChanged', onAccounts)
+    return { address: session.address, chainId: CHAIN_ID }
+  } catch (error) {
+    if (!stale()) dropSession()
+    throw error
+  }
+}
+
+export function disconnectWallet() {
+  session.generation++
+  dropSession()
+  emitChange()
+}
 export function connectedAddress() {
   return session.address
 }

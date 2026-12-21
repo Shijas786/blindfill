@@ -124,10 +124,17 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
       return;
     }
     const provider = k.getProvider?.('eip155') ?? k.getWalletProvider?.();
-    if (!provider) throw new Error('The wallet connection has no provider yet. Try again.');
+    if (!provider) {
+      if (c.connectedAddress()) c.disconnectWallet();
+      const error = new Error('The wallet connection has no provider yet. Try again.');
+      set({ status: 'idle', address: null, message: error.message });
+      throw error;
+    }
     try {
-      const res = await c.connectWallet(provider, { requestAccounts: false });
+      const res = await c.connectWallet(provider, { requestAccounts: false, address });
       if (disconnecting) return;
+      // The Reown account can change while the adapter binds; bind the current one instead.
+      if (!same(kitAccount(k).isConnected ? kitAccount(k).address : null, address)) return reconcile();
       set({ status: 'connected', address: res.address, message: '' });
     } catch (error) {
       set({ status: 'idle', address: null, message: describe(error) });
@@ -219,7 +226,8 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
         if (!address && state.status === 'connecting') set({ status: 'idle' });
         return address ?? null;
       } catch (error) {
-        set({ status: state.address ? 'connected' : 'idle', message: describe(error) });
+        const live = chain?.connectedAddress?.() ?? null;
+        set({ status: live ? 'connected' : 'idle', address: live, message: describe(error) });
         return null;
       }
     })().finally(() => {

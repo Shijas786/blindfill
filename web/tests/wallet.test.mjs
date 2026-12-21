@@ -44,8 +44,8 @@ function fakeChain(kit) {
     fail: null,
     async connectWallet(provider, opts = {}) {
       chain.calls.push({ provider, opts });
-      if (chain.fail) throw chain.fail;
-      chain.address = provider === kit?.provider ? kit.account.address : provider.address;
+      if (chain.fail) { chain.address = null; throw chain.fail; }
+      chain.address = opts.address ?? provider.address;
       return { address: chain.address, chainId: 97 };
     },
     connectedAddress: () => chain.address,
@@ -100,7 +100,7 @@ test('connect opens the modal once and binds with eth_accounts', async () => {
   assert.deepEqual(loads.created, ['test-project']);
   assert.equal(chain.calls.length, 1);
   assert.equal(chain.calls[0].provider, kit.provider);
-  assert.deepEqual(chain.calls[0].opts, { requestAccounts: false });
+  assert.deepEqual(chain.calls[0].opts, { requestAccounts: false, address: A });
   assert.equal(wallet.state.status, 'connected');
   assert.equal(wallet.state.address, A);
 });
@@ -129,7 +129,7 @@ test('a restored Reown session binds on click without opening the modal', async 
   const { wallet, chain } = setup({ kit });
   assert.equal(await wallet.connect(), A);
   assert.equal(kit.opens, 0);
-  assert.deepEqual(chain.calls[0].opts, { requestAccounts: false });
+  assert.deepEqual(chain.calls[0].opts, { requestAccounts: false, address: A });
 });
 
 test('a restored session on another chain is switched to 97 first', async () => {
@@ -222,4 +222,101 @@ test('chain.js binds a preconnected provider with eth_accounts, never eth_reques
   const provider = { request: async ({ method }) => { methods.push(method); return method === 'eth_accounts' ? [] : '0x61'; } };
   await assert.rejects(connectWallet(provider, { requestAccounts: false }), /did not share an account/);
   assert.deepEqual(methods, ['eth_accounts']);
+});
+
+/** EIP-1193 double for a wallet already on chain 97 that exposes `accounts` via eth_accounts. */
+function fakeEip1193(accounts) {
+  const p = {
+    accounts,
+    methods: [],
+    sent: [],
+    listeners: {},
+    async request({ method, params }) {
+      p.methods.push(method);
+      switch (method) {
+        case 'eth_accounts': return [...p.accounts];
+        case 'eth_chainId': return '0x61';
+        case 'eth_estimateGas': return '0x5208';
+        case 'eth_blockNumber': return '0x1';
+        case 'eth_sendTransaction':
+          p.sent.push(params[0]);
+          throw Object.assign(new Error('User rejected the request.'), { code: 4001 });
+        default: throw new Error(`unexpected ${method}`);
+      }
+    },
+    on(event, fn) { (p.listeners[event] ??= new Set()).add(fn); },
+    removeListener(event, fn) { p.listeners[event]?.delete(fn); },
+  };
+  return p;
+}
+
+test('Reown selecting B of eth_accounts [A, B] binds and signs with B, never A', async () => {
+  const chain = await import('../chain.js');
+  try {
+    const provider = fakeEip1193([A, B.toUpperCase().replace('0X', '0x')]);
+    const kit = fakeKit({ address: B });
+    kit.provider = provider;
+    const wallet = createWallet({
+      projectId: 'test-project',
+      loadChain: async () => chain,
+      loadModal: async () => ({ network: { id: 97 }, createModal: () => kit }),
+    });
+    assert.equal(await wallet.connect(), B);
+    assert.equal(chain.connectedAddress(), B);
+    assert.ok(!provider.methods.includes('eth_requestAccounts'));
+    assert.ok(!provider.methods.includes('wallet_switchEthereumChain'));
+    await assert.rejects(chain.claimTestFunds('eur', 100));
+    assert.equal(provider.sent.length, 1);
+    assert.equal(provider.sent[0].from.toLowerCase(), B.toLowerCase());
+  } finally {
+    chain.disconnectWallet();
+  }
+});
+
+test('chain.js rejects a selected account the wallet does not expose and drops the old signer', async () => {
+  const chain = await import('../chain.js');
+  try {
+    const provider = fakeEip1193([A, B]);
+    assert.deepEqual(await chain.connectWallet(provider, { requestAccounts: false, address: A.toUpperCase().replace('0X', '0x') }), { address: A, chainId: 97 });
+    assert.equal(provider.listeners.accountsChanged.size, 1);
+    provider.accounts = [A];
+    await assert.rejects(chain.connectWallet(provider, { requestAccounts: false, address: B }), /selected account is not available/);
+    assert.equal(chain.connectedAddress(), null, 'no fallback to A and no stale signer');
+    assert.equal(provider.listeners.accountsChanged.size, 0);
+    await assert.rejects(chain.claimTestFunds('eur', 100), /Connect a wallet first/);
+    assert.equal(provider.sent.length, 0);
+    assert.ok(!provider.methods.includes('eth_requestAccounts'));
+  } finally {
+    chain.disconnectWallet();
+  }
+});
+
+test('a failed rebind leaves the wallet idle instead of showing the old account', async () => {
+  const kit = fakeKit({ address: A });
+  const { wallet, chain } = setup({ kit });
+  await wallet.connect();
+  chain.fail = new Error('The selected account is not available in the wallet.');
+  chain.accountsChanged();
+  kit.setAccount(B);
+  await tick(10);
+  assert.equal(wallet.state.status, 'idle');
+  assert.equal(wallet.state.address, null);
+  assert.equal(chain.address, null);
+  assert.equal(chain.calls.at(-1).opts.address, B);
+  assert.equal(kit.opens, 0);
+});
+
+test('an account switch during binding rebinds to the newest Reown account', async () => {
+  const kit = fakeKit({ address: A });
+  const { wallet, chain } = setup({ kit });
+  const bind = chain.connectWallet;
+  let first = true;
+  chain.connectWallet = async (provider, opts) => {
+    const res = await bind(provider, opts);
+    if (first) { first = false; kit.account = { isConnected: true, address: B, status: 'connected' }; }
+    return res;
+  };
+  assert.equal(await wallet.connect(), B);
+  assert.equal(chain.address, B);
+  assert.deepEqual(chain.calls.map((c) => c.opts.address), [A, B]);
 });
