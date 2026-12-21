@@ -39,7 +39,7 @@ test('practice hero leads with Zama FHEVM and links to receipts and the live des
   assert.match(intro, /Zama FHEVM<\/b> on BSC testnet/, 'FHEVM named in the hero lede');
   assert.doesNotMatch(intro, /not FHE/, 'the old not-FHE disclaimer is gone from the hero');
   assert.match(intro, /href="#\/receipts"[^>]*>3 verified onchain orders/, 'quick link to receipts');
-  assert.match(intro, /href="#\/live"[^>]*>Inspect Order 3 live/, 'quick link to the live desk');
+  assert.match(intro, /href="#\/live\/3"[^>]*>Inspect Order 3 live/, 'quick link to Order 3 on the live desk');
   assert.match(html, /href="#\/live" data-route="live"/, 'live desk is a top-level nav tab');
 });
 

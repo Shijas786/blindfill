@@ -40,9 +40,17 @@ function resolveRoute() {
   return current ?? 'practice';
 }
 
+function resolveLiveOrder() {
+  return /^#\/live\/(\d{1,18})$/.exec(location.hash)?.[1] ?? null;
+}
+
 function route({ focus = false } = {}) {
   const name = resolveRoute();
-  if (name === current) return;
+  const liveOrder = name === 'live' ? resolveLiveOrder() : null;
+  if (name === current) {
+    if (liveOrder) receipts.showLive(liveOrder);
+    return;
+  }
   current = name;
   for (const v of $$('.view')) v.hidden = v.dataset.view !== name;
   for (const a of $$('[data-route]')) {
@@ -52,7 +60,7 @@ function route({ focus = false } = {}) {
   document.title = TITLES[name];
   document.body.dataset.view = name;
   if (name === 'receipts') receipts.show();
-  if (name === 'live') receipts.showLive();
+  if (name === 'live') receipts.showLive(liveOrder);
   if (focus) {
     window.scrollTo(0, 0);
     $(`#view-${name} [data-focus]`)?.focus({ preventScroll: true });

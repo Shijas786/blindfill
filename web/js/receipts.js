@@ -357,10 +357,20 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
         h('div', { class: 'live-grid' }, orderCard()),
         desk.log,
       );
+      openPendingOrder();
       return;
     }
     desk.body = body;
     renderConnect(body);
+    openPendingOrder();
+  }
+
+  let pendingOrderId = null;
+  function openPendingOrder() {
+    if (!pendingOrderId || !desk.showOrder) return;
+    const id = pendingOrderId;
+    pendingOrderId = null;
+    desk.showOrder(id);
   }
 
   /** Scrolls to the live desk once it is on screen; used by the header wallet button. */
@@ -1096,9 +1106,11 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
 
   return {
     show,
-    /** Visiting the Live desk tab mounts the desk right away, without scrolling to it. */
-    showLive() {
+    /** Visiting the Live desk tab mounts the desk right away, optionally loading a linked order id. */
+    showLive(orderId = null) {
+      if (orderId != null && /^\d{1,18}$/.test(String(orderId))) pendingOrderId = String(orderId);
       show();
+      openPendingOrder();
     },
     revealLive() {
       wantLive = true;
