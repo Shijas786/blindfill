@@ -90,6 +90,45 @@
         "close": "0xd1d8f09fc7168d0d62f955e8ae44d1ef5f2d13a9669a8b986c0e9318c3b9200e",
         "settle": "0xef4240f6b3190f8e44d5e99f2e6cbabd7d912c1e415b6a5dc79853a4650381cd"
       }
+    },
+    {
+      "scenario": "live-desk",
+      "chainId": 97,
+      "contract": "0x39d03eB641ff5a7Cf3DfA3613a946c891C58F1d7",
+      "orderId": "3",
+      "merchant": "0xe434f699AcC9947263D28a6665d6f1df578D7b12",
+      "dealers": [
+        "0x28243B7Abf076fA07cF66141a1A09C97f6E43B39",
+        "0x9Ba695B9A1c43b8AcedfbDDDdE23eA252e0e44fB",
+        "0x9110551A52d6624d1ABa45Fc8fFA4eC587DD43f3"
+      ],
+      "winner": 2,
+      "winningDealer": "0x9Ba695B9A1c43b8AcedfbDDDdE23eA252e0e44fB",
+      "outcome": "filled",
+      "absentSlots": [],
+      "openedAt": 1797858804,
+      "bidDeadline": 1797859636,
+      "settledAt": 1797859311,
+      "settledBlock": 149775605,
+      "txs": {
+        "open": "0xe62a663f2d6ccc9a22e750028945e3825bb73eccd547c8e6174a3ecdc6474f23",
+        "bids": [
+          {
+            "slot": 1,
+            "tx": "0x588c0f50cf5cb1e7376bb166bb9d72b243cccf73860ab4dc73cee7080b0eeadd"
+          },
+          {
+            "slot": 2,
+            "tx": "0x4ebbb80d77edc0002681b68da755accb4e0c3f99af2fdb8775b99e5e5db57d14"
+          },
+          {
+            "slot": 3,
+            "tx": "0xfeebf0927f87fd28272bbfca69046c63f3abd4262247536e8f1d95b95b911528"
+          }
+        ],
+        "close": "0x256a3bb0e7c513aacbc7bcd5de24a38c311ba5e8acaa39de625726a0c70ef271",
+        "settle": "0x84ea7d561649eb6bf5b9aff2d9e3edaa65d8273d8b84c94ca1a4403b8ea2de3e"
+      }
     }
   ]
 }

@@ -19,16 +19,18 @@ Live on BSC testnet (chain 97) with [Zama FHEVM](https://docs.zama.ai/protocol).
 
 ## Real fills on chain
 
-Both records come from [web/evidence.json](web/evidence.json). Anyone can re-check them with `npm run verify` (read only, no keys).
+All three records come from [web/evidence.json](web/evidence.json). Anyone can re-check them with `npm run verify` (read only, no keys).
 
 | Order | Result | What happened | Settlement |
 | --- | --- | --- | --- |
+| 3 | **Filled, slot 2 · four separate wallets** | Run on the public Live desk with four separate MetaMask accounts: the merchant opened it, and each dealer encrypted and sent its own ask from its own wallet. Slot 2 had the lowest eligible ask and won. Slot 3 quoted above the cap, so it was ineligible and got its EURC back. | [settle tx](https://testnet.bscscan.com/tx/0x84ea7d561649eb6bf5b9aff2d9e3edaa65d8273d8b84c94ca1a4403b8ea2de3e) |
 | 2 | **Filled, slot 2** | All three dealers quoted under the cap. Slots 2 and 3 tied at the lowest ask. The lower slot wins ties, so slot 2 sold the lot and slot 3 got its EURC back. | [settle tx](https://testnet.bscscan.com/tx/0x26d83cf1fe5337337f3a61617ba975b31155c3a7aaaf355bb1b3de8c71eefe4d) |
 | 1 | **No fill, all refunded** | Slots 1 and 2 quoted above the cap. Dealer 3 never bid and timed out at the deadline. Nobody qualified, so the merchant's USDC and both dealers' EURC went back in full. | [settle tx](https://testnet.bscscan.com/tx/0xef4240f6b3190f8e44d5e99f2e6cbabd7d912c1e415b6a5dc79853a4650381cd) |
 
 <details>
 <summary>Full transaction trail</summary>
 
+- Order 3 (filled, Live desk, four wallets): [open](https://testnet.bscscan.com/tx/0xe62a663f2d6ccc9a22e750028945e3825bb73eccd547c8e6174a3ecdc6474f23) · [bid 1](https://testnet.bscscan.com/tx/0x588c0f50cf5cb1e7376bb166bb9d72b243cccf73860ab4dc73cee7080b0eeadd) · [bid 2](https://testnet.bscscan.com/tx/0x4ebbb80d77edc0002681b68da755accb4e0c3f99af2fdb8775b99e5e5db57d14) · [bid 3](https://testnet.bscscan.com/tx/0xfeebf0927f87fd28272bbfca69046c63f3abd4262247536e8f1d95b95b911528) · [close](https://testnet.bscscan.com/tx/0x256a3bb0e7c513aacbc7bcd5de24a38c311ba5e8acaa39de625726a0c70ef271) · [settle](https://testnet.bscscan.com/tx/0x84ea7d561649eb6bf5b9aff2d9e3edaa65d8273d8b84c94ca1a4403b8ea2de3e)
 - Order 2 (filled): [open](https://testnet.bscscan.com/tx/0xa2c1a56dadbf4b2a6355434fd0230660e603d083b139b35f05e2d76af264ca76) · [bid 1](https://testnet.bscscan.com/tx/0x304a35ac047390ca1205f144c275665d31d6521d9c392924fe6d7ec30bae6482) · [bid 2](https://testnet.bscscan.com/tx/0x6900d10d633d4868436bc95f6fe7dea2fe9fdacab179241124d7e8deb3bcdd7b) · [bid 3](https://testnet.bscscan.com/tx/0xc81e4a7e27510cab1efd5ca1a792aee719989e22fa3f9f5e6ccd64f546bc1c37) · [close](https://testnet.bscscan.com/tx/0x389d9f54666a8f57789e60001b410a0abaea56f6c81cc5515e2d9ffd961dc7a0) · [settle](https://testnet.bscscan.com/tx/0x26d83cf1fe5337337f3a61617ba975b31155c3a7aaaf355bb1b3de8c71eefe4d)
 - Order 1 (refunded): [open](https://testnet.bscscan.com/tx/0xa73b8055ef4fb7961ecd538700c2ac886e6c9b3f91ef9ca6d46dfa8c13c7dbfc) · [bid 1](https://testnet.bscscan.com/tx/0xe5c698de28401935db7c51ec07ffad7f47f9b7fb9aeb61d1095b76ccb5efd558) · [bid 2](https://testnet.bscscan.com/tx/0x9736954dd32fb2cf47e12f499a075560f1e933f7dbb75766915b6daf31321b7c) · [close](https://testnet.bscscan.com/tx/0xd1d8f09fc7168d0d62f955e8ae44d1ef5f2d13a9669a8b986c0e9318c3b9200e) · [settle](https://testnet.bscscan.com/tx/0xef4240f6b3190f8e44d5e99f2e6cbabd7d912c1e415b6a5dc79853a4650381cd)
 
@@ -88,7 +90,7 @@ What people can still work out:
 - **Metadata is public.** Party addresses, bid times, absent slots and the winning address all show up in events.
 - **The faucets are public.** Mint amounts show up in events. The scenario script mints a fixed 500.00 USDC for every order, so the mint does not reveal the cap. Users who mint exactly their budget would reveal it.
 - **Live desk references stay in the tab.** The **Your orders** list keeps only public references (order id, action, transaction hash) per account in this tab's session storage. Private balance checks and receipts are decrypted for the connected wallet only and are never saved.
-- **This demo harness is not a real market.** The published orders were run by one local script that holds all four keys. It draws the cap and asks at random and knows every term. That proves the contract works end to end. It does not show how independent wallets behave, and it does not make the harness itself blind.
+- **These are not independent market participants.** Orders 1 and 2 were run by one local script that holds all four keys and knows every term. Order 3 went through the public Live desk with four separate wallets, so each cap and ask was encrypted in the browser by the wallet that sent it, but the same team operated all four wallets. Together they show the contract works end to end and across separate signers. They do not show how unrelated dealers would behave.
 
 ## Proof inspector
 
