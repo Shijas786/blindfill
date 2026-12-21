@@ -5,6 +5,7 @@ import {
   Contract,
   Interface,
   JsonRpcProvider,
+  JsonRpcSigner,
   ZeroHash,
   getAddress,
   isAddress,
@@ -15,7 +16,7 @@ import {
 import { ZamaSDK, bscTestnet } from '@zama-fhe/sdk'
 import { createConfig } from '@zama-fhe/sdk/ethers'
 import evidence from './evidence.json' with { type: 'json' }
-import { StaleWalletError, accountsMatch, ensureBscTestnet, guardProvider } from './js/network.js'
+import { StaleViewError, StaleWalletError, accountsMatch, ensureBscTestnet, guardProvider, safePredicate } from './js/network.js'
 
 export const CHAIN_ID = 97
 export const RPC_URL = 'https://bsc-testnet-rpc.publicnode.com'
@@ -168,28 +169,44 @@ export async function encryptAmount(sdk, contractAddress, userAddress, cents) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-/** Public decryption of the order's winner slot, retried while the coprocessor catches up. */
-export async function decryptWinner(sdk, handle, { attempts = 36, delayMs = 5000, onStatus } = {}) {
+/**
+ * Public decryption of the order's winner slot, retried while the coprocessor catches up. An optional
+ * `viewCurrent` predicate is checked around every attempt; once it fails, StaleViewError is thrown.
+ */
+export async function decryptWinner(sdk, handle, { attempts = 36, delayMs = 5000, onStatus, viewCurrent } = {}) {
   if (!handle || handle === ZeroHash) throw new Error('Order is not closed yet.')
+  const current = typeof viewCurrent === 'function' ? safePredicate(viewCurrent) : null
+  const checkView = () => {
+    if (current && !current()) throw new StaleViewError()
+  }
   let last
   for (let i = 0; i < attempts; i++) {
+    checkView()
+    let result = null
     try {
       const { abiEncodedClearValues, decryptionProof } = await sdk.decryption.decryptPublicValues([handle])
       const [winner] = coder.decode(['uint8'], abiEncodedClearValues)
-      return { winner: Number(winner), proof: decryptionProof }
+      result = { winner: Number(winner), proof: decryptionProof }
     } catch (e) {
       last = e
-      onStatus?.(`Waiting for the public result (${i + 1}/${attempts})`)
-      await sleep(delayMs)
     }
+    checkView()
+    if (result) return result
+    onStatus?.(`Waiting for the public result (${i + 1}/${attempts})`)
+    await sleep(delayMs)
   }
   throw new Error('Public decryption is not available yet: ' + errorMessage(last))
 }
 
-/** The StaleWalletError behind an error, including one ethers wrapped while relaying a wallet request. */
+const STALE_CODES = new Set(['STALE_WALLET', 'STALE_VIEW'])
+
+/**
+ * The StaleWalletError or StaleViewError behind an error, including one ethers wrapped while relaying a
+ * wallet request.
+ */
 function staleCause(error) {
   for (let e = error; e; e = e.cause) {
-    for (const x of [e, e.error, e.info?.error]) if (x?.code === 'STALE_WALLET') return x
+    for (const x of [e, e.error, e.info?.error]) if (STALE_CODES.has(x?.code)) return x
   }
   return null
 }
@@ -677,7 +694,11 @@ export async function send(promise, onStatus) {
     if (receipt?.status !== 1) throw new Error('Transaction reverted.')
     return receipt
   } catch (error) {
-    throw new Error(errorMessage(error))
+    const out = new Error(errorMessage(error))
+    // Callers tell a refused stale request apart from a real failure by its code.
+    const stale = staleCause(error)
+    if (stale) out.code = stale.code
+    throw out
   }
 }
 function asset(name) {
@@ -689,9 +710,39 @@ function asset(name) {
  * Sends one transaction for snapshot `s`. The wallet is re-checked here, and the guarded provider checks
  * again at the eth_sendTransaction itself, after gas estimation.
  */
-async function dispatch(s, onStatus, makeTx) {
+async function dispatch(s, onStatus, makeTx, op) {
   await assertLive(s)
+  op?.check()
   return send(Promise.resolve().then(makeTx), onStatus)
+}
+
+/**
+ * Signer and view checkpoint for one order action. Without `viewCurrent` this is the session signer, as
+ * before. With it, the action gets its own guarded provider and a signer pinned to the session account,
+ * so the predicate is re-checked at this action's eth_sendTransaction and nowhere else. A stale view
+ * refuses the request without a prompt and leaves the wallet binding and other actions untouched.
+ */
+function operation(s, viewCurrent) {
+  if (typeof viewCurrent !== 'function') return { signer: s.signer, viewCurrent: undefined, check() {}, close() {} }
+  const current = safePredicate(viewCurrent)
+  const guarded = guardProvider(s.ethereum, {
+    address: s.address,
+    pinned: s.pinned,
+    isCurrent: () => isLive(s),
+    onStale: () => invalidate(s.generation),
+    viewCurrent: current,
+  })
+  const provider = new BrowserProvider(guarded, CHAIN_ID)
+  return {
+    signer: new JsonRpcSigner(provider, s.address),
+    viewCurrent: current,
+    check() {
+      if (!current()) throw new StaleViewError()
+    },
+    close() {
+      provider.destroy()
+    },
+  }
 }
 
 /** Runs a private read for snapshot `s` and refuses to return it if the wallet changed meanwhile. */
@@ -757,41 +808,71 @@ export async function openOrder({ dealers, maxPriceCents, windowSeconds = 900, o
   return { hash: receipt.hash, orderId: String(opened.args.id), bidDeadline: deadline }
 }
 
-/** Dealer: post one encrypted ask (USD cents) and fund the 100 EUR lot. */
-export async function placeBid(orderId, askCents, { onStatus } = {}) {
+/**
+ * Dealer: post one encrypted ask (USD cents) and fund the 100 EUR lot. Order actions accept an optional
+ * `viewCurrent()` predicate: it is re-checked after every await and at the wallet boundary, and once it
+ * returns false the action stops with StaleViewError (code 'STALE_VIEW') before any wallet prompt.
+ */
+export async function placeBid(orderId, askCents, { onStatus, viewCurrent } = {}) {
   const s = requireSession()
-  const { signer, sdk, address } = s
-  const c = contracts(signer)
-  if (!(await c.eur.isOperator(address, c.d.blindFill))) throw new Error(FRIENDLY.NotOperator)
-  onStatus?.('Encrypting the ask locally')
-  const [handle, proof] = await encryptAmount(sdk, c.d.blindFill, address, askCents)
-  const receipt = await dispatch(s, onStatus, () => c.fill.bid(BigInt(orderId), handle, proof))
-  return { hash: receipt.hash }
+  const op = operation(s, viewCurrent)
+  try {
+    const { sdk, address } = s
+    const c = contracts(op.signer)
+    op.check()
+    if (!(await c.eur.isOperator(address, c.d.blindFill))) throw new Error(FRIENDLY.NotOperator)
+    op.check()
+    onStatus?.('Encrypting the ask locally')
+    const [handle, proof] = await encryptAmount(sdk, c.d.blindFill, address, askCents)
+    const receipt = await dispatch(s, onStatus, () => c.fill.bid(BigInt(orderId), handle, proof), op)
+    return { hash: receipt.hash }
+  } finally {
+    op.close()
+  }
 }
 
-export async function closeOrder(orderId, { onStatus } = {}) {
+export async function closeOrder(orderId, { onStatus, viewCurrent } = {}) {
   const s = requireSession()
-  const { fill } = contracts(s.signer)
-  const receipt = await dispatch(s, onStatus, () => fill.close(BigInt(orderId)))
-  return { hash: receipt.hash }
+  const op = operation(s, viewCurrent)
+  try {
+    const { fill } = contracts(op.signer)
+    op.check()
+    const receipt = await dispatch(s, onStatus, () => fill.close(BigInt(orderId)), op)
+    return { hash: receipt.hash }
+  } finally {
+    op.close()
+  }
 }
 
 /** Anyone: fetch the KMS-signed winner slot and settle both legs on chain. */
-export async function settleOrder(orderId, { onStatus } = {}) {
+export async function settleOrder(orderId, { onStatus, viewCurrent } = {}) {
   const s = requireSession()
-  const { fill } = contracts(s.signer)
-  const o = await fill.order(BigInt(orderId))
-  if (STAGES[Number(o.stage)] !== 'Closed') throw new Error(FRIENDLY.WrongStage)
-  const { winner, proof } = await decryptWinner(s.sdk, o.result, { onStatus })
-  const receipt = await dispatch(s, onStatus, () => fill.settle(BigInt(orderId), winner, proof))
-  return { hash: receipt.hash, winner }
+  const op = operation(s, viewCurrent)
+  try {
+    const { fill } = contracts(op.signer)
+    op.check()
+    const o = await fill.order(BigInt(orderId))
+    op.check()
+    if (STAGES[Number(o.stage)] !== 'Closed') throw new Error(FRIENDLY.WrongStage)
+    const { winner, proof } = await decryptWinner(s.sdk, o.result, { onStatus, viewCurrent: op.viewCurrent })
+    const receipt = await dispatch(s, onStatus, () => fill.settle(BigInt(orderId), winner, proof), op)
+    return { hash: receipt.hash, winner }
+  } finally {
+    op.close()
+  }
 }
 
-export async function expireOrder(orderId, { onStatus } = {}) {
+export async function expireOrder(orderId, { onStatus, viewCurrent } = {}) {
   const s = requireSession()
-  const { fill } = contracts(s.signer)
-  const receipt = await dispatch(s, onStatus, () => fill.expire(BigInt(orderId)))
-  return { hash: receipt.hash }
+  const op = operation(s, viewCurrent)
+  try {
+    const { fill } = contracts(op.signer)
+    op.check()
+    const receipt = await dispatch(s, onStatus, () => fill.expire(BigInt(orderId)), op)
+    return { hash: receipt.hash }
+  } finally {
+    op.close()
+  }
 }
 
 /**

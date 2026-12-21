@@ -91,13 +91,36 @@ export class StaleWalletError extends Error {
   }
 }
 
+/** The action no longer matches what the user is looking at. The wallet binding itself is still fine. */
+export class StaleViewError extends Error {
+  constructor(message = 'Cancelled because the order view changed. Nothing was sent.') {
+    super(message)
+    this.name = 'StaleViewError'
+    this.code = 'STALE_VIEW'
+  }
+}
+
+/** A caller predicate as a boolean; one that throws counts as not current. */
+export function safePredicate(fn) {
+  return () => {
+    try {
+      return Boolean(fn())
+    } catch {
+      return false
+    }
+  }
+}
+
 /**
  * Wraps an EIP-1193 provider so every request that can prompt is re-checked at the last moment: the
  * binding must still be current, the wallet must report chain 97 and still expose `address`, and the
  * request must be for `address`. Anything else is refused before it reaches the wallet, and `onStale`
- * runs so the owner can drop the binding.
+ * runs so the owner can drop the binding. An optional `viewCurrent` predicate is checked last, right
+ * before the request is forwarded; when it fails the request is refused with StaleViewError and
+ * `onStale` does not run, because the binding is still valid.
  */
-export function guardProvider(ethereum, { address, pinned = false, isCurrent = () => true, onStale = () => {} }) {
+export function guardProvider(ethereum, { address, pinned = false, isCurrent = () => true, onStale = () => {}, viewCurrent = null }) {
+  const viewOk = typeof viewCurrent === 'function' ? safePredicate(viewCurrent) : () => true
   const refuse = (message) => {
     onStale()
     throw new StaleWalletError(message)
@@ -107,6 +130,7 @@ export function guardProvider(ethereum, { address, pinned = false, isCurrent = (
       const { method, params } = args ?? {}
       if (!isPromptMethod(method)) return ethereum.request(args)
       if (!isCurrent()) throw new StaleWalletError()
+      if (!viewOk()) throw new StaleViewError()
       const from = signerParam(method, params)
       if (SIGNING.has(method) && from != null && lower(from) !== lower(address)) {
         throw new StaleWalletError('The request is for a different account than the connected one.')
@@ -118,6 +142,7 @@ export function guardProvider(ethereum, { address, pinned = false, isCurrent = (
       if (!isCurrent()) throw new StaleWalletError()
       if (Number(chainId) !== CHAIN_ID) refuse('The wallet is no longer on BSC testnet (97). Reconnect and try again.')
       if (!accountsMatch(accounts, address, pinned)) refuse()
+      if (!viewOk()) throw new StaleViewError()
       return ethereum.request(args)
     },
   }

@@ -735,6 +735,47 @@ test('Writes are cancelled before sending when the order view changes during the
   }
 });
 
+test('Order writes pass the view predicate down; a stale order never reaches the wallet, other orders do', async () => {
+  const kinds = {
+    bid: { order: orderAt(), label: 'Encrypt & bid', lead: 'Encrypted bid', fn: 'placeBid' },
+    close: { order: orderAt({ bids: 3, bidAt: [1, 1, 1] }), label: 'Close bidding', lead: 'Close bidding', fn: 'closeOrder' },
+    settle: { order: orderAt({ stage: 'Closed', bids: 3, bidAt: [1, 1, 1], closedAt: NOW }), label: 'Publish winner & settle', lead: 'Settle', fn: 'settleOrder' },
+    expire: { order: orderAt({ stage: 'Closed', bids: 3, bidAt: [1, 1, 1], closedAt: NOW - 90_000 }), label: 'Expire & refund everyone', lead: 'Expire', fn: 'expireOrder' },
+  };
+  for (const [kind, k] of Object.entries(kinds)) {
+    const gate = deferred();
+    const prompts = [];
+    const t = await mount();
+    t.chain.order = k.order;
+    // Mimics chain.js: the async step (encryption, decryptWinner, gas estimate) runs, then the wallet
+    // prompt is only reached while the caller's view predicate still holds.
+    t.chain[k.fn] = async (...args) => {
+      const id = args[0];
+      const opts = args.at(-1);
+      assert.equal(typeof opts?.viewCurrent, 'function', `${kind}: viewCurrent passed down`);
+      if (id === '7') await gate.promise;
+      if (!opts.viewCurrent()) throw Object.assign(new Error('Cancelled because the order view changed. Nothing was sent.'), { code: 'STALE_VIEW' });
+      prompts.push(id);
+      return { hash: HASH, winner: 1 };
+    };
+    await t.lookup('7');
+    if (kind === 'bid') t.live().querySelector('input.ask').value = '108.50';
+    t.button(k.label).click();
+    await flush();
+    await t.lookup('8');
+    assert.match(t.text(), /Order ID8/);
+    if (kind === 'bid') t.live().querySelector('input.ask').value = '108.50';
+    t.button(k.label).click();
+    await until(() => prompts.includes('8'), `${kind}: order 8 reached the wallet`);
+    gate.resolve();
+    const cancelled = new RegExp(`Order 7 · ${k.lead}: cancelled because the order view changed\\. Nothing was sent`);
+    await until(() => cancelled.test(t.log().textContent), `${kind}: order 7 cancelled`);
+    assert.deepEqual(prompts, ['8'], `${kind}: no wallet prompt for order 7`);
+    assert.doesNotMatch(t.log().textContent, /Order 7 · [^:]+: failed/, `${kind}: a cancel is not reported as a failure`);
+    assert.match(t.log().textContent, new RegExp(`Order 8 · ${k.lead}: `), `${kind}: order 8 completed`);
+  }
+});
+
 test('A poll re-render during a pending write does not cancel it', async () => {
   const gate = deferred();
   const t = await mount({ chain: { readMyBalances: () => gate.promise } });

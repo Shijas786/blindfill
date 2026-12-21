@@ -13,6 +13,14 @@ const STORE_KEY = 'blindfill.desk.refs.v1';
 const FINAL_STAGES = ['Filled', 'NoFill', 'Expired'];
 const SIGNATURE_NOTE = 'Your wallet will ask for a private decryption signature. It is not a transaction, sends nothing on chain and costs no tBNB.';
 
+/** True when the adapter refused a write because the order view it was started for went away. */
+function isStaleView(err) {
+  for (let e = err; e; e = e.cause) {
+    for (const x of [e, e.error, e.info?.error]) if (x?.code === 'STALE_VIEW') return true;
+  }
+  return false;
+}
+
 const same = (a, b) => Boolean(a && b) && String(a).toLowerCase() === String(b).toLowerCase();
 const fmtTime = (ms) => (ms ? new Date(ms).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '\u2014');
 
@@ -437,6 +445,8 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
   /**
    * One order write: optional private balance check, then a fresh public read checked against the
    * rule the contract enforces, then a final session check right before the wallet is asked to sign.
+   * `send` receives the view predicate so the adapter can re-check it after its own async steps and at
+   * the wallet prompt itself.
    */
   async function runWrite({ tok, orderId, kind, label, button, balance, check, send, done, viewCurrent = () => true }) {
     const lead = `Order ${orderId} \u00B7 ${label}`;
@@ -446,7 +456,9 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
     inflight.add(key);
     setBusy(button, 'Checking\u2026');
     const stop = (msg) => say(tok, `${lead}: ${msg}`, { bad: true });
-    const viewMoved = () => !viewCurrent() && (stop('cancelled because the order view changed. Nothing was sent.'), true);
+    const cancelled = () => stop('cancelled because the order view changed. Nothing was sent.');
+    const viewMoved = () => !viewCurrent() && (cancelled(), true);
+    const stillWanted = () => live(tok) && viewCurrent();
     try {
       if (balance) {
         const problem = await checkBalance(tok, balance.asset, balance.cents, lead);
@@ -465,11 +477,12 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
       const problem = fresh ? check(fresh, chainNowOf(fresh, readAt)) : 'the order no longer exists.';
       if (problem) return stop(`${problem} Nothing was sent.`);
       setBusy(button, 'Waiting for wallet\u2026');
-      const res = await send((s) => say(tok, `${lead}: ${String(s).slice(0, 200)}`));
+      const res = await send((s) => say(tok, `${lead}: ${String(s).slice(0, 200)}`), stillWanted);
       const text = done?.(res) ?? 'transaction confirmed.';
       say(tok, `${lead}: ${text}`, { hash: res?.hash });
     } catch (err) {
-      stop(`failed: ${errText(err)}`);
+      if (isStaleView(err)) cancelled();
+      else stop(`failed: ${errText(err)}`);
     } finally {
       inflight.delete(key);
       clearBusy(button);
@@ -837,7 +850,7 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
             : !same(f.dealers?.[slot - 1], tok.address) ? `this wallet is not dealer slot ${slot} on this order.`
               : f.bidAt?.[slot - 1] ? 'you already bid on this order.'
                 : t >= f.bidDeadline ? 'the bid deadline has passed by chain time.' : null),
-          send: (onStatus) => mod.placeBid(orderId, p.cents, { onStatus }),
+          send: (onStatus, current) => mod.placeBid(orderId, p.cents, { onStatus, viewCurrent: current }),
           done: (res) => {
             addRef(tok.address, { orderId, kind: 'bid', hash: res?.hash });
             return 'bid submitted and confirmed. Submitted does not mean funded: check your escrow privately.';
@@ -851,7 +864,7 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
       b.addEventListener('click', () => runWrite({
         tok, orderId, kind: 'close', label: 'Close bidding', button: b, viewCurrent,
         check: (f, t) => (f.stage !== 'Open' ? `the order is ${f.stage}, not open.` : f.bids < 3 && t < f.bidDeadline ? 'bidding can only close once all three dealers bid or the deadline passes.' : null),
-        send: (onStatus) => mod.closeOrder(orderId, { onStatus }),
+        send: (onStatus, current) => mod.closeOrder(orderId, { onStatus, viewCurrent: current }),
       }));
       row.append(b);
       if (o.bids < 3 && !late) {
@@ -864,7 +877,7 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
       b.addEventListener('click', () => runWrite({
         tok, orderId, kind: 'settle', label: 'Settle', button: b, viewCurrent,
         check: (f) => (f.stage !== 'Closed' ? `the order is ${f.stage}, not closed.` : null),
-        send: (onStatus) => mod.settleOrder(orderId, { onStatus }),
+        send: (onStatus, current) => mod.settleOrder(orderId, { onStatus, viewCurrent: current }),
       }));
       row.append(b);
     }
@@ -873,7 +886,7 @@ export function initReceipts(wallet, { pollMs = POLL_MS, clock = () => Date.now(
       b.addEventListener('click', () => runWrite({
         tok, orderId, kind: 'expire', label: 'Expire', button: b, viewCurrent,
         check: (f, t) => (f.stage !== 'Closed' ? `the order is ${f.stage}, not closed.` : !f.closedAt || t < f.closedAt + DAY_SECONDS ? 'the 24-hour settlement grace has not passed yet.' : null),
-        send: (onStatus) => mod.expireOrder(orderId, { onStatus }),
+        send: (onStatus, current) => mod.expireOrder(orderId, { onStatus, viewCurrent: current }),
       }));
       row.append(b);
       if (!expiresAt || now < expiresAt) {
