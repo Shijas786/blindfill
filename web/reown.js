@@ -7,10 +7,71 @@ export const network = bscTestnet
 
 const SITE = 'https://shijas786.github.io/blindfill/'
 
+const CHAIN_ID = 97
+const CHAIN_HEX = '0x61'
+const RPC_URL = 'https://bsc-testnet-rpc.publicnode.com'
+const PREFLIGHT_TYPES = new Set(['INJECTED', 'ANNOUNCED'])
+
+const BSC_TESTNET_PARAMS = {
+  chainId: CHAIN_HEX,
+  chainName: 'BNB Smart Chain Testnet',
+  nativeCurrency: { name: 'Test BNB', symbol: 'tBNB', decimals: 18 },
+  rpcUrls: [RPC_URL],
+  blockExplorerUrls: ['https://testnet.bscscan.com'],
+}
+
+// Wallets and provider wrappers report "unknown chain" at different depths.
+function isUnknownChain(error) {
+  const seen = new Set()
+  const stack = [error]
+  while (stack.length) {
+    const e = stack.pop()
+    if (!e || typeof e !== 'object' || seen.has(e)) continue
+    seen.add(e)
+    if (Number(e.code) === 4902) return true
+    stack.push(e.data?.originalError, e.data, e.error, e.cause, e.info?.error)
+  }
+  return false
+}
+
+const chainOf = async (provider) => Number(await provider.request({ method: 'eth_chainId' }))
+
+/** Puts an EIP-1193 provider on BSC testnet (97), adding the network when the wallet lacks it. */
+export async function ensureBscTestnet(provider) {
+  if ((await chainOf(provider)) === CHAIN_ID) return
+  const switchChain = () => provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: CHAIN_HEX }] })
+  try {
+    await switchChain()
+  } catch (error) {
+    if (!isUnknownChain(error)) throw error
+    await provider.request({ method: 'wallet_addEthereumChain', params: [BSC_TESTNET_PARAMS] })
+    // Some wallets add the network without switching to it.
+    if ((await chainOf(provider)) !== CHAIN_ID) await switchChain()
+  }
+  if ((await chainOf(provider)) !== CHAIN_ID) throw new Error('Switch the wallet to BSC testnet (97).')
+}
+
+/**
+ * EthersAdapter 1.8.24 turns a 4902 from wallet_switchEthereumChain into a generic "Switch network failed"
+ * during connect, so a browser wallet without BSC testnet can never connect. Prepare the selected
+ * injected or EIP-6963 wallet first; WalletConnect and other connectors go straight to the stock path.
+ */
+export class BscTestnetEthersAdapter extends EthersAdapter {
+  async connect(params) {
+    const connector = this.connectors.find((c) => String(c.id).toLowerCase() === String(params?.id).toLowerCase())
+    const provider = connector?.provider
+    if (Number(params?.chainId) === CHAIN_ID && PREFLIGHT_TYPES.has(connector?.type) && provider?.request) {
+      await provider.request({ method: 'eth_requestAccounts' })
+      await ensureBscTestnet(provider)
+    }
+    return super.connect(params)
+  }
+}
+
 export function createModal(projectId) {
   if (!projectId) throw new Error('WalletConnect is not configured in this build.')
   return createAppKit({
-    adapters: [new EthersAdapter()],
+    adapters: [new BscTestnetEthersAdapter()],
     networks: [bscTestnet],
     defaultNetwork: bscTestnet,
     projectId,

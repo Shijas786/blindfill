@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { BscTestnetEthersAdapter, ensureBscTestnet, network } from '../reown.js';
+
+const A = '0x1111111111111111111111111111111111111111';
+
+/** EIP-1193 double: a wallet that starts on `chainId` and only knows the chains in `known`. */
+function fakeWallet({ chainId = 1, known = [1], unknownError = (e) => e, addSwitches = false, reject = null } = {}) {
+  const w = {
+    chainId,
+    known: new Set(known),
+    calls: [],
+    async request({ method, params }) {
+      w.calls.push(method);
+      if (reject?.[method]) throw reject[method];
+      switch (method) {
+        case 'eth_requestAccounts':
+        case 'eth_accounts':
+          return [A];
+        case 'eth_chainId':
+          return '0x' + w.chainId.toString(16);
+        case 'wallet_switchEthereumChain': {
+          const id = Number(params[0].chainId);
+          if (!w.known.has(id)) throw unknownError(Object.assign(new Error('Unrecognized chain ID'), { code: 4902 }));
+          w.chainId = id;
+          return null;
+        }
+        case 'wallet_addEthereumChain':
+          w.added = params[0];
+          w.known.add(Number(params[0].chainId));
+          if (addSwitches) w.chainId = Number(params[0].chainId);
+          return null;
+        default:
+          throw new Error(`unexpected ${method}`);
+      }
+    },
+    on() {},
+    removeListener() {},
+  };
+  return w;
+}
+
+function adapterWith(connector) {
+  const adapter = new BscTestnetEthersAdapter();
+  adapter.getCaipNetworks = () => [network];
+  adapter.addConnector({ name: connector.id, chain: 'eip155', chains: [], ...connector });
+  return adapter;
+}
+
+test('initial injected connect adds BSC testnet and switches before the stock connect', async () => {
+  const wallet = fakeWallet();
+  const adapter = adapterWith({ id: 'injected', type: 'INJECTED', provider: wallet });
+  const res = await adapter.connect({ id: 'injected', type: 'INJECTED', chainId: 97 });
+  assert.equal(res.address, A);
+  assert.equal(res.chainId, 97);
+  assert.equal(wallet.chainId, 97);
+  assert.equal(wallet.added.chainId, '0x61');
+  assert.deepEqual(wallet.added.rpcUrls, ['https://bsc-testnet-rpc.publicnode.com']);
+  assert.equal(wallet.calls.filter((m) => m === 'wallet_addEthereumChain').length, 1);
+});
+
+test('EIP-6963 connector with a nested 4902 is prepared too', async () => {
+  const nested = (inner) => Object.assign(new Error('Internal JSON-RPC error'), { code: -32603, data: { originalError: inner } });
+  const wallet = fakeWallet({ unknownError: nested, addSwitches: true });
+  const adapter = adapterWith({ id: 'io.metamask', type: 'ANNOUNCED', provider: wallet });
+  const res = await adapter.connect({ id: 'IO.METAMASK', type: 'ANNOUNCED', chainId: 97 });
+  assert.equal(res.address, A);
+  assert.equal(wallet.chainId, 97);
+  assert.equal(wallet.calls.filter((m) => m === 'wallet_addEthereumChain').length, 1);
+});
+
+test('a wallet already on 97 is not asked to switch or add during preflight', async () => {
+  const wallet = fakeWallet({ chainId: 97, known: [97] });
+  await ensureBscTestnet(wallet);
+  assert.deepEqual(wallet.calls, ['eth_chainId']);
+});
+
+test('a known chain is switched to without adding', async () => {
+  const wallet = fakeWallet({ known: [1, 97] });
+  await ensureBscTestnet(wallet);
+  assert.equal(wallet.chainId, 97);
+  assert.ok(!wallet.calls.includes('wallet_addEthereumChain'));
+});
+
+test('a wallet that stays off 97 after add fails clearly', async () => {
+  const wallet = fakeWallet();
+  wallet.known.add = () => {};
+  await assert.rejects(ensureBscTestnet(wallet), (e) => e.code === 4902 || /97/.test(e.message));
+  assert.equal(wallet.chainId, 1);
+});
+
+test('user rejections propagate and the stock connect never runs', async () => {
+  const rejected = Object.assign(new Error('User rejected'), { code: 4001 });
+  for (const method of ['wallet_switchEthereumChain', 'wallet_addEthereumChain', 'eth_requestAccounts']) {
+    const wallet = fakeWallet({ reject: { [method]: rejected }, known: method === 'wallet_switchEthereumChain' ? [1, 97] : [1] });
+    const adapter = adapterWith({ id: 'injected', type: 'INJECTED', provider: wallet });
+    await assert.rejects(adapter.connect({ id: 'injected', type: 'INJECTED', chainId: 97 }), (e) => e === rejected);
+    assert.notEqual(wallet.chainId, 97);
+    assert.equal(adapter.connections.length, 0);
+  }
+});
+
+test('WalletConnect connectors are not preflighted', async () => {
+  const wallet = fakeWallet();
+  const adapter = adapterWith({ id: 'walletConnect', type: 'WALLET_CONNECT', provider: wallet });
+  await assert.rejects(adapter.connect({ id: 'walletConnect', type: 'WALLET_CONNECT', chainId: 97 }));
+  assert.ok(!wallet.calls.includes('wallet_addEthereumChain'));
+});
+
+test('no window provider is used when the selected connector has none', async () => {
+  const fallback = fakeWallet();
+  globalThis.window = { ethereum: fallback };
+  try {
+    const adapter = adapterWith({ id: 'io.other', type: 'ANNOUNCED', provider: undefined });
+    await assert.rejects(adapter.connect({ id: 'io.other', type: 'ANNOUNCED', chainId: 97 }), /Provider not found/);
+    assert.deepEqual(fallback.calls, []);
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+test('constructing the adapter makes no wallet requests', () => {
+  const wallet = fakeWallet();
+  globalThis.window = { ethereum: wallet };
+  try {
+    new BscTestnetEthersAdapter();
+    assert.deepEqual(wallet.calls, []);
+  } finally {
+    delete globalThis.window;
+  }
+});
