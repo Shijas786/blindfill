@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BlindFill — Can you beat a price you can’t see?</title>
+  <meta name="description" content="BlindFill is a sealed RFQ on BSC testnet using Zama FHE. Practice quoting 100 mock EUR against two sealed rivals, then inspect real onchain receipts.">
+  <meta name="theme-color" content="#F3EEE3">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles/main.css">
+  <script type="module" src="./js/main.js"></script>
+</head>
+<body data-view="practice">
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="masthead">
+    <a class="brand" href="#/practice" aria-label="BlindFill home, practice">
+      <span data-mark></span>
+      <span class="wordmark" aria-hidden="true">Blind<span class="slit"></span><span class="fill">Fill</span></span>
+    </a>
+    <nav class="primary-nav" aria-label="Primary">
+      <a href="#/practice" data-route="practice"><span class="num" aria-hidden="true">01</span>Practice</a>
+      <a href="#/receipts" data-route="receipts"><span class="num" aria-hidden="true">02</span>Onchain receipts</a>
+    </nav>
+    <div class="tools">
+      <span class="network" title="All onchain activity uses BNB Smart Chain testnet, chain id 97">
+        <i aria-hidden="true"></i><span>BSC Testnet</span><span class="chain" aria-label="chain id 97">97</span>
+      </span>
+      <button class="wallet-btn" id="wallet-btn" type="button" data-state="idle" aria-label="Connect wallet" aria-describedby="wallet-msg"><i aria-hidden="true"></i><span id="wallet-label">Connect<span class="wb-wide"> wallet</span></span></button>
+      <p class="wallet-msg" id="wallet-msg" role="status" aria-live="polite" hidden></p>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ============================== PRACTICE ============================== -->
+    <section class="view view-practice" id="view-practice" data-view="practice" aria-labelledby="practice-title">
+      <div class="hero">
+        <div class="hero-intro">
+          <p class="eyebrow"><span class="tag tag-sim">Practice &middot; local simulation &middot; not FHE</span></p>
+          <h1 class="display" id="practice-title" tabindex="-1" data-focus>Can you beat a price you <span class="hl">can’t&nbsp;see?</span></h1>
+          <p class="lede">You are the last of three dealers quoting <b>100.00&nbsp;mEUR</b> in test USD. The lowest funded quote at or under the requester’s cap fills. On a tie, the earlier slot wins.</p>
+          <p class="lede lede-short">Last of three dealers. Lowest funded quote at or under the cap fills 100.00&nbsp;mEUR. Ties go to the earlier slot.</p>
+        </div>
+
+        <div class="stage-wrap">
+          <div class="board-controls">
+            <fieldset class="control">
+              <legend class="micro">Market visibility</legend>
+              <div class="segmented" id="mode-control">
+                <label>
+                  <input type="radio" name="mode" value="public" checked>
+                  <span class="seg-title"><svg class="seg-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 6.5h12M2 10h12M2 13.5h12"/></svg>Public</span>
+                  <span class="seg-sub">See rivals and cap. Undercut by a cent.</span>
+                </label>
+                <label>
+                  <input type="radio" name="mode" value="sealed">
+                  <span class="seg-title"><svg class="seg-ico seg-sealed" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="2.6"/><rect x="2" y="5.8" width="12" height="2.6"/><rect x="2" y="9.6" width="12" height="2.6"/></svg>Sealed</span>
+                  <span class="seg-sub">Rivals and cap hidden. Fresh quotes.</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset class="control" id="scenario-control">
+              <legend class="micro">Public scenario &middot; fictional numbers</legend>
+              <div class="chips">
+                <label class="chip"><input type="radio" name="scenario" value="fixed" checked><span>Fixed sample</span></label>
+                <label class="chip"><input type="radio" name="scenario" value="tie"><span>Tie case</span></label>
+                <label class="chip"><input type="radio" name="scenario" value="nofill"><span>No-fill case</span></label>
+              </div>
+              <p class="scenario-blurb" id="scenario-blurb"></p>
+            </fieldset>
+
+            <div class="control sealed-round" id="sealed-round" hidden>
+              <p class="micro">Sealed round</p>
+              <p class="scenario-blurb">Rival quotes, their funding and the cap are drawn at random and never shown. In practice they live in this tab’s memory; that is a simulation, not encryption.</p>
+              <button class="btn btn-ghost btn-sm" id="redraw" type="button">Draw a fresh sealed round</button>
+            </div>
+          </div>
+          <p class="mode-note" id="mode-note" aria-live="polite"></p>
+
+          <div class="frame">
+            <div class="stage" id="stage" aria-labelledby="board-title">
+              <div class="stage-head">
+                <h2 class="micro" id="board-title">Quote board</h2>
+                <span class="round-id" id="round-id"></span>
+              </div>
+
+              <div class="board">
+                <div class="lot" id="lot-1" data-slot="1"></div>
+                <div class="lot" id="lot-2" data-slot="2"></div>
+
+                <div class="lot lot-you" id="lot-3" data-slot="3">
+                  <form class="ticket" id="ticket" novalidate aria-labelledby="ticket-title">
+                    <div class="ticket-body">
+                      <div class="ticket-head">
+                        <span class="micro" id="ticket-title">Slot 03 &middot; Your quote</span>
+                        <span class="serial" id="ticket-serial"></span>
+                      </div>
+                      <label class="ticket-label" for="price">Your price for <b>100.00&nbsp;mEUR</b></label>
+                      <div class="price-field">
+                        <span class="cur" aria-hidden="true">$</span>
+                        <input id="price" name="price" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="8" aria-describedby="price-words price-error price-help">
+                        <span class="unit" aria-hidden="true">tUSD</span>
+                      </div>
+                      <p class="price-words" id="price-words"></p>
+                      <p class="price-error" id="price-error" aria-live="polite"></p>
+                      <div class="steppers">
+                        <button type="button" class="chip-btn" data-step="-1" aria-label="Lower by one cent">&minus;1&cent;</button>
+                        <button type="button" class="chip-btn" data-step="1" aria-label="Raise by one cent">+1&cent;</button>
+                        <button type="button" class="chip-btn" id="match-best">Match</button>
+                        <button type="button" class="chip-btn accent" id="undercut">Undercut 1&cent;</button>
+                      </div>
+
+                      <div class="ticket-blinds" aria-hidden="true">
+                        <div class="tb-slats"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i></div>
+                        <div class="tb-face">
+                          <span class="tb-lock"><svg viewBox="0 0 24 24"><path d="M8 11.5V8.4a4 4 0 0 1 8 0v3.1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/><rect x="5.2" y="11.2" width="13.6" height="9.6" rx="1.2" fill="currentColor"/></svg></span>
+                          <span class="micro">Sealed &middot; Slot 03</span>
+                          <strong id="seal-price"></strong>
+                          <span class="tb-note">Visible only to you</span>
+                          <span class="serial" id="seal-order"></span>
+                        </div>
+                      </div>
+                      <div class="stamp ticket-stamp" aria-hidden="true"><span id="ticket-stamp"></span></div>
+                    </div>
+
+                    <div class="ticket-stub">
+                      <button class="cta" id="submit" type="submit">
+                        <span class="cta-label" id="submit-label">Submit public quote</span>
+                        <span class="cta-price" id="submit-price"></span>
+                        <svg class="cta-arrow" viewBox="0 0 20 12" aria-hidden="true"><path d="M0 6h17M12 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+                      </button>
+                      <div class="ticket-after" id="ticket-after" hidden>
+                        <button class="btn btn-primary" id="new-round" type="button">New round</button>
+                        <button class="btn" id="replay" type="button">Replay reveal</button>
+                        <button class="btn btn-ghost" id="jump-receipt" type="button">Read receipt</button>
+                      </div>
+                      <p class="kbd-hint" id="price-help"><kbd>&uarr;</kbd><kbd>&darr;</kbd> 1&cent; &middot; <kbd>Shift</kbd> 10&cent; &middot; <kbd>PgUp</kbd><kbd>PgDn</kbd> $1 &middot; <kbd>Enter</kbd> submits</p>
+                      <div class="ticket-readouts">
+                        <dl class="ticket-facts">
+                          <div class="fact"><dt>Implied rate</dt><dd><span id="price-rate"></span> tUSD/mEUR</dd></div>
+                        </dl>
+                        <dl class="ticket-facts" id="ticket-facts"></dl>
+                      </div>
+                    </div>
+                  </form>
+                  <p class="lot-caption" id="lot-3-caption" data-caption></p>
+                </div>
+              </div>
+
+              <p class="stage-legend">Slots quote in order 01 &rarr; 02 &rarr; 03. Earlier slot wins ties.</p>
+              <div class="scanline" aria-hidden="true"></div>
+            </div>
+          </div>
+          <p class="stage-status" id="stage-status" role="status" aria-live="polite"></p>
+        </div>
+
+        <aside class="brief-wrap" aria-labelledby="brief-title">
+          <h2 class="micro" id="brief-title">The request</h2>
+          <dl class="brief">
+            <div><dt>Requester</dt><dd>R-7, a fictional treasury desk</dd></div>
+            <div><dt>Buys</dt><dd class="mono">100.00 mEUR</dd></div>
+            <div><dt>Pays in</dt><dd>tUSD, test dollars</dd></div>
+            <div><dt>Cap</dt><dd class="mono cap" id="brief-cap"></dd></div>
+            <div><dt>Fill rule</dt><dd>Lowest funded quote above $0.00 and at or under the cap</dd></div>
+            <div><dt>Ties</dt><dd>Earlier slot wins</dd></div>
+            <div><dt>Data</dt><dd class="mono" id="brief-data"></dd></div>
+            <div><dt>Your desk</dt><dd><span class="mono" id="brief-balance"></span> <button class="link-btn" id="reset-balance" type="button" hidden>Reset practice balance</button></dd></div>
+          </dl>
+          <p class="brief-foot">Nothing on this board touches a chain or a wallet. For real transactions, see <a href="#/receipts">Onchain receipts</a>.</p>
+        </aside>
+      </div>
+
+      <!-- Result -->
+      <section class="result" id="result" hidden aria-labelledby="result-title">
+        <div class="result-head">
+          <div>
+            <p class="eyebrow"><span class="tag tag-sim">Practice result &middot; simulated</span></p>
+            <h2 id="result-title" tabindex="-1"></h2>
+          </div>
+          <p class="result-sub" id="result-sub"></p>
+        </div>
+        <div class="result-grid">
+          <div class="receipt-wrap">
+            <article class="receipt" aria-labelledby="receipt-title">
+              <div class="receipt-band">
+                <span id="receipt-title">Practice receipt</span>
+                <span id="receipt-mode"></span>
+              </div>
+              <p class="receipt-warn">Simulation &middot; not FHE &middot; no chain transaction &middot; fictional numbers</p>
+              <dl class="receipt-lines" id="receipt-lines"></dl>
+              <div class="receipt-foot">
+                <div class="barcode" id="receipt-barcode"></div>
+                <span class="serial" id="receipt-order"></span>
+                <span class="replay-note" id="receipt-replay"></span>
+              </div>
+            </article>
+          </div>
+
+          <div class="result-side">
+            <section class="views" aria-labelledby="views-title">
+              <h3 class="side-title" id="views-title">Who sees what</h3>
+              <fieldset class="control">
+                <legend class="micro">View as</legend>
+                <div class="segmented roles">
+                  <label><input type="radio" name="role" value="you" checked><span class="seg-title">You</span><span class="seg-sub">Slot 03 dealer</span></label>
+                  <label><input type="radio" name="role" value="rival"><span class="seg-title">Rival</span><span class="seg-sub">Slot 01 &middot; Aldine</span></label>
+                  <label><input type="radio" name="role" value="requester"><span class="seg-title">Requester</span><span class="seg-sub">Buys the lot</span></label>
+                  <label><input type="radio" name="role" value="public"><span class="seg-title">Public</span><span class="seg-sub">Any observer</span></label>
+                </div>
+              </fieldset>
+              <div class="table-wrap">
+                <table class="access-table">
+                  <caption id="view-caption"></caption>
+                  <thead><tr><th scope="col">Field</th><th scope="col">Access</th><th scope="col">Value for this role</th></tr></thead>
+                  <tbody id="view-rows"></tbody>
+                </table>
+              </div>
+              <p class="side-note">Values another party can read are redacted here: you are playing Slot 03, so this page never shows you a rival’s sealed number.</p>
+            </section>
+
+            <section class="timeline" aria-labelledby="timeline-title">
+              <h3 class="side-title" id="timeline-title">Timeline of one order</h3>
+              <ol id="timeline"></ol>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- How it works -->
+      <section class="how" id="how" aria-labelledby="how-title">
+        <div class="how-head">
+          <div>
+            <p class="eyebrow"><span class="micro">How it works</span></p>
+            <h2 id="how-title" tabindex="-1" data-focus>Three ways to see the same quote.</h2>
+          </div>
+          <p class="how-lede">BlindFill separates what must be public, that a fair fill happened and who won, from what should stay private: everyone’s price. The practice board rehearses the rules. The onchain version enforces them with Zama’s fully homomorphic encryption on BSC testnet.</p>
+        </div>
+
+        <ol class="tiers">
+          <li class="tier">
+            <div class="tier-top"><span class="tier-n">01</span><span data-tier-art="public"></span></div>
+            <h3>Public RFQ</h3>
+            <p>Every quote and the cap are readable by anyone. Easy to audit, easy to game: the last dealer can always undercut by one cent.</p>
+            <p class="tier-tag">Practice &middot; Public mode</p>
+          </li>
+          <li class="tier">
+            <div class="tier-top"><span class="tier-n">02</span><span data-tier-art="practice"></span></div>
+            <h3>Sealed practice</h3>
+            <p>The interface hides rival quotes and the cap. The numbers still exist in this browser tab, so this is a rehearsal of the rules, not cryptography.</p>
+            <p class="tier-tag">Practice &middot; Sealed mode &middot; not FHE</p>
+          </li>
+          <li class="tier tier-zama">
+            <div class="tier-top"><span class="tier-n">03</span><span data-tier-art="zama"></span></div>
+            <h3>Sealed onchain, Zama FHE</h3>
+            <p>Asks and the cap are encrypted in the browser before they reach BSC testnet. The contract compares ciphertexts without decrypting them. Only the winning slot is publicly decrypted, with a KMS signature anyone can check. Prices and payouts stay encrypted; each party can decrypt only its own.</p>
+            <p class="tier-tag">Onchain receipts</p>
+          </li>
+        </ol>
+
+        <div class="table-wrap">
+          <table class="access-table tiers-table">
+            <caption>Who can read what, by tier</caption>
+            <thead><tr><th scope="col">Information</th><th scope="col">Public RFQ</th><th scope="col">Sealed practice</th><th scope="col">Sealed onchain</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Rival quotes</th><td>Everyone</td><td>Hidden on screen, held in tab memory</td><td>Encrypted; each dealer reads only its own</td></tr>
+              <tr><th scope="row">Requester cap</th><td>Everyone</td><td>Hidden on screen</td><td>Encrypted; requester only</td></tr>
+              <tr><th scope="row">Your own quote</th><td>Everyone</td><td>You</td><td>You, with your wallet key</td></tr>
+              <tr><th scope="row">Winning slot</th><td>Everyone</td><td>Shown after the reveal</td><td>Public after a signed decryption</td></tr>
+              <tr><th scope="row">Fill price</th><td>Everyone</td><td>You, only if you win</td><td>Requester and winning dealer</td></tr>
+              <tr><th scope="row">Payouts and refunds</th><td>Everyone</td><td>Your own, on the practice receipt</td><td>Encrypted balances; each party its own</td></tr>
+              <tr><th scope="row">Evidence</th><td>None, local</td><td>None, local</td><td>Transaction hashes anyone can re-verify</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="rules">
+          <h3 class="side-title">Matching rules, identical in practice and onchain</h3>
+          <ol>
+            <li>Only funded quotes count. A dealer must escrow the 100.00 lot.</li>
+            <li>A quote must be above $0.00 and at or under the cap. The cap is inclusive.</li>
+            <li>The lowest qualifying quote wins.</li>
+            <li>Equal prices go to the earlier slot.</li>
+            <li>If nothing qualifies, there is no fill and every escrow is refunded.</li>
+            <li>The winner delivers the lot and receives its price. The requester gets back cap minus price. Losers get their escrow back.</li>
+            <li>Each order settles exactly once. Replaying it never spends again.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="cta-band" aria-labelledby="cta-title">
+        <div>
+          <p class="micro">Onchain &middot; BSC testnet &middot; chain 97</p>
+          <h2 id="cta-title">Practice never touches a chain. Receipts do.</h2>
+          <p>See real BlindFill orders: the transactions, the published winning slot, and a one-click re-verification against BSC testnet. When nothing is deployed yet, the page says so.</p>
+        </div>
+        <a class="btn btn-primary btn-lg" href="#/receipts">Open onchain receipts <span aria-hidden="true">&rarr;</span></a>
+      </section>
+    </section>
+
+    <!-- ============================== RECEIPTS ============================== -->
+    <section class="view view-receipts" id="view-receipts" data-view="receipts" aria-labelledby="receipts-title" hidden>
+      <div class="rc-hero">
+        <div>
+          <p class="eyebrow"><span class="tag tag-chain">Onchain &middot; BSC Testnet &middot; chain 97</span></p>
+          <h1 class="display display-s" id="receipts-title" tabindex="-1" data-focus>Onchain receipts</h1>
+          <p class="lede">Public evidence for settled BlindFill orders, read through the chain adapter. Nothing here is simulated: each entry links to real testnet transactions, and you can re-check it against the chain yourself.</p>
+        </div>
+        <dl class="compare" aria-label="Practice receipts compared with onchain receipts">
+          <div class="cmp cmp-practice">
+            <dt>Practice receipt</dt>
+            <dd>In this tab only. Fictional numbers. No transaction, nothing to verify.</dd>
+          </div>
+          <div class="cmp cmp-chain">
+            <dt>Onchain receipt</dt>
+            <dd>Transaction hashes, blocks and a KMS-signed winning slot. Prices stay encrypted.</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="rc-toolbar">
+        <p class="adapter-status" id="adapter-status" role="status" data-state="idle"><i aria-hidden="true"></i><span>Not loaded yet</span></p>
+        <button class="btn btn-ghost btn-sm" id="evidence-retry" type="button">Refresh</button>
+      </div>
+      <div id="deploy-root"></div>
+      <div id="evidence-root" aria-busy="false"></div>
+      <div id="live-root"></div>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <p><b>BlindFill</b> &middot; Sealed RFQ on BSC testnet. Practice is a local simulation with fictional numbers. Test tokens only, no real value.</p>
+    <p>Set in Geist and Geist Mono by Vercel, used under the <a href="./fonts/OFL.txt">SIL Open Font License 1.1</a>.</p>
+  </footer>
+</body>
+</html>
