@@ -25,7 +25,7 @@ const wallet = createWallet({
 });
 const receipts = initReceipts(wallet);
 initDemo({ onRecords: (records) => receipts.setRecords(records) });
-initDashboard(wallet);
+const dashboard = initDashboard(wallet);
 mountWalletButton(wallet, {
   button: $('#wallet-btn'),
   label: $('#wallet-label'),
@@ -72,6 +72,7 @@ function route({ focus = false } = {}) {
   }
   document.title = TITLES[name];
   document.body.dataset.view = name;
+  if (name === 'dashboard') dashboard?.show();
   if (name === 'receipts') receipts.show();
   if (name === 'live') receipts.showLive(resolveLiveId());
   if (focus) {

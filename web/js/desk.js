@@ -7,7 +7,7 @@ import evidence from '../evidence.json' with { type: 'json' };
 
 export const exampleNames = { honest: 'Matching invoice', inflated: 'Tenfold claim', repledged: 'Second pledge' };
 
-export const FAUCET = 'https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/';
+export const FAUCET = 'https://www.bnbchain.org/en/testnet-faucet';
 
 export function exactAmount(value) {
   const cents = String(value % 1000000n).padStart(6, '0').replace(/0{1,4}$/, '');
@@ -203,7 +203,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
           return form('Encrypt customer copy', [note(v.demoCustomer ? 'Demo only: check or change the customer’s copy. Try a smaller amount to refuse an inflated claim.' : 'Use your own books. Never copy an unverified claim.'), ...invoiceFields(v.demoCustomer && demoCopy)],
             (data, opts) => chain.confirmInvoice(id, { ...data, amount: units(data.amount), demo: v.demoCustomer }, opts));
         case 'quote':
-          return form('Encrypt fee & prefund', [note('Decrypt the amount first. Quoting locks the full amount until settlement or expiry.'), field('Fee · cUSDCMock', 'fee')],
+          return form('Encrypt fee & prefund', [note('Decrypt the invoice amount and check your balance first. You can quote only once. Without enough cUSDCMock to cover the full amount, your quote cannot win. Funded quotes lock the amount until settlement or expiry.'), field('Fee · cUSDCMock', 'fee')],
             (data, opts) => chain.quoteFee(id, units(data.fee, { allowZero: true }), opts));
         case 'audit':
           return form('Grant permanent access', [note('The auditor can decrypt this invoice’s amount, winning fee and advance. This cannot be undone.'), field('Auditor wallet', 'auditor', '', '0x…')],
