@@ -57,8 +57,8 @@
             <h1 class="display" id="demo-title" tabindex="-1" data-focus>Paid early.<br><em>Bids sealed.</em><span class="courier" data-courier></span></h1>
             <p class="lede">Get cash for an unpaid invoice. Three lenders bid in private and the <strong>lowest eligible fee wins.</strong> BlindFill blocks a second loan while the invoice is pledged.</p>
             <div class="hero-cta">
-              <a class="btn btn-primary btn-lg" href="#/dashboard">Open Dashboard <span aria-hidden="true">→</span></a>
-              <button class="btn btn-lg" type="button" id="hero-walkthrough"><span data-icon="play"></span>How it works</button>
+              <button class="btn btn-primary btn-lg" type="button" data-run="replay"><span data-icon="play"></span>Try demo — no wallet</button>
+              <a class="btn btn-lg" href="#/dashboard">Open Dashboard <span aria-hidden="true">→</span></a>
             </div>
             <p class="hero-fine"><span data-icon="shield"></span>Live on BSC testnet. Claim test tokens in Dashboard or try the interactive walkthrough below.</p>
           </div>
@@ -95,32 +95,11 @@
                 <button type="button" data-sample="public" aria-pressed="false"><span data-icon="globe"></span>Public</button>
                 <button type="button" data-sample="supplier" aria-pressed="true"><span data-icon="user"></span>Supplier</button>
               </div>
+              <a id="sample-invoice-link" hidden>View invoice</a>
             </figcaption>
           </figure>
         </div>
       </div>
-
-      <section class="how" id="how-it-works" aria-labelledby="how-title">
-        <h2 id="how-title" tabindex="-1">How it works</h2>
-        <ol class="how-steps">
-          <li>
-            <span data-step-art="match"></span>
-            <h3>1. Match the invoice</h3>
-            <p>The supplier and the customer each encrypt their own copy of the invoice. The contract compares them without opening either.</p>
-          </li>
-          <li>
-            <span data-step-art="check"></span>
-            <h3>2. Block duplicates</h3>
-            <p>The contract checks the invoice against every open pledge that customer has confirmed. A duplicate is refused without revealing why.</p>
-          </li>
-          <li>
-            <span data-step-art="compete"></span>
-            <h3>3. Pay the supplier</h3>
-            <p>Three lenders post sealed fees and lock the full amount. The lowest fee within the supplier’s limit wins. The other two get refunds.</p>
-          </li>
-        </ol>
-        <p class="how-after">Proof of repayment releases the pledge. Amounts, fees and refusal reasons stay encrypted onchain. <a href="#/dashboard">Start onboarding in Dashboard →</a></p>
-      </section>
 
       <section class="stage" id="stage" aria-labelledby="stage-title">
         <div class="stage-head">
@@ -174,6 +153,28 @@
           <p class="case-note" id="case-note"></p>
           <p class="fine">cUSDCMock test tokens only on BSC testnet. No monetary value. Amounts rounded to the nearest cent.</p>
         </div>
+      </section>
+
+      <section class="how" id="how-it-works" aria-labelledby="how-title">
+        <h2 id="how-title" tabindex="-1">How it works</h2>
+        <ol class="how-steps">
+          <li>
+            <span data-step-art="match"></span>
+            <h3>1. Match the invoice</h3>
+            <p>The supplier and the customer each encrypt their own copy of the invoice. The contract compares them without opening either.</p>
+          </li>
+          <li>
+            <span data-step-art="check"></span>
+            <h3>2. Block duplicates</h3>
+            <p>The contract checks the invoice against every open pledge that customer has confirmed. A duplicate is refused without revealing why.</p>
+          </li>
+          <li>
+            <span data-step-art="compete"></span>
+            <h3>3. Pay the supplier</h3>
+            <p>Three lenders post sealed fees and lock the full amount. The lowest fee within the supplier’s limit wins. The other two get refunds.</p>
+          </li>
+        </ol>
+        <p class="how-after">Proof of repayment releases the pledge. Amounts, fees and refusal reasons stay encrypted onchain. <a href="#/dashboard">Start onboarding in Dashboard →</a></p>
       </section>
 
       <section class="facts" aria-labelledby="facts-title">

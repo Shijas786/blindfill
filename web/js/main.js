@@ -1,4 +1,4 @@
-import { $, $$, h, reduceMotion } from './dom.js';
+import { $, $$, h } from './dom.js';
 import { MARK, STEP_ART, icon, ENGRAVING, HANDOFF, ARCHIVE } from './art.js';
 import { initDemo } from './demo.js';
 import { initDashboard } from './dashboard.js';
@@ -17,10 +17,6 @@ for (const link of [$('#header-contract-link'), $('#sidebar-contract-link'), $('
   if (contractHref) link.href = contractHref;
   else link.hidden = true;
 }
-$('#hero-walkthrough')?.addEventListener('click', () => {
-  $('#how-it-works').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
-  $('#how-title').focus({ preventScroll: true });
-});
 const deploy = evidence.deployment ?? {};
 const contractRows = [
   ['BlindFill', 'Encrypted invoice matching, duplicate-pledge guard & sealed-bid settlement', deploy.blindFill],

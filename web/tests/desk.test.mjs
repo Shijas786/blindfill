@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { availableActions, initDesk } from '../js/desk.js';
 import { initDashboard } from '../js/dashboard.js';
 import { initReceipts } from '../js/receipts.js';
+import { initSample } from '../js/demo.js';
 import { getDeployment, getEvidence } from '../chain.js';
 
 class FakeNode {
@@ -136,6 +137,50 @@ function setup(adapter) {
   }));
   return { root, desk, wallet };
 }
+
+test('the hero invoice link follows the current preview and omits unusable targets', async (t) => {
+  const { root } = setup();
+  document.querySelector = (selector) => root.querySelector(selector);
+  document.querySelectorAll = (selector) => root.querySelectorAll(selector);
+  document.createElement = (tag) => Object.assign(new FakeEl(tag), { classList: { toggle() {} } });
+  const originalMatchMedia = globalThis.matchMedia;
+  globalThis.matchMedia = () => ({ matches: true });
+  t.after(() => {
+    if (originalMatchMedia) globalThis.matchMedia = originalMatchMedia;
+    else delete globalThis.matchMedia;
+  });
+  const sample = new FakeEl('figure');
+  sample.setAttribute('id', 'sample');
+  const invoice = new FakeEl('article');
+  invoice.className = 'invoice';
+  const link = new FakeEl('a');
+  link.setAttribute('id', 'sample-invoice-link');
+  link.hidden = true;
+  const next = new FakeEl('button');
+  next.setAttribute('data-turn', '1');
+  next.dataset.turn = '1';
+  sample.append(invoice, link, next);
+  for (const id of ['cash-label', 'number', 'business', 'cash', 'invoice-fields', 'sample-index', 'sample-outcome', 'attempt', 'hash-bars']) {
+    const el = document.createElement('span');
+    el.setAttribute('id', id);
+    sample.append(el);
+  }
+  root.append(sample);
+  initSample([]);
+  assert.equal(sample.hidden, true);
+  assert.equal(link.getAttribute('href'), null);
+  sample.hidden = false;
+
+  const [honest, inflated, repledged] = await getEvidence();
+  initSample([honest, inflated, { ...repledged, invoiceId: 'invalid' }]);
+  assert.equal(link.hidden, false);
+  assert.equal(link.getAttribute('href'), `#/live/${honest.invoiceId}`);
+  next.click();
+  assert.equal(link.getAttribute('href'), `#/live/${inflated.invoiceId}`);
+  next.click();
+  assert.equal(link.hidden, true);
+  assert.equal(link.getAttribute('href'), null);
+});
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const find = (root, text) => root.querySelectorAll('button').find((b) => b.textContent === text);
