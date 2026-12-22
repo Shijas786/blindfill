@@ -190,6 +190,7 @@
 }
 .dash-token {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 14px;
   align-items: end;
@@ -197,7 +198,7 @@
   padding-bottom: 14px;
 }
 .dash-token > div { display: grid; gap: 5px; }
-.dash-token .dash-token-network { justify-items: end; text-align: right; }
+.dash-token .dash-token-network { justify-items: end; margin-left: auto; text-align: right; white-space: nowrap; }
 .dash-token > span { white-space: nowrap; }
 .dash-token span { color: var(--muted); font: 620 10.5px/1.35 var(--mono); letter-spacing: .09em; text-transform: uppercase; }
 .dash-token strong { font: 610 clamp(28px, 3vw, 44px)/1 var(--serif); color: var(--accent-deep); letter-spacing: -.045em; }

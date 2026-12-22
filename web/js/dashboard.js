@@ -132,6 +132,7 @@ export function initDashboard(wallet, load = loadAdapter) {
   let pendingAction = null;
   let claimedInTab = false;
   let authorized = null;
+  let holdsTokens = false;
   let balanceValue = null;
   let balanceWasPositive = false;
   let gasBalance = null;
@@ -168,6 +169,7 @@ export function initDashboard(wallet, load = loadAdapter) {
       onclick() {
         balanceValue = null;
         renderBalance();
+        statusMessage('Balance hidden.');
       },
     });
     hide.disabled = busy;
@@ -188,7 +190,7 @@ export function initDashboard(wallet, load = loadAdapter) {
 
   function updateChecklist() {
     const connected = Boolean(wallet.state.address);
-    const claimDone = claimedInTab || balanceWasPositive;
+    const claimDone = claimedInTab || balanceWasPositive || holdsTokens;
     const states = {
       claim: !connected ? 'Needs wallet' : pendingAction === 'claim' ? 'Pending' : claimDone ? 'Done' : 'Next',
       authorize: !connected ? 'Needs wallet' : pendingAction === 'authorize' ? 'Pending' : authorized ? 'Done' : claimDone ? 'Next' : 'Waiting',
@@ -307,9 +309,10 @@ export function initDashboard(wallet, load = loadAdapter) {
     try {
       adapter = await getChain();
       if (!current()) return;
-      const [gasResult, authorizationResult] = await Promise.allSettled([
+      const [gasResult, authorizationResult, tokenBalanceResult] = await Promise.allSettled([
         adapter.readGasBalance(),
         adapter.isAuthorized(),
+        adapter.hasConfidentialBalance(),
       ]);
       if (!current()) return;
       const errors = [];
@@ -317,6 +320,8 @@ export function initDashboard(wallet, load = loadAdapter) {
       else errors.push(gasResult.reason);
       if (authorizationResult.status === 'fulfilled') authorized = authorizationResult.value;
       else errors.push(authorizationResult.reason);
+      if (tokenBalanceResult.status === 'fulfilled') holdsTokens = tokenBalanceResult.value;
+      else errors.push(tokenBalanceResult.reason);
       renderWallet();
       if (txHash) statusMessage('Confirmed · ', txLink(txHash));
       else if (errors.length) statusMessage(adapter.errorMessage(errors[0]));
@@ -406,6 +411,7 @@ export function initDashboard(wallet, load = loadAdapter) {
       pendingAction = null;
       claimedInTab = false;
       authorized = null;
+      holdsTokens = false;
       balanceValue = null;
       balanceWasPositive = false;
       gasBalance = null;
