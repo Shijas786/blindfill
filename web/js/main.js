@@ -25,7 +25,7 @@ const wallet = createWallet({
 });
 const receipts = initReceipts(wallet);
 initDemo({ onRecords: (records) => receipts.setRecords(records) });
-initDashboard();
+initDashboard(wallet);
 mountWalletButton(wallet, {
   button: $('#wallet-btn'),
   label: $('#wallet-label'),
@@ -40,7 +40,7 @@ wallet.restore();
 
 const TITLES = {
   demo: 'BlindFill: early cash for invoices, at the lowest sealed fee',
-  dashboard: 'Dashboard mockup | BlindFill',
+  dashboard: 'BlindFill dashboard',
   receipts: 'Receipts | BlindFill',
   live: 'Live desk | BlindFill',
 };

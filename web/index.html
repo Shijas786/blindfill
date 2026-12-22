@@ -201,18 +201,17 @@
       </section>
     </section>
 
-    <!-- ============================== DASHBOARD MOCKUP ============================== -->
+    <!-- ============================== DASHBOARD ============================== -->
     <section class="view view-dashboard" id="view-dashboard" data-view="dashboard" aria-labelledby="dashboard-title" hidden>
       <div class="rc-hero dash-hero">
-        <p class="eyebrow">BlindFill <span>Workspace concept</span></p>
-        <h1 class="display display-s" id="dashboard-title" tabindex="-1" data-focus>Role <em>desks</em></h1>
-        <p class="lede">A static product mockup for the workspace each party sees after connecting: supplier, customer, lender and auditor, plus a guided test-token claim flow.</p>
-        <span class="courier" data-courier></span>
+        <p class="eyebrow">BlindFill <span>BSC testnet</span></p>
+        <h1 class="display display-s" id="dashboard-title" tabindex="-1" data-focus>Your <em>desk</em><span class="courier" data-courier></span></h1>
+        <p class="lede">Claim test tokens, pick your role and see what needs action next. Amounts, fees and balances stay encrypted with Zama FHE. cUSDCMock test tokens have no monetary value.</p>
       </div>
 
       <div class="dash-shell" id="dashboard-root">
-        <aside class="dash-side" aria-label="Workspace mockup navigation">
-          <div class="dash-side-head"><span data-mark></span><div><strong>BlindFill workspace</strong><small>Static mockup</small></div></div>
+        <aside class="dash-side" aria-label="Workspace navigation">
+          <div class="dash-side-head"><span data-mark></span><div><strong>BlindFill workspace</strong><small>BSC testnet</small></div></div>
           <nav aria-label="Role dashboards">
             <div class="dash-nav-group">
               <span class="dash-caption">Desk</span>
@@ -229,50 +228,55 @@
               <a class="dash-nav" href="#/receipts">Receipts</a>
             </div>
           </nav>
-          <p class="dash-side-foot">Winner-inspired workspace pattern, redrawn in BlindFill’s light plum and gold paper-ledger system. No live data, no deployment.</p>
+          <p class="dash-side-foot">Test tokens only. cUSDCMock has no monetary value.</p>
         </aside>
 
         <div class="dash-main">
           <div class="dash-title">
             <div>
-              <span class="dash-kicker">Workspace mockup</span>
+              <span class="dash-kicker">Overview</span>
               <h2>Funding overview</h2>
               <p>One command surface for invoice financing: what needs action, what is encrypted and what happens next for the selected role.</p>
             </div>
-            <span class="dash-source">Design preview</span>
+            <span class="dash-source" id="dash-wallet">Not connected</span>
           </div>
 
-          <p class="dash-note"><span data-icon="shield"></span>Static mockup only. Real claims, encryption and transactions stay in the Live desk until this direction is approved.</p>
+          <p class="dash-note"><span data-icon="shield"></span>Amounts, fees and balances are encrypted onchain. The public sees addresses, timing and decisions.</p>
 
           <section class="dash-metrics" aria-label="Workspace overview metrics">
-            <dl class="dash-metric"><dt>Open invoice files</dt><dd>3</dd><small>Across supplier and customer books</small></dl>
-            <dl class="dash-metric"><dt>Sealed quotes</dt><dd>6</dd><small>Fees never shown to competitors</small></dl>
-            <dl class="dash-metric"><dt>Escrow position</dt><dd>Locked</dd><small>Amounts stay encrypted onchain</small></dl>
-            <dl class="dash-metric"><dt>Pledge health</dt><dd>92%</dd><small>One repayment confirmation due</small></dl>
+            <dl class="dash-metric"><dt>Recorded invoices</dt><dd id="metric-records"></dd><small>Published BSC testnet records</small></dl>
+            <dl class="dash-metric"><dt>Funded</dt><dd id="metric-funded"></dd><small>Winning lender settled</small></dl>
+            <dl class="dash-metric"><dt>Refused</dt><dd id="metric-refused"></dd><small>Mismatch or an existing pledge</small></dl>
+            <dl class="dash-metric"><dt>Winning fee</dt><dd id="metric-fee"></dd><small>Funded record · share of invoice</small></dl>
           </section>
 
           <section class="dash-claim" id="dashboard-claim" aria-labelledby="claim-title">
             <div>
               <span class="dash-kicker">Test token claim flow</span>
               <h3 id="claim-title">Claim, authorize, <em>then act</em></h3>
-              <p>The VeilPay-inspired onboarding pattern adapted for BlindFill: first get cUSDCMock, then authorize the desk, then land in the right role workspace.</p>
+              <p>Connect a wallet, claim cUSDCMock, and authorize BlindFill when your role needs to move tokens.</p>
               <ol class="dash-claim-steps">
-                <li data-claim-step="claim"><b>01</b><div><strong>Claim 1M test tokens</strong><span>cUSDCMock on BSC testnet, no monetary value.</span></div></li>
-                <li data-claim-step="authorize"><b>02</b><div><strong>Authorize the desk for 24h</strong><span>Needed only for customer repayment and lender escrow actions.</span></div></li>
-                <li data-claim-step="desk"><b>03</b><div><strong>Open your role desk</strong><span>The workspace routes each wallet to the actions it can actually perform.</span></div></li>
+                <li data-claim-step="claim"><div><strong>Claim 1M test tokens</strong><span>cUSDCMock on BSC testnet has no monetary value.</span></div><span class="dash-step-state">Needs wallet</span></li>
+                <li data-claim-step="authorize"><div><strong>Authorize for 24h</strong><span>Needed for lender escrow and customer repayment.</span></div><span class="dash-step-state">Needs wallet</span></li>
+                <li data-claim-step="desk"><div><strong>Open your role desk</strong><span>See the actions and encrypted fields for your role.</span></div><span class="dash-step-state">Needs wallet</span></li>
               </ol>
             </div>
             <div class="dash-claim-action">
-              <div class="dash-token"><div><span>Mock balance</span><strong>1,000,000</strong><small>cUSDCMock test tokens</small></div><span>BSC testnet</span></div>
-              <div class="dash-claim-buttons">
-                <button class="btn btn-primary" id="claim-test" type="button">Claim 1M test tokens</button>
-                <button class="btn" id="authorize-test" type="button">Authorize for 24h</button>
+              <div class="dash-token">
+                <div><span>cUSDCMock balance</span><strong id="dash-balance">Encrypted</strong><small id="dash-balance-note">Decrypt to read your balance.</small></div>
+                <div class="dash-token-network"><span>BSC testnet</span><span id="dash-gas">tBNB for gas: —</span></div>
               </div>
-              <p class="dash-mock-status" id="claim-status" aria-live="polite">Interactive mock state only. No transaction is sent from this page.</p>
+              <div class="dash-claim-buttons">
+                <button class="btn btn-primary" id="connect-dashboard" type="button">Connect wallet</button>
+                <button class="btn btn-primary" id="claim-test" type="button" hidden>Claim 1M test tokens</button>
+                <button class="btn" id="authorize-test" type="button" hidden>Authorize for 24h</button>
+                <button class="btn" id="decrypt-balance" type="button" hidden>Decrypt balance</button>
+              </div>
+              <p class="dash-status" id="claim-status" role="status" aria-live="polite"></p>
             </div>
           </section>
 
-          <section aria-label="Role workspace preview">
+          <section aria-label="Role workspace">
             <div class="dash-rolebar" role="tablist" aria-label="Choose a role dashboard">
               <button class="dash-role-tab" id="tab-supplier" type="button" role="tab" data-role="supplier" aria-selected="true">Supplier</button>
               <button class="dash-role-tab" id="tab-customer" type="button" role="tab" data-role="customer" aria-selected="false">Customer</button>
@@ -306,17 +310,17 @@
             </div>
           </section>
 
-          <section class="dash-ledger-mock" aria-labelledby="dash-ledger-title">
+          <section class="dash-ledger" aria-labelledby="dash-ledger-title">
             <div class="dash-ledger-head">
               <div>
-                <h3 id="dash-ledger-title">Role ledger</h3>
-                <p>Example files and checkpoints redrawn as dashboard rows.</p>
+                <h3 id="dash-ledger-title">Recorded invoices</h3>
+                <p>Real BlindFill invoices on BSC testnet. Open one to check it.</p>
               </div>
               <a class="btn btn-sm" href="#/receipts">Check receipts</a>
             </div>
             <div class="dash-table-wrap">
               <table class="dash-table">
-                <thead><tr><th>Invoice</th><th>State</th><th>Next checkpoint</th></tr></thead>
+                <thead><tr><th>Invoice</th><th>Result</th><th>Role access</th></tr></thead>
                 <tbody id="ledger-rows"></tbody>
               </table>
             </div>

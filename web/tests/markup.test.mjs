@@ -19,6 +19,15 @@ test('every label[for] points at an id', () => {
   for (const [, id] of html.matchAll(/<label[^>]*\bfor="([^"]+)"/g)) assert.ok(ids.has(id), `label for=${id}`);
 });
 
+test('dashboard view contains no retired preview copy', () => {
+  const dashboard = html
+    .split('<!-- ============================== DASHBOARD ============================== -->')[1]
+    .split('<!-- ============================== RECEIPTS ============================== -->')[0];
+  const dashboardJs = readFileSync(new URL('js/dashboard.js', root), 'utf8');
+  assert.match(dashboard, /id="view-dashboard"/);
+  for (const source of [dashboard, dashboardJs]) assert.doesNotMatch(source, /mockup|veilpay|design preview|static/i);
+});
+
 test('the invoice desk styles and social preview ship with the demo', () => {
   assert.match(html, /href="\.\/styles\/desk\.css"/);
   assert.match(html, /property="og:image" content="https:\/\/blindfill-invoices\.vercel\.app\/share\.png"/);

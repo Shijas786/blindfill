@@ -7,7 +7,7 @@ import evidence from '../evidence.json' with { type: 'json' };
 
 export const exampleNames = { honest: 'Matching invoice', inflated: 'Tenfold claim', repledged: 'Second pledge' };
 
-const FAUCET = 'https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/';
+export const FAUCET = 'https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/';
 
 export function exactAmount(value) {
   const cents = String(value % 1000000n).padStart(6, '0').replace(/0{1,4}$/, '');

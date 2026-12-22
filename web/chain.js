@@ -904,6 +904,16 @@ export async function isAuthorized() {
   }
 }
 
+export async function readGasBalance() {
+  const { address } = requireSession()
+  const provider = await checkedProvider()
+  try {
+    return await provider.getBalance(address)
+  } finally {
+    provider.destroy()
+  }
+}
+
 /** Demo parties one wallet can run a whole invoice against, or null when none are deployed. */
 export function demoParties() {
   const d = evidence.deployment

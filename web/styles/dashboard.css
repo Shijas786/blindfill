@@ -1,4 +1,3 @@
-/* Static workspace mockup: winner-style role dashboards in the BlindFill ledger system. */
 .view-dashboard { padding-bottom: 90px; }
 .dash-hero .lede { max-width: min(37em,68%); }
 .dash-shell {
@@ -12,7 +11,7 @@
 .dash-card,
 .dash-metric,
 .dash-claim,
-.dash-ledger-mock {
+.dash-ledger {
   border: 1px solid var(--ink);
   border-radius: var(--r);
   background: var(--sheet);
@@ -151,30 +150,32 @@
   pointer-events: none;
 }
 .dash-claim > * { position: relative; }
-.dash-claim h3, .dash-card h3, .dash-ledger-mock h3 { font-size: clamp(25px, 2vw, 32px); }
+.dash-claim h3, .dash-card h3, .dash-ledger h3 { font-size: clamp(25px, 2vw, 32px); }
 .dash-claim p { margin-top: 9px; color: var(--muted); font-size: 14.5px; }
 .dash-claim-steps { display: grid; gap: 0; margin-top: 18px; }
 .dash-claim-steps li {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   padding: 12px 0;
   border-top: 1px dashed var(--line);
   align-items: center;
 }
-.dash-claim-steps b {
-  display: grid;
-  place-items: center;
-  width: 31px;
-  height: 31px;
+.dash-claim-steps li > div { min-width: 0; }
+.dash-step-state {
+  padding: 5px 8px;
   border: 1px solid var(--ink);
-  border-radius: 50%;
+  color: var(--muted);
+  font: 620 10px/1.3 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
   background: var(--sheet);
-  font: 650 12px/1 var(--mono);
 }
-.dash-claim-steps li[data-state='ready'] b { color: white; background: var(--accent); box-shadow: 2px 2px var(--ink); }
+.dash-claim-steps li[data-state='ready'] .dash-step-state { color: white; background: var(--accent); box-shadow: 2px 2px var(--ink); }
+.dash-claim-steps li[data-state='done'] .dash-step-state { color: var(--accent-deep); border-color: var(--accent); background: var(--tint); }
+.dash-claim-steps li[data-state='pending'] .dash-step-state { color: var(--ink); background: var(--gold); }
 .dash-claim-steps strong { display: block; font-size: 14px; }
-.dash-claim-steps span { color: var(--muted); font-size: 12.5px; }
+.dash-claim-steps li > div > span { color: var(--muted); font-size: 12.5px; }
 .dash-claim-action {
   align-self: stretch;
   display: grid;
@@ -196,12 +197,14 @@
   padding-bottom: 14px;
 }
 .dash-token > div { display: grid; gap: 5px; }
+.dash-token .dash-token-network { justify-items: end; text-align: right; }
 .dash-token > span { white-space: nowrap; }
 .dash-token span { color: var(--muted); font: 620 10.5px/1.35 var(--mono); letter-spacing: .09em; text-transform: uppercase; }
 .dash-token strong { font: 610 clamp(28px, 3vw, 44px)/1 var(--serif); color: var(--accent-deep); letter-spacing: -.045em; }
 .dash-token small { display: block; margin-top: 3px; color: var(--muted); font-size: 11.5px; }
 .dash-claim-buttons { display: flex; flex-wrap: wrap; gap: 9px; }
-.dash-mock-status { min-height: 2.7em; color: var(--muted); font-size: 13px; }
+.dash-status { min-height: 2.7em; color: var(--muted); font-size: 13px; }
+.dash-hide-balance { border: 0; padding: 0; background: none; color: var(--accent-deep); text-decoration: underline; cursor: pointer; font: inherit; }
 .dash-rolebar {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -270,7 +273,7 @@
 .dash-boundary ul { display: grid; gap: 0; }
 .dash-boundary li { position: relative; padding: 9px 0 9px 18px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 13px; }
 .dash-boundary li::before { content: ''; position: absolute; left: 0; top: 16px; width: 7px; height: 7px; background: var(--gold); border: 1px solid var(--ink); border-radius: 50%; }
-.dash-ledger-mock { overflow: hidden; }
+.dash-ledger { overflow: hidden; }
 .dash-ledger-head {
   display: flex;
   justify-content: space-between;
@@ -328,7 +331,7 @@
   .dash-metric { min-height: 108px; padding: 13px; }
   .dash-metric dd { font-size: 24px; }
   .dash-claim { padding: 15px; }
-  .dash-claim h3, .dash-card h3, .dash-ledger-mock h3 { font-size: 24px; }
+.dash-claim h3, .dash-card h3, .dash-ledger h3 { font-size: 24px; }
   .dash-token { align-items: start; flex-direction: column; gap: 6px; }
   .dash-claim-buttons { display: grid; grid-template-columns: 1fr; }
   .dash-claim-buttons .btn { width: 100%; }
