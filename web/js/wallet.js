@@ -150,7 +150,7 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
     if (c.connectedAddress()) c.disconnectWallet();
   }
 
-  async function reconcile(retries = 3) {
+  async function reconcile(retries = 3, switchNetwork = false) {
     if (disconnecting || !kit) return;
     const k = kit;
     const c = await getChain();
@@ -200,7 +200,7 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
     bound = null;
     let res;
     try {
-      res = await c.connectWallet(provider, { requestAccounts: false, address });
+      res = await c.connectWallet(provider, { requestAccounts: false, address, switchNetwork });
     } catch (error) {
       bound = null;
       if (disconnecting || suppressed) return;
@@ -282,7 +282,8 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
       }
     }
     if (Number(k.getChainId()) !== CHAIN_ID) await k.switchNetwork(network, { throwOnFailure: true });
-    await enqueue(reconcile);
+    // AppKit can report its default network while the provider is still on another one.
+    await enqueue(() => reconcile(3, true));
     return state.address;
   }
 

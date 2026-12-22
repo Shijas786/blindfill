@@ -138,13 +138,43 @@ test('reload restores a Reown session without opening the modal, but not after D
   const second = reload();
   assert.equal(await second.wallet.restore(), A);
   assert.equal(second.kit.opens, 0);
-  assert.deepEqual(second.chain.calls[0].opts, { requestAccounts: false, address: A });
+  assert.deepEqual(second.chain.calls[0].opts, { requestAccounts: false, address: A, switchNetwork: false });
   second.kit.disconnect = async () => { throw new Error('failed'); };
   await second.wallet.disconnect();
   const third = reload();
   await third.wallet.restore();
   assert.equal(third.loads.modal, 0);
   assert.equal(third.wallet.state.address, null);
+});
+
+test('Connect repairs an off-network restore even when Reown already reports chain 97', async t => {
+  const chain = await import('../chain.js');
+  t.after(() => chain.disconnectWallet());
+  const kit = fakeKit({ address: A });
+  const provider = kit.provider = liveWallet([A]);
+  const request = provider.request;
+  provider.request = async args => {
+    if (args.method !== 'wallet_switchEthereumChain') return request(args);
+    provider.methods.push(args.method);
+    provider.chainId = args.params[0].chainId;
+    provider.emit('chainChanged', provider.chainId);
+    return null;
+  };
+  const storage = tab();
+  const reload = () => createWallet({
+    projectId: 'test', loadChain: async () => ({ ...chain, onWalletChange: undefined }), storage,
+    loadModal: async () => ({ createModal: () => kit, network: { id: 97 } }),
+  });
+  assert.equal(await reload().connect(), A);
+  chain.disconnectWallet();
+  provider.chainId = '0x1';
+  const wallet = reload();
+  assert.equal(await wallet.restore(), null);
+  assert.equal(provider.chainId, '0x1');
+  assert.equal(await wallet.connect(), A);
+  assert.equal(provider.chainId, '0x61');
+  assert.equal(provider.methods.filter(m => m === 'wallet_switchEthereumChain').length, 1);
+  assert.ok(!provider.methods.includes('eth_requestAccounts'));
 });
 
 test('an injected wallet restores only with a valid grant and BSC testnet', async t => {
@@ -187,7 +217,7 @@ test('connect opens the modal once and binds with eth_accounts', async () => {
   assert.deepEqual(loads.created, ['test-project']);
   assert.equal(chain.calls.length, 1);
   assert.equal(chain.calls[0].provider, kit.provider);
-  assert.deepEqual(chain.calls[0].opts, { requestAccounts: false, address: A });
+  assert.deepEqual(chain.calls[0].opts, { requestAccounts: false, address: A, switchNetwork: true });
   assert.equal(wallet.state.status, 'connected');
   assert.equal(wallet.state.address, A);
 });
@@ -247,7 +277,7 @@ test('a restored Reown session binds on click without opening the modal', async 
   const { wallet, chain } = setup({ kit });
   assert.equal(await wallet.connect(), A);
   assert.equal(kit.opens, 0);
-  assert.deepEqual(chain.calls[0].opts, { requestAccounts: false, address: A });
+  assert.deepEqual(chain.calls[0].opts, { requestAccounts: false, address: A, switchNetwork: true });
 });
 
 test('a restored session on another chain is switched to 97 first', async () => {

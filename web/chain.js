@@ -651,7 +651,7 @@ function watch(ethereum, bind) {
  * `address` pins the account to sign with; it must be one of the provider's accounts. Any previous
  * session is dropped first, so a failed or superseded bind never leaves an old signer behind.
  */
-export async function connectWallet(ethereum = globalThis.window?.ethereum, { requestAccounts = true, address } = {}) {
+export async function connectWallet(ethereum = globalThis.window?.ethereum, { requestAccounts = true, switchNetwork = requestAccounts, address } = {}) {
   if (!ethereum) throw new Error('No injected wallet found.')
   const generation = ++session.generation
   dropSession()
@@ -676,7 +676,7 @@ export async function connectWallet(ethereum = globalThis.window?.ethereum, { re
     }
     selected = getAddress(selected)
     bind.selected = selected
-    if (requestAccounts) await ensureBscTestnet(ethereum, { rpcUrl: RPC_URLS[0], explorerUrl: EXPLORER })
+    if (switchNetwork) await ensureBscTestnet(ethereum, { rpcUrl: RPC_URLS[0], explorerUrl: EXPLORER })
     else if (Number(await ethereum.request({ method: 'eth_chainId' })) !== CHAIN_ID) {
       throw new Error('Switch your wallet to BSC testnet (97), then reconnect.')
     }
