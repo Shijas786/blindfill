@@ -6,6 +6,13 @@ import evidence from '../evidence.json' with { type: 'json' };
 
 export const exampleNames = { honest: 'Matching invoice', inflated: 'Tenfold claim', repledged: 'Second pledge' };
 
+const FAUCET = 'https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/';
+
+export function exactAmount(value) {
+  const cents = String(value % 1000000n).padStart(6, '0').replace(/0{1,4}$/, '');
+  return `${(value / 1000000n).toLocaleString('en-US')}.${cents}`;
+}
+
 const panel = (title, ...children) => h('section', { class: 'desk-panel' }, h('h2', { text: title }), ...children);
 const row = (...children) => h('div', { class: 'desk-row' }, ...children);
 const note = (text) => h('p', { text });
@@ -59,7 +66,7 @@ function decrypted(data) {
   if (!entries.length) return note('No readable fields yet for this wallet.');
   return h('dl', {}, entries.map(([key, value]) => {
     if (key === 'reason') return fact('Decision', ['Match', 'Invoice mismatch', 'Already pledged'][Number(value)]);
-    return fact(readable[key], `${value / 1000000n}.${String(value % 1000000n).padStart(6, '0')} cUSDCMock`);
+    return fact(readable[key], `${exactAmount(value)} cUSDCMock`);
   }));
 }
 
@@ -213,7 +220,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
       content.replaceChildren();
       if (!address) {
         content.append(panel('Try it with one wallet',
-          note('Use a test wallet with tBNB for gas. Your browser encrypts the invoice. The demo customer and three lenders are contracts, not independent businesses.'),
+          h('p', {}, 'Use a test wallet with tBNB for gas (', h('a', { href: FAUCET, target: '_blank', rel: 'noopener noreferrer', text: 'get some free ↗' }), '). Your browser encrypts the invoice. The demo customer and three lenders are contracts, not independent businesses.'),
           h('ol', {},
             h('li', {}, '1. Submit a fictional invoice to demo panel A.'),
             h('li', {}, '2. Check the customer copy, then request three sealed fees.'),

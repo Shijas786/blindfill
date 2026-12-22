@@ -115,7 +115,7 @@ npm run dev
 
 [BlindFill on Sourcify](https://repo.sourcify.dev/97/0xE503eE5706e19095FaA03E713637Aa7F701760eA/) · [DemoDesk](https://repo.sourcify.dev/97/0x138645EF4E898A3894115a4feA47cE079D4608Ca/) · [Official cUSDCMock](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) · [Deployment and all receipts](web/evidence.json)
 
-Current results: 32 Foundry tests (28 for BlindFill, 4 for DemoDesk) and 126 Node tests covering the wallet, proof checks, the demo server, rate limits and the UI.
+Current results: 32 Foundry tests (28 for BlindFill, 4 for DemoDesk) and 127 Node tests covering the wallet, proof checks, the demo server, rate limits and the UI.
 
 See the [web guide](web/README.md) for one-wallet and independent-wallet instructions. Public reads use multiple RPC endpoints. Override the command-line RPC with `BSC_TESTNET_RPC`.
 
@@ -137,7 +137,7 @@ Inject dedicated low-balance test keys from a secret manager, never in a browser
 | Layer | Tools |
 | --- | --- |
 | Contracts | Solidity 0.8.28, `@fhevm/solidity` 0.14.9 with `ZamaBscConfig`, Foundry with `@fhevm/forge` |
-| Encryption in the browser | `@zama-fhe/sdk` 3.9.2 for encrypted inputs, user decryption and public decryption proofs |
+| Encryption in the browser | `@zama-fhe/sdk` 3.10.0 for encrypted inputs, user decryption and public decryption proofs |
 | Wallet | Reown AppKit 1.8.24 (WalletConnect, injected wallets) with ethers 6 |
 | Frontend | Vite 7, plain ES modules, no framework |
 | Demo runner | Node 22 server on Railway with a low-balance test wallet, rate limits and replay fallback |

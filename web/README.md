@@ -5,7 +5,7 @@ Vite serves this directory. Run `npm ci` and `npm run dev` from the repository r
 ## Try it
 
 - `#/demo` — run three testnet cases without a wallet or replay the published evidence. The live service signs only its own scripted examples. The displayed amounts and refusal reasons are deliberate demo disclosures, not public chain fields.
-- `#/receipts` — inspect every transaction and choose **Verify on BSC** for one invoice or **Verify all** for both runs. Public checks use the pinned contract runtime and signed outcomes, not the demo's private numbers. A failed RPC read is not evidence of a mismatch.
+- `#/receipts` — inspect every transaction and choose **Verify on BSC** for one invoice or **Verify all** for all three. Public checks use the pinned contract runtime and signed outcomes, not the demo's private numbers. A failed RPC read is not evidence of a mismatch.
 - `#/live` — connect an injected wallet or use WalletConnect. Supply a Reown project ID as `VITE_REOWN_PROJECT_ID` at build time for AppKit. Use tBNB for gas. You can open `#/live/1` without connecting to inspect a public invoice.
 
 ### With one wallet

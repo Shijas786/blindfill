@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Buffer as NodeBuffer } from 'node:buffer';
 import { Buffer as NpmBuffer } from 'buffer/index.js';
-import { BscTestnetEthersAdapter, ensureBscTestnet, installBuffer, network, siteMetadata } from '../reown.js';
+import { OptionsController } from '@reown/appkit-controllers';
+import { BscTestnetEthersAdapter, ensureBscTestnet, installBuffer, network, siteMetadata, withoutSignIn } from '../reown.js';
 
 const A = '0x1111111111111111111111111111111111111111';
 
@@ -252,4 +253,10 @@ test('the shared helper is the one Reown and chain.js use, and chain.js never im
   assert.match(read('../reown.js'), /from '\.\/js\/network\.js'/);
   assert.doesNotMatch(networkSrc, /^\s*import\s/m, 'network.js has no imports');
   assert.doesNotMatch(chainSrc, /wallet_addEthereumChain|wallet_switchEthereumChain/, 'no second copy of the switch logic');
+});
+
+test('connecting never asks for a sign-in message, even when the project settings turn it on', async () => {
+  const modal = withoutSignIn({ async ready() { OptionsController.setSIWX({ getSessions: async () => [] }); } });
+  await modal.ready();
+  assert.equal(OptionsController.state.siwx, undefined);
 });
