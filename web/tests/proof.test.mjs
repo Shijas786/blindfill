@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
-import { AbiCoder, Interface, ZeroAddress, ZeroHash, getAddress, id as hashText, keccak256, toBeHex, zeroPadValue } from 'ethers';
+import { AbiCoder, Interface, Result, ZeroAddress, ZeroHash, getAddress, id as hashText, keccak256, toBeHex, zeroPadValue } from 'ethers';
 import { BLINDFILL_ABI, KMS_VERIFIER, getDeployment, getEvidence, readInvoice, verifyEvidence, viewEntries } from '../chain.js';
 import { normalizeVerification } from '../js/evidence.js';
 
@@ -21,19 +21,26 @@ test('auditor grants add private fields to customer and lender views without dup
   const customer = getAddress('0x0000000000000000000000000000000000000002');
   const lender = getAddress('0x0000000000000000000000000000000000000003');
   const observer = getAddress('0x0000000000000000000000000000000000000004');
-  const v = {
-    supplier, customer, lenders: [lender], winner: 2, check: hashText('decision'), reason: hashText('reason'),
-    amount: hashText('amount'), fee: hashText('fee'), advance: hashText('advance'),
-    quote: { fee: hashText('my-fee'), funded: hashText('escrowed'), refund: hashText('returned') },
-  };
+  const values = [
+    supplier, customer, 6, 3, 2, 0, 900, 900, 0, [lender, supplier, customer], [1, 1, 1], ZeroHash,
+    hashText('amount'), ZeroHash, hashText('decision'), hashText('reason'), ZeroHash, hashText('fee'),
+    hashText('advance'), ZeroHash, ZeroHash,
+  ];
+  const names = [
+    'supplier', 'customer', 'stage', 'quotes', 'winner', 'pledge', 'window', 'quoteDeadline', 'pendingSince',
+    'lenders', 'quotedAt', 'fingerprint', 'amount', 'limit', 'check', 'reason', 'result', 'fee', 'advance',
+    'outstanding', 'cleared',
+  ];
+  const v = Result.fromItems(values, names);
+  const quote = { fee: hashText('my-fee'), funded: hashText('escrowed'), refund: hashText('returned') };
   const keys = (view) => view.map(([key]) => key);
-  assert.deepEqual(keys(viewEntries(v, { address: customer, slot: 0, accepted: false, auditor: true })), ['reason', 'amount', 'fee', 'advance']);
-  const lenderEntries = viewEntries(v, { address: lender, slot: 1, accepted: false, auditor: true });
+  assert.deepEqual(keys(viewEntries(v, { address: customer, slot: 0, accepted: false, auditor: true, quote })), ['reason', 'amount', 'fee', 'advance']);
+  const lenderEntries = viewEntries(v, { address: lender, slot: 1, accepted: false, auditor: true, quote });
   assert.deepEqual(keys(lenderEntries), ['amount', 'myFee', 'escrowed', 'returned', 'fee', 'advance']);
-  assert.equal(lenderEntries.find(([key]) => key === 'amount')[1], v.amount);
-  assert.equal(lenderEntries.find(([key]) => key === 'advance')[1], v.advance);
-  assert.deepEqual(keys(viewEntries(v, { address: customer, slot: 0, accepted: false, auditor: false })), ['reason']);
-  assert.deepEqual(keys(viewEntries(v, { address: observer, slot: 0, accepted: false, auditor: true })), ['amount', 'fee', 'advance']);
+  assert.equal(lenderEntries.find(([key]) => key === 'amount')[1], values[12]);
+  assert.equal(lenderEntries.find(([key]) => key === 'advance')[1], values[18]);
+  assert.deepEqual(keys(viewEntries(v, { address: customer, slot: 0, accepted: false, auditor: false, quote })), ['reason']);
+  assert.deepEqual(keys(viewEntries(v, { address: observer, slot: 0, accepted: false, auditor: true, quote })), ['amount', 'fee', 'advance']);
 });
 
 /** Runtime code of the local build with the token immutables filled in, as deployed. */

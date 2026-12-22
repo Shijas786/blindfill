@@ -1013,7 +1013,7 @@ export async function decryptHandles(sdk, contractAddress, entries) {
   return Object.fromEntries(live.map(([key, handle]) => [key, BigInt(clear[handle])]))
 }
 
-export function viewEntries(v, { address, slot, accepted, auditor }) {
+export function viewEntries(v, { address, slot, accepted, auditor, quote }) {
   const supplier = sameAddress(v.supplier, address)
   const decided = v.check !== ZeroHash
   let entries
@@ -1023,7 +1023,7 @@ export function viewEntries(v, { address, slot, accepted, auditor }) {
   } else if (sameAddress(v.customer, address)) {
     entries = [['reason', decided && v.reason]]
   } else if (slot) {
-    const q = v.quote ?? {}
+    const q = quote ?? {}
     entries = [['amount', accepted && v.amount], ['myFee', q.fee], ['escrowed', q.funded], ['returned', q.refund], ['advance', Number(v.winner) === slot && v.advance]]
   } else {
     entries = []
@@ -1061,7 +1061,7 @@ export async function readMyView(id) {
   const accepted = !['Submitted', 'Checking', 'Refused'].includes(STAGES[Number(v.stage)]) && Number(v.quoteDeadline) > 0
   const auditor = won && !sameAddress(v.supplier, s.address) && await fill.isAuditor(BigInt(id), s.address)
   if (role === 'observer' && auditor) role = 'auditor'
-  const entries = viewEntries({ ...v, quote }, { address: s.address, slot, accepted, auditor })
+  const entries = viewEntries(v, { address: s.address, slot, accepted, auditor, quote })
   const values = await privateRead(s, () => decryptHandles(s.sdk, d.blindFill, entries))
   return { role, ...values }
 }
