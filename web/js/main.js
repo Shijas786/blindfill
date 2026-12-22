@@ -1,5 +1,5 @@
 import { $, $$ } from './dom.js';
-import { MARK, STEP_ART, icon, ENGRAVING, SEALED_BIDS, ARCHIVE } from './art.js';
+import { MARK, STEP_ART, icon, ENGRAVING, HANDOFF, ARCHIVE } from './art.js';
 import { initDemo } from './demo.js';
 import { initReceipts } from './receipts.js';
 import { loadAdapter } from './evidence.js';
@@ -10,7 +10,7 @@ import frauncesLicense from '../fonts/Fraunces-OFL.txt?url';
 $('#geist-license').href = geistLicense;
 $('#fraunces-license').href = frauncesLicense;
 for (const slot of $$('[data-mark]')) slot.innerHTML = MARK;
-for (const slot of $$('[data-courier]')) slot.innerHTML = SEALED_BIDS;
+for (const slot of $$('[data-courier]')) slot.innerHTML = HANDOFF;
 for (const slot of $$('[data-step-art]')) slot.innerHTML = STEP_ART[slot.dataset.stepArt];
 
 for (const slot of $$('[data-icon]')) slot.innerHTML = icon(slot.dataset.icon);

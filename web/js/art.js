@@ -25,48 +25,70 @@ export const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" fill="none"
 
 // Security-print linework generated locally, not a proof or a token.
 const repeat = (n, draw) => Array.from({length:n}, (_,i) => draw(i)).join('');
-const wax = `<path fill="currentColor" stroke="none" d="M-6-16q6-5 12 0 10 0 10 9 6 6 1 12 0 9-10 11-6 6-13 1-10 0-11-11-5-6 1-12 0-9 10-10Z"/>
-  <circle r="13.5" stroke="var(--gold)" stroke-width="1.5"/>`;
 
-const sealedBid = (x, tilt) => `<g transform="translate(${x} 96) rotate(${tilt})">
-  <rect x="-51" y="-32" width="104" height="70" rx="3" fill="currentColor"/>
-  <rect x="-52" y="-35" width="104" height="70" rx="3" fill="var(--tint)"/>
-  <path d="M-51 34L0-8l51 42" fill="var(--sheet)"/>
-  <path d="M-50-33 0 14l50-47" fill="var(--sheet)"/>
-  <path d="M-43-33 0 6l43-39" stroke-width="1.4" stroke-dasharray="3 4"/>
-  ${repeat(6, i => `<path stroke-width="1.3" d="M${-42+i*6} 31l11-9m${62-i*6} 0 11 9"/>`)}
-  <g transform="translate(0 7) scale(.91)">
-    ${wax}
-    <path d="M-5-2v-3a5 5 0 0 1 10 0v3" stroke="var(--sheet)"/>
-    <rect x="-7" y="-2" width="14" height="10" rx="2" stroke="none" fill="var(--sheet)"/>
-  </g>
-</g>`;
-
-export const SEALED_BIDS = `<svg viewBox="0 0 300 190" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
-  ${sealedBid(65, -17)}
-  ${sealedBid(235, 17)}
-  <path d="M88 100l56-46q6-5 12 0l56 46v74H88Z" fill="currentColor"/>
-  <g class="winning-slip">
-    <g transform="rotate(-5 150 92)">
-      <path d="M101 14h80l17 17v115h-97Z" fill="var(--sheet)"/>
-      <path d="M181 14v17h17Z" fill="var(--gold)"/>
-      <path d="M112 27h31m-31 8h54m-54 10h75m-75 47h43m16 0h16m-75 10h43m16 0h16m-75 10h75" stroke-width="2.4"/>
-      <g transform="rotate(-4 150 67)">
-        <rect x="110" y="50" width="79" height="34" rx="1" fill="var(--sheet)"/>
-        <path d="M119 76V58h7a5.5 5.5 0 0 1 0 11h-7m16 7 7-18 7 18m-11-6h8m9-12h8m-4 0v18m-4 0h8m7 0V58h3a9 9 0 0 1 0 18Z" stroke-width="4.3"/>
-      </g>
+export const HANDOFF = `<svg viewBox="0 0 540 340" aria-hidden="true" fill="var(--wash)" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(8 6) rotate(-4 260 172)">
+    <path d="M123 181C132 150 139 118 168 106L238 75C256 65 282 71 312 69Q345 66 379 42L449 152C408 157 372 180 353 198C339 210 331 218 312 221Q284 243 249 241L164 204Z" fill="currentColor"/>
+    <path d="M430 157C388 163 361 194 349 203C341 210 333 212 325 212C315 217 304 224 299 222L286 201L331 145L412 119Z"/>
+    <g stroke-width="1.7" fill="none">
+      ${repeat(18, i=>`<path d="M${321+i*3} ${164-i*.9}q-4 12 ${-22+i*1.42} ${42-i*1.35}"/>`)}
+      ${repeat(9,i=>`<path d="M${302+i*5} ${190+i*.7}l17 13"/>`)}
     </g>
+    <path d="M320 176C319 199 312 219 293 228L268 243C239 257 224 249 217 238Q209 228 220 219L260 184Z"/>
+    <path d="M274 202Q276 225 260 236L232 254Q211 266 180 248Q171 243 179 226L230 187Z"/>
+    <path d="M300 192q25 7 25 21-5 10-29 17-7 2-13-2M264 214q11 10 11 22"/>
+    <g fill="none" stroke-width="1.75">
+      ${repeat(14,i=>`<path d="M${302-i*4} ${195+i*1.65}q-6 14 ${-9+i*.44} ${24+i*.5}"/>`)}
+      ${repeat(8,i=>`<path d="M${285-i*4} ${211+i*2}l${10-i*.8} 12"/>`)}
+      <path d="M277 233q-6-1-10-9m14 5-10-11M297 219q11-5 18-14m-23 12q7-3 13-10M321 210q8-13 16-26m-4 22 15-21"/>
+    </g>
+    <path d="M381 44C335 73 312 70 267 70Q248 68 227 81L166 105Q155 109 143 125L102 175Q90 190 103 199C114 207 129 202 142 189Q161 175 180 150Q202 147 219 141Q264 160 299 170C333 184 379 164 405 150"/>
+    <g fill="none" stroke-width="1.8">
+      ${repeat(16,i=>`<path d="M${103+4*i} ${174-4.2*i}q15 0 ${20+1.2*i} ${20-i*.17}"/>`)}
+      ${repeat(14,i=>`<path d="M${161+i*4.5} ${143-i*1.6}q4-13 ${16+i*.9} ${-18-i*.8}"/>`)}
+      ${repeat(16,i=>`<path d="M${163+i*5} ${110-2*i}q${10-i*.4} ${1+i*.13} ${16-i*.65} ${14+i*.1}"/>`)}
+      <path d="M111 176C125 161 139 138 155 129M147 142q14-15 28-11m-23 8q8-4 19-4m-17 7q10-4 20-2M178 144q16-14 42-18M171 146q26-20 48-24m4-37 14 6m-20-3q7 0 14 6"/>
+    </g>
+    <path fill="currentColor" stroke="none" d="M116 196Q167 134 194 132L229 121L221 149L151 205Z"/>
+    <g transform="rotate(-17 154 214)">
+      <path d="M19 169Q87 177 216 156L229 255Q116 276 10 269Z" fill="var(--gold)"/>
+      <path d="M27 177Q103 182 209 164L221 248Q119 266 18 262Z" fill="none" stroke-width="1.9"/>
+      <g stroke-width="1.2" fill="none">
+        ${repeat(11,i=>`<path d="M${29+i*.9} ${180+i*7}Q76 ${180+4*i} 116 ${221+2*i}T209 ${202+4*i}"/>`)}
+        ${repeat(18,i=>`<ellipse cx="82" cy="221" rx="14" ry="33" transform="rotate(${i*10} 82 221)"/>`)}
+      </g>
+      <circle cx="82" cy="221" r="18" fill="var(--gold)" stroke-width="2"/>
+      <path d="M75 211v20m5-20h5q6 0 6 4H80Zm0 7h11q-2 4-6 4h-5Zm0 7h7q5 0 5 4H80Z" stroke-width="2"/>
+      <path d="M127 231l45-5m-44 11 57-6" stroke-width="2"/>
+      <path d="M142 174Q125 201 141 210Q159 220 190 212L218 206L215 164Z" fill="currentColor" opacity=".35" stroke="none"/>
+    </g>
+    <path d="M386 41Q352 62 325 67Q310 71 276 70Q253 69 244 77Q224 101 209 123Q198 136 168 153Q141 168 140 181Q136 202 165 207C185 211 214 199 238 183Q258 170 279 170C309 174 333 181 366 164Q392 150 416 147" stroke-width="3.8"/>
+    <path fill="currentColor" stroke="none" d="M152 201Q175 208 195 197Q234 170 245 166Q264 157 295 161Q359 164 389 140L421 144L353 172Q329 185 285 170Q253 164 214 197Q178 219 152 201"/>
+    <g fill="none" stroke-width="1.6">
+      ${repeat(22,i=>`<path d="M${166+i*4} ${204-i*1.9}q${25-i*.9} -7 ${32-i*.8} ${-24-i*1.4}"/>`)}
+      ${repeat(26,i=>`<path d="M${255+4*i} ${167+Math.sin(i*.17)*6}q${13+i*.4} ${-13+i*.4} ${18-i*.3} ${-38-14*Math.cos(.31*i)}"/>`)}
+      ${repeat(14,i=>`<path d="M${285+4*i} ${159-i*.4}q26 ${-2-i*.35} 44 ${-19-i*.44}"/>`)}
+      ${repeat(12,i=>`<path d="M${344+4*i} ${159-i*1.6}q8-9 11-${35+i*3}"/>`)}
+      ${repeat(8,i=>`<path d="M${209+i*4.5} ${124-i*5.8}q7-3 ${21-i} ${3-i*.55}"/>`)}
+      ${repeat(10,i=>`<path d="M${251+i*6} ${77-i*.38}q${9-i*.5} 3 ${17-i*.9} ${14-i*.5}"/>`)}
+      <path d="M251 95q32 11 66-3m-49 7q18 6 37 1m-47 8q23 7 34 4m30-29q23 0 54-26M240 104q-3 11 7 22m-12-15q0 9 6 17m-33 7q17-1 21 20m-25-17q17 3 17 17m-21-13q11 1 13 11M187 152q2 11 9 14m-5-17q0 6 8 12m-4-14q6 0 9 10M159 194q18 5 32-7"/>
+      <path d="M149 174q8-10 27-16 10-1 14 13-2 8-20 16-18 5-23-3-2-5 2-10Z" fill="var(--sheet)" stroke-width="2.2"/>
+      <path d="M154 173q-5 10 6 13m-2-15q-4 4-1 9m24-16q7 2 5 8m-18 11 13-7m-1 6-13 7"/>
+    </g>
+    <path d="M362 47 409 23Q453 51 463 144L407 167Q400 94 362 47Z" fill="var(--sheet)"/>
+    <path d="M369 50Q398 83 413 160m-44-116q37 39 50 115" fill="none" stroke-width="1.75"/>
+    <g stroke-width="1.35">
+      ${repeat(13,i=>`<path d="M${382+2.6*i} ${47+8.6*i}l${18+1.6*i}-${8+1.3*i}"/>`)}
+    </g>
+    <ellipse cx="423" cy="126" rx="6" ry="9" fill="currentColor" transform="rotate(-18 423 126)"/>
+    <path d="M399 27 486 1 524 116 439 155Q430 67 399 27" fill="currentColor" stroke="none"/>
+    <g stroke="var(--wash)" fill="none" stroke-width="1.7">
+      ${repeat(21,i=>`<path d="M${404+i*1.7} ${29+5.7*i}l${68-i*1.1} -${23-i*.18}"/>`)}
+      <path d="M410 28Q446 82 446 146" stroke-width="2"/>
+    </g>
+    <path stroke="none" fill="var(--wash)" d="M472 3l51-20 32 144-56 10Q482 50 472 3"/>
+    <g stroke-width="2.6">${repeat(26,i=>`<path d="M${453+1.52*i} ${19+i*4.15}l${30+8*Math.sin(i*2.85)} -12"/>`)}</g>
   </g>
-  <path d="M88 100l62 46 62-46v78H88Z" fill="var(--gold)"/>
-  <path d="M88 178l62-44 62 44" fill="var(--gold)"/>
-  <path d="M89 179h123v-78" stroke-width="5"/>
-  ${repeat(6, i => `<path d="M94 ${113+i*5}l${8+i*4} ${6+i*3}M206 ${113+i*5}l-${8+i*4} ${6+i*3}" stroke-width="1.4"/>`)}
-  <g transform="translate(150 142) scale(1.24)">
-    ${wax}
-    <path d="M-7 0l5 5 10-11" stroke="var(--sheet)" stroke-width="4"/>
-  </g>
-  <path d="M78 40 62 28m23 5-7-18m131 13 9-18m-1 26 18-11M56 164h19m151 0h22m-178 13h6m148 0h9"/>
-  <path fill="var(--gold)" stroke-width="2" d="M35 28q1 15 12 15-11 1-12 15-1-14-12-15 11-1 12-15m227 1q1 16 13 17-12 1-13 16-1-15-13-16 12-1 13-17"/>
 </svg>`;
 
 export const ARCHIVE = `<svg viewBox="0 0 280 180" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">

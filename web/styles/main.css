@@ -123,14 +123,15 @@ a:hover { color: var(--accent-deep); }
 em { font-style: italic; font-weight: 525; color: var(--accent); }
 .display em { position: relative; white-space: nowrap; }
 .hero em::after { content:''; position: absolute; left: 1%; bottom: -.015em; height: .11em; width: 99%; background: var(--gold); clip-path: polygon(1% 52%, 25% 15%, 58% 0, 88% 23%, 100% 66%, 79% 50%, 94% 95%, 56% 61%, 21% 66%, 0 100%); transform-origin: left; animation: seal .62s .45s var(--ease) backwards; }
-.courier { position: absolute; width: 35%; right: -4%; top: -26%; color: var(--accent-deep); }
+.courier { position: absolute; color: var(--accent-deep); }
+.hero .courier { width: 40%; right: -8%; top: -27%; }
 .courier svg { width: 100%; }
 #archive-art { animation: deliver 1.15s var(--ease) backwards; }
 #archive-art svg { animation: glide 6s ease-in-out infinite alternate; }
-.winning-slip { animation: open-bid .88s .12s var(--ease) backwards; }
-@keyframes open-bid {
-  from { transform: translateY(28px); }
-  68% { transform: translateY(-3px); }
+[data-courier] { animation: handoff .85s .1s var(--ease) backwards; }
+@keyframes handoff {
+  from { opacity: 0; transform: translate(9%, -7%) rotate(4deg); }
+  70% { transform: translate(-1%, 1%) rotate(-1deg); }
 }
 @keyframes deliver { from { opacity: 0; transform: translate(-45%,15%) rotate(10deg); } }
 @keyframes glide { to { transform: translate(2%, -5%) rotate(-3deg); } }
@@ -333,6 +334,7 @@ h3 { font: 590 26px/1.2 var(--serif); letter-spacing: -.035em; }
 .adapter-status[data-state="loading"] i { animation: pulse 1s ease-in-out infinite; }
 .adapter-status[data-state="error"] i { background: var(--stop); }
 @media (max-width: 1140px) {
+  .hero .courier { width: 34%; right: -6%; }
   .steps { grid-template-columns: 1fr; gap: 0; margin-top: 12px; }
   .steps li { grid-template-columns: 9px minmax(0,1fr) auto; grid-template-rows: auto auto; gap: 1px 12px; padding: 10px 0; border-bottom: var(--panel); align-items: center; }
   .step-bar { grid-row: 1/3; margin: 0; height: 9px; border-radius: 100%; }
@@ -378,7 +380,7 @@ h3 { font: 590 26px/1.2 var(--serif); letter-spacing: -.035em; }
   .rc-toolbar .btn { flex: none; }
   .hero-copy { padding-bottom: 0; }
   .hero .display { margin-bottom: 17px; }
-  .hero .courier { right: 1%; top: -12%; width: 32%; }
+  .hero .courier { right: -2%; top: -18%; width: 34%; }
   .hero .display { margin-top: 14px; }
   .eyebrow,.tag { font-size: 10.5px; }
   .lede { margin-top: 15px; font-size: 15px; line-height: 1.47; }
