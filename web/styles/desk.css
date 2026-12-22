@@ -91,6 +91,29 @@
 .desk-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
 .desk-btn.solid:hover:not(:disabled) { filter: brightness(.85); }
 .desk-btn:disabled { cursor: progress; opacity: .55; }
+.desk-rolebar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.desk-role-tab {
+  appearance: none;
+  background: var(--sheet);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  padding: 9px 16px;
+  font: 600 13px/1 var(--sans);
+  cursor: pointer;
+}
+.desk-role-tab[aria-selected="true"] {
+  background: var(--action);
+  color: white;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.desk-role-tab:hover:not([aria-selected="true"]) {
+  background: var(--accent-soft, #f3edf7);
+}
 #live-root form.desk-row { align-items: end; margin: 22px 0 26px; }
 #live-root form.desk-row label { width: min(330px,55%); }
 #live-root form.desk-row a { padding: 10px; }

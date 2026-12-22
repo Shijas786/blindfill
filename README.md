@@ -2,7 +2,7 @@
 
 **Get paid before your customer pays you.** Invite three lenders to quote a fee on an unpaid invoice. The cheapest funded offer within your limit wins. Other lenders can't fund that invoice again through BlindFill while the pledge is open.
 
-[Run the demo](https://blindfill-invoices.vercel.app/) · [Check the receipts](https://blindfill-invoices.vercel.app/#/receipts) · [Use a wallet](https://blindfill-invoices.vercel.app/#/live) · [Pages mirror](https://shijas786.github.io/blindfill/)
+[Open app](https://blindfill-invoices.vercel.app/) · [Dashboard](https://blindfill-invoices.vercel.app/#/dashboard) · [Live desk](https://blindfill-invoices.vercel.app/#/live) · [Docs](https://blindfill-invoices.vercel.app/#/docs) · [Verify](https://blindfill-invoices.vercel.app/#/verify) · [Pages mirror](https://shijas786.github.io/blindfill/)
 
 [![BlindFill: recorded invoice, sealed lender bids and supplier payout](web/public/share.png)](https://blindfill-invoices.vercel.app/)
 
@@ -14,8 +14,8 @@ The fastest path needs no wallet or install.
 
 | Time | Step | What it shows |
 | --- | --- | --- |
-| 0:00–0:30 | Open the [demo](https://blindfill-invoices.vercel.app/) and choose **Replay recorded**. Pause one step, then skip to the end. | A complete invoice lifecycle with matching books, two refusals, repayment and release |
-| 0:30–2:00 | Open [Receipts](https://blindfill-invoices.vercel.app/#/receipts) and choose **Verify on BSC**. | The browser independently reads the deployment, events, ordered receipts and Zama KMS signatures from chain 97 |
+| 0:00–0:30 | Open the [landing walkthrough](https://blindfill-invoices.vercel.app/) and choose **Replay recorded**. Pause one step, then skip to the end. | A complete invoice lifecycle with matching books, two refusals, repayment and release |
+| 0:30–2:00 | Open [Dashboard](https://blindfill-invoices.vercel.app/#/dashboard) (or [Verify](https://blindfill-invoices.vercel.app/#/verify)) and choose **Verify on BSC**. | The browser independently reads the deployment, events, ordered receipts and Zama KMS signatures from chain 97 |
 | 2:00–4:00 | Open the [Live desk](https://blindfill-invoices.vercel.app/#/live) and compare [invoice #10](https://blindfill-invoices.vercel.app/#/live/10) with [invoice #11](https://blindfill-invoices.vercel.app/#/live/11). | One-wallet demo contracts beside separate test wallets; both public outcomes are readable without connecting |
 | 4:00–5:00 | In a clone, run `npm ci` then `npm run verify`. | The same read-only testnet checks outside the hosted interface |
 
@@ -35,7 +35,7 @@ The demo customer and lenders are [contracts](src/DemoDesk.sol), not independent
 
 ### Try your own invoice
 
-Open the [Live desk](https://blindfill-invoices.vercel.app/#/live) with a test wallet and [free tBNB for gas](https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/). Use made-up details. With a demo panel you only need one wallet. With separate wallets, each lender and the repaying customer can claim and authorize cUSDCMock in the desk. [Step-by-step instructions](web/README.md#try-it)
+Open [Dashboard](https://blindfill-invoices.vercel.app/#/dashboard) with a test wallet and [free tBNB for gas](https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/) to claim `cUSDCMock` and authorize BlindFill, then jump straight into your role on the [Live desk](https://blindfill-invoices.vercel.app/#/live) (**Supplier**, **Customer**, **Lender**, or **Auditor**). Use made-up details. Single-wallet sandbox mode lets one wallet run the full lifecycle; separate-wallet mode lets independent wallets play each role. See [Docs](https://blindfill-invoices.vercel.app/#/docs) for contract addresses and the privacy boundary, or the [step-by-step guide](web/README.md#try-it).
 
 Compare [invoice #10](https://blindfill-invoices.vercel.app/#/live/10) (one wallet and demo contracts) with [invoice #11](https://blindfill-invoices.vercel.app/#/live/11) (separate test wallets for the supplier, customer and three lenders). You can inspect the public outcome of either without connecting.
 
@@ -140,7 +140,7 @@ npm run dev
 
 [BlindFill on Sourcify](https://repo.sourcify.dev/97/0xE503eE5706e19095FaA03E713637Aa7F701760eA/) · [DemoDesk](https://repo.sourcify.dev/97/0x138645EF4E898A3894115a4feA47cE079D4608Ca/) · [Official cUSDCMock](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) · [Deployment and all receipts](web/evidence.json)
 
-Current results: 32 Foundry tests (28 for BlindFill, 4 for DemoDesk) and 141 Node tests covering the wallet, proof checks, the demo server, rate limits and the UI.
+Current results: 32 Foundry tests (28 for BlindFill, 4 for DemoDesk) and 149 Node tests covering the wallet, proof checks, the demo server, rate limits and the UI.
 
 See the [web guide](web/README.md) for one-wallet and independent-wallet instructions. Public reads use multiple RPC endpoints. Override the command-line RPC with `BSC_TESTNET_RPC`.
 
@@ -175,7 +175,7 @@ src/        BlindFill.sol (registry, quotes, settlement), DemoDesk.sol (demo cou
 test/       Foundry tests with Zama's cleartext FHE stack
 scripts/    deploy, demo, audit, export and verify against BSC testnet
 server/     no-wallet run service: runner, rate limits, Dockerfile
-web/        site: demo, receipts, live desk, chain adapter, Node tests
+web/        site: landing walkthrough, Dashboard, Live desk (Supplier/Customer/Lender/Auditor), Docs, Verify, chain adapter, Node tests
 ```
 
 ## Limits and mainnet path

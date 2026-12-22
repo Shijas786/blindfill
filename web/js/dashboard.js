@@ -212,14 +212,28 @@ export function initDashboard(wallet, load = loadAdapter) {
     }
   }
 
+  function syncRoleLinks() {
+    const label = `${currentRole[0].toUpperCase()}${currentRole.slice(1)}`;
+    const href = `#/live/${currentRole}`;
+    for (const selector of ['#open-role-desk', '#next-role-link']) {
+      const link = $root(selector);
+      if (!link) continue;
+      link.href = href;
+      link.textContent = `Open ${label} desk →`;
+    }
+  }
+
   function renderWallet() {
     const address = wallet.state.address;
+    const claimDone = claimedInTab || (lastDecrypted != null ? lastDecrypted > 0n : holdsTokens);
     $root('#dash-wallet').textContent = address ? shortAddress(address) : 'Not connected';
     $root('#connect-dashboard').hidden = Boolean(address);
     for (const selector of ['#claim-test', '#authorize-test', '#decrypt-balance']) {
       $root(selector).hidden = !address;
       $root(selector).disabled = busy || !address;
     }
+    const openDesk = $root('#open-role-desk');
+    if (openDesk) openDesk.hidden = !address || !claimDone;
     $root('#connect-dashboard').disabled = busy || Boolean(address);
     $root('#claim-test').disabled = busy;
     $root('#authorize-test').disabled = busy || authorized === true;
@@ -228,6 +242,7 @@ export function initDashboard(wallet, load = loadAdapter) {
     renderGas();
     renderBalance();
     updateChecklist();
+    syncRoleLinks();
   }
 
   function statusMessage(...children) {
@@ -262,6 +277,7 @@ export function initDashboard(wallet, load = loadAdapter) {
     $root('#role-tasks').replaceChildren(...steps.map(task));
     $root('#next-title').textContent = data.next[0];
     $root('#next-detail').textContent = data.next[1];
+    syncRoleLinks();
     $root('#role-boundary').replaceChildren(...data.boundary.map((line) => h('li', { text: line })));
     $root('#ledger-rows').replaceChildren(...records.map((record) => {
       const isFunded = record.outcome === 'funded';
@@ -335,10 +351,14 @@ export function initDashboard(wallet, load = loadAdapter) {
       if (tokenBalanceResult.status === 'fulfilled') holdsTokens = tokenBalanceResult.value;
       else errors.push(tokenBalanceResult.reason);
       renderWallet();
-      if (txHash) statusMessage('Confirmed · ', txLink(txHash));
+      const roleLabel = `${currentRole[0].toUpperCase()}${currentRole.slice(1)}`;
+      const nextStep = authorized
+        ? [' · Next: ', h('a', { href: `#/live/${currentRole}`, text: `Open ${roleLabel} desk →` })]
+        : [' · Next: authorize BlindFill for 24h, or ', h('a', { href: `#/live/${currentRole}`, text: `open ${roleLabel} desk →` })];
+      if (txHash) statusMessage('Confirmed · ', txLink(txHash), ...nextStep);
       else if (errors.length) statusMessage(adapter.errorMessage(errors[0]));
       else if (BigInt(gasBalance ?? 0) === 0n) statusMessage('Wallet connected. Get tBNB for gas before sending a transaction. ', faucetLink());
-      else statusMessage('Wallet connected. Choose a role and continue.');
+      else statusMessage('Wallet connected. Choose a role below and open its desk.');
       if (errors.length && txHash) statusMessage('Confirmed · ', txLink(txHash), ' · ', adapter.errorMessage(errors[0]));
     } catch (error) {
       if (current()) statusMessage(adapter?.errorMessage(error) ?? String(error?.message ?? error));

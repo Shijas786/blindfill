@@ -80,12 +80,17 @@ function resolveRoute() {
   return current ?? 'demo';
 }
 
+const LIVE_ROLES = new Set(['supplier', 'customer', 'lender', 'auditor']);
 const resolveLiveId = () => /^#\/live\/(\d{1,18})$/.exec(location.hash)?.[1] ?? null;
+const resolveLiveRole = () => {
+  const match = /^#\/live\/([a-z]+)$/.exec(location.hash)?.[1];
+  return match && LIVE_ROLES.has(match) ? match : null;
+};
 
 function route({ focus = false } = {}) {
   const name = resolveRoute();
   if (name === current) {
-    if (name === 'live' && location.hash.startsWith('#/live')) receipts.showLive(resolveLiveId());
+    if (name === 'live' && location.hash.startsWith('#/live')) receipts.showLive(resolveLiveId(), { role: resolveLiveRole() });
     return;
   }
   if (current === 'live') receipts.hideLive();
@@ -99,7 +104,7 @@ function route({ focus = false } = {}) {
   document.body.dataset.view = name;
   if (name === 'dashboard') dashboard?.show();
   if (name === 'receipts') receipts.show();
-  if (name === 'live') receipts.showLive(resolveLiveId());
+  if (name === 'live') receipts.showLive(resolveLiveId(), { role: resolveLiveRole() });
   if (focus) {
     window.scrollTo(0, 0);
     $(`#view-${name} [data-focus]`)?.focus({ preventScroll: true });

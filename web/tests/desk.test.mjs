@@ -454,3 +454,20 @@ test('one-wallet copy is scoped to this invoice, tab and account, and never to i
   await submit();
   assert.equal(reference(), '');
 });
+
+test('live desk renders Supplier, Customer, Lender and Auditor role views without Demo panel wording', async () => {
+  const { root, desk } = setup({
+    demoParties: () => ({ customer: v.customer, panels: [v.lenders, v.lenders] }),
+  });
+  await desk.showLive(null, { role: 'supplier' });
+  const tabs = root.querySelectorAll('.desk-role-tab').map((t) => t.textContent);
+  assert.deepEqual(tabs, ['Supplier', 'Customer', 'Lender', 'Auditor']);
+  assert.match(root.textContent, /Fund an invoice · Supplier/);
+  assert.doesNotMatch(root.textContent, /Demo panel [AB]/);
+  await desk.showLive(null, { role: 'customer' });
+  assert.match(root.textContent, /Customer desk/);
+  await desk.showLive(null, { role: 'lender' });
+  assert.match(root.textContent, /Lender desk/);
+  await desk.showLive(null, { role: 'auditor' });
+  assert.match(root.textContent, /Auditor desk/);
+});
