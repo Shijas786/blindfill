@@ -2,6 +2,7 @@
 import { createAppKit } from '@reown/appkit'
 import { EthersAdapter } from '@reown/appkit-adapter-ethers'
 import { bscTestnet } from '@reown/appkit/networks'
+import { OptionsController } from '@reown/appkit-controllers'
 // The npm implementation, not Node's builtin or Vite's browser-external stub.
 import { Buffer } from 'buffer/index.js'
 import { CHAIN_ID, ensureBscTestnet as ensureChain } from './js/network.js'
@@ -52,11 +53,23 @@ export function siteMetadata(href) {
   return { url: base.href, icons: [new URL('icon.svg', base).href] }
 }
 
+/**
+ * AppKit 1.8 applies cloud authentication before mounting the modal, which checks a restored
+ * wallet immediately. Clear it on assignment, not after the modal is ready.
+ */
+export function withoutSignIn(modal) {
+  const unsubscribe = OptionsController.subscribeKey('siwx', (siwx) => {
+    if (siwx) OptionsController.setSIWX(undefined)
+  })
+  modal.ready().then(unsubscribe, unsubscribe)
+  return modal
+}
+
 export function createModal(projectId) {
   if (!projectId) throw new Error('WalletConnect is not configured in this build.')
   installBuffer()
   const { url, icons } = siteMetadata(globalThis.location.href)
-  return createAppKit({
+  return withoutSignIn(createAppKit({
     adapters: [new BscTestnetEthersAdapter()],
     networks: [bscTestnet],
     defaultNetwork: bscTestnet,
@@ -69,8 +82,8 @@ export function createModal(projectId) {
     },
     themeMode: 'light',
     themeVariables: {
-      '--w3m-accent': '#c43e08',
-      '--w3m-color-mix': '#faf8f5',
+      '--w3m-accent': '#693597',
+      '--w3m-color-mix': '#f3edf7',
       '--w3m-color-mix-strength': 8,
       '--w3m-border-radius-master': '2px',
       '--w3m-z-index': 1000,
@@ -97,5 +110,5 @@ export function createModal(projectId) {
       smartSessions: false,
       connectMethodsOrder: ['wallet'],
     },
-  })
+  }))
 }

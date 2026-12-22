@@ -24,6 +24,7 @@
     "@fhevm/solidity": "0.14.9",
     "@reown/appkit": "1.8.24",
     "@reown/appkit-adapter-ethers": "1.8.24",
+    "@reown/appkit-controllers": "1.8.24",
     "@zama-fhe/sdk": "3.10.0",
     "buffer": "6.0.3",
     "ethers": "6.18.0"

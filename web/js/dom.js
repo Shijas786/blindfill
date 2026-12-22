@@ -19,4 +19,3 @@ export function h(tag, props = {}, ...children) {
 }
 
 export const reduceMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-export const wait = (ms) => new Promise((r) => setTimeout(r, reduceMotion() ? Math.min(ms, 60) : ms));

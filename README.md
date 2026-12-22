@@ -10,7 +10,7 @@ Built with Zama FHE on BNB Smart Chain testnet (97). All amounts use Zama's six-
 
 ## Try the same invoice three ways
 
-Choose **Run live**. A server wallet submits 13 transactions. No wallet, deposit or signature is needed from you. If someone has already started a run, you join it. **Replay recorded** plays the published transactions without sending new ones.
+Choose **Run live**. A server wallet submits 13 transactions. No wallet, deposit or signature is needed from you. If someone has already started a run, you join it. **Replay recorded** walks through the published transactions in about 30 seconds without sending new ones. Pause to inspect a step, resume, or skip to the end.
 
 | Case | What happened in the recorded run | BscScan |
 | --- | --- | --- |
@@ -21,6 +21,12 @@ Choose **Run live**. A server wallet submits 13 transactions. No wallet, deposit
 Only **after** both refusals did the customer repay the winning lender. [Proof of repayment released the pledge](https://testnet.bscscan.com/tx/0x6b94154984d1af275dcbbd9df56d3753a82b2a985af5ca5c9a837fda31eeb19e).
 
 The demo customer and lenders are [contracts](src/DemoDesk.sol), not independent businesses. The supplier controls the demo customer's inputs. The demo lenders wrap a fixed public amount of test tokens and compute fees using encrypted random rates. The demo deliberately publishes its invented inputs and the supplier's decrypted results. **Verify on BSC** checks the deployment, parties, ordered receipts, events and Zama KMS signatures for public outcomes. It cannot independently certify those private figures or the reasons for refusal.
+
+### Try your own invoice
+
+Open the [Live desk](https://blindfill-invoices.vercel.app/#/live) with a test wallet and [free tBNB for gas](https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/). Use made-up details. With a demo panel you only need one wallet. With separate wallets, each lender and the repaying customer can claim and authorize cUSDCMock in the desk. [Step-by-step instructions](web/README.md#try-it)
+
+Compare [invoice #10](https://blindfill-invoices.vercel.app/#/live/10) (one wallet and demo contracts) with [invoice #11](https://blindfill-invoices.vercel.app/#/live/11) (separate test wallets for the supplier, customer and three lenders). You can inspect the public outcome of either without connecting.
 
 ## Why encrypt the registry?
 
@@ -115,7 +121,7 @@ npm run dev
 
 [BlindFill on Sourcify](https://repo.sourcify.dev/97/0xE503eE5706e19095FaA03E713637Aa7F701760eA/) · [DemoDesk](https://repo.sourcify.dev/97/0x138645EF4E898A3894115a4feA47cE079D4608Ca/) · [Official cUSDCMock](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) · [Deployment and all receipts](web/evidence.json)
 
-Current results: 32 Foundry tests (28 for BlindFill, 4 for DemoDesk) and 126 Node tests covering the wallet, proof checks, the demo server, rate limits and the UI.
+Current results: 32 Foundry tests (28 for BlindFill, 4 for DemoDesk) and 130 Node tests covering the wallet, proof checks, the demo server, rate limits and the UI.
 
 See the [web guide](web/README.md) for one-wallet and independent-wallet instructions. Public reads use multiple RPC endpoints. Override the command-line RPC with `BSC_TESTNET_RPC`.
 
@@ -137,7 +143,7 @@ Inject dedicated low-balance test keys from a secret manager, never in a browser
 | Layer | Tools |
 | --- | --- |
 | Contracts | Solidity 0.8.28, `@fhevm/solidity` 0.14.9 with `ZamaBscConfig`, Foundry with `@fhevm/forge` |
-| Encryption in the browser | `@zama-fhe/sdk` 3.9.2 for encrypted inputs, user decryption and public decryption proofs |
+| Encryption in the browser | `@zama-fhe/sdk` 3.10.0 for encrypted inputs, user decryption and public decryption proofs |
 | Wallet | Reown AppKit 1.8.24 (WalletConnect, injected wallets) with ethers 6 |
 | Frontend | Vite 7, plain ES modules, no framework |
 | Demo runner | Node 22 server on Railway with a low-balance test wallet, rate limits and replay fallback |
