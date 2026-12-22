@@ -43,6 +43,63 @@ Losing fees are never published. Wallet addresses are **not anonymous**. Metadat
 
 See the [auditor grant for invoice 1](https://testnet.bscscan.com/tx/0x304ff6d6703c2040e6aebe26ec97e2bba02fbdb546756a2decce82274cd7e25b). The auditor can read the selected fee, not the three underlying quotes.
 
+## Architecture
+
+```mermaid
+sequenceDiagram
+    participant S as Supplier
+    participant C as Customer
+    participant B as BlindFill
+    participant K as Zama KMS
+    participant L as Lenders x3
+    S->>B: submit(enc fingerprint, enc amount, enc max fee)
+    C->>B: confirm(enc fingerprint, enc amount)
+    Note over B: FHE.eq on both copies,<br/>OR-tree over the customer's open pledges
+    B->>K: makePubliclyDecryptable(accepted)
+    K-->>B: signed yes or no
+    L->>B: quote(enc fee) + full face value in cUSDCMock
+    Note over B: FHE.le against limit, FHE.lt for the lowest eligible fee
+    B->>K: makePubliclyDecryptable(winning slot)
+    K-->>B: signed winning slot
+    B->>S: advance = amount - fee
+    B->>L: refunds to losing lenders
+    C->>B: repay(face value to winner)
+    K-->>B: signed "cleared", pledge released
+```
+
+Decisions that move money are decrypted by the Zama KMS and checked onchain with `FHE.checkSignatures` before the contract acts on them. Nobody can settle with a made-up winner or a made-up refusal.
+
+### Zama FHE in the contract
+
+| Where | FHE operations | Why |
+| --- | --- | --- |
+| Invoice match | `FHE.eq`, `FHE.and`, `FHE.gt`, `FHE.ne` | Supplier and customer copies must agree, with a non-zero amount and fingerprint |
+| Duplicate check | `FHE.eq` per open pledge, folded with `FHE.or` as a tree, then `FHE.select` | Depth grows with log₂ of the pledges; a refused invoice reserves an encrypted zero, so the registry never shows which check failed |
+| Fee limit | `FHE.min` | The supplier's cap can never exceed the invoice amount |
+| Sealed quotes | `FHE.le`, `FHE.eq`, `FHE.lt`, `FHE.select` | A quote counts only if it is under the limit and fully funded; the lowest one wins without revealing the others |
+| Settlement | `FHE.sub`, `confidentialTransfer` / `confidentialTransferFrom` | Advance, refunds and repayment move as encrypted cUSDCMock |
+| Public results | `FHE.makePubliclyDecryptable`, `FHE.checkSignatures` | Only yes/no, the winning slot and "cleared" ever become public |
+| Access control | `FHE.allow`, `FHE.allowThis`, `FHE.allowTransient` | Each party, and an optional auditor, can decrypt only its own fields |
+| Demo lenders | `FHE.randEuint64`, `FHE.mul`, `FHE.shr` | Encrypted random fee rates, so even the demo bids are sealed |
+
+### Why FHE and not ZK
+
+A zero-knowledge proof can show that one invoice is well formed, but the duplicate check has to compare a new invoice with secrets from other suppliers that nobody holds together. FHE lets the contract compare encrypted fingerprints from different parties, pick the lowest of three sealed fees and pay out encrypted amounts, with no trusted matcher holding the plaintext.
+
+## Deployed contracts (BSC testnet, chain 97)
+
+| Contract | Address | Role |
+| --- | --- | --- |
+| BlindFill | [`0xE503…60eA`](https://testnet.bscscan.com/address/0xE503eE5706e19095FaA03E713637Aa7F701760eA) · [Sourcify](https://repo.sourcify.dev/97/0xE503eE5706e19095FaA03E713637Aa7F701760eA/) | Registry, sealed quotes, settlement, repayment, auditor grants |
+| DemoDesk | [`0x1386…08Ca`](https://testnet.bscscan.com/address/0x138645EF4E898A3894115a4feA47cE079D4608Ca) · [Sourcify](https://repo.sourcify.dev/97/0x138645EF4E898A3894115a4feA47cE079D4608Ca/) | Demo customer and two panels of three demo lenders |
+| cUSDCMock | [`0xbD87…9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) | Zama's official confidential test USDC, six decimals |
+
+## Screens
+
+| No-wallet demo | Receipts |
+| --- | --- |
+| ![Demo with a funded invoice](docs/screenshots/demo.png) | ![Receipts checked against BSC testnet](docs/screenshots/receipts.png) |
+
 ## Verify or build locally
 
 Use Node 22.12+ and Git. Foundry is pinned through npm. The first build needs network access to download the Solidity compiler.
@@ -57,6 +114,8 @@ npm run dev
 ```
 
 [BlindFill on Sourcify](https://repo.sourcify.dev/97/0xE503eE5706e19095FaA03E713637Aa7F701760eA/) · [DemoDesk](https://repo.sourcify.dev/97/0x138645EF4E898A3894115a4feA47cE079D4608Ca/) · [Official cUSDCMock](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) · [Deployment and all receipts](web/evidence.json)
+
+Current results: 32 Foundry tests (28 for BlindFill, 4 for DemoDesk) and 126 Node tests covering the wallet, proof checks, the demo server, rate limits and the UI.
 
 See the [web guide](web/README.md) for one-wallet and independent-wallet instructions. Public reads use multiple RPC endpoints. Override the command-line RPC with `BSC_TESTNET_RPC`.
 
@@ -73,6 +132,27 @@ Inject dedicated low-balance test keys from a secret manager, never in a browser
 
 `npm run serve:demo` is different: it **sends transactions** when visitors request a run. Use one replica behind a trusted proxy that overwrites `X-Real-IP`. Supply `BLINDFILL_DEMO_WALLET_KEY` at runtime, set `DEMO_ORIGINS` to the comma-separated permitted site origins, and use `server/Dockerfile` with repository root as build context. The server exposes `GET /status`, `POST /runs` and `GET /runs/:id?after=<cursor>`. It keeps the latest 20 runs in memory, allows 3 starts per IP per hour, 8 per day and 60 globally per day. Limits reset on restart. Below 0.0025 tBNB it offers replay instead; replenish the wallet with [test BNB](https://www.bnbchain.org/en/testnet-faucet).
 
+## Tech stack
+
+| Layer | Tools |
+| --- | --- |
+| Contracts | Solidity 0.8.28, `@fhevm/solidity` 0.14.9 with `ZamaBscConfig`, Foundry with `@fhevm/forge` |
+| Encryption in the browser | `@zama-fhe/sdk` 3.9.2 for encrypted inputs, user decryption and public decryption proofs |
+| Wallet | Reown AppKit 1.8.24 (WalletConnect, injected wallets) with ethers 6 |
+| Frontend | Vite 7, plain ES modules, no framework |
+| Demo runner | Node 22 server on Railway with a low-balance test wallet, rate limits and replay fallback |
+| Hosting | Vercel and GitHub Pages |
+
+## Project layout
+
+```text
+src/        BlindFill.sol (registry, quotes, settlement), DemoDesk.sol (demo counterparties)
+test/       Foundry tests with Zama's cleartext FHE stack
+scripts/    deploy, demo, audit, export and verify against BSC testnet
+server/     no-wallet run service: runner, rate limits, Dockerfile
+web/        site: demo, receipts, live desk, chain adapter, Node tests
+```
+
 ## Limits and mainnet path
 
 This is an unaudited testnet prototype, not a credit guarantee. It trusts the customer to use consistent records, authenticate the supplier and repay. Collusion, a different customer account, inconsistent references or financing outside this registry can bypass the duplicate check. A released invoice is not permanently blacklisted.
@@ -80,3 +160,7 @@ This is an unaudited testnet prototype, not a credit guarantee. It trusts the cu
 Each customer has 64 slots including pending checks. A local isolated confirmation against 63 existing pledges used 9,917,162 FHE cost units and about 3.77 million EVM gas. Those are local measurements, not testnet fees. The comparison tree limits sequential depth, but total work still grows with the number of pledges.
 
 Before BNB Smart Chain mainnet: remove the demo counterparties, bind customer identities to verified accounting systems, add credit underwriting and default handling, audit the contracts and use a reviewed confidential settlement asset. Variable invoice amounts already work. Larger panels need bounded quote batches; larger registries need multi-transaction checks with reservations that prevent concurrent duplicate funding.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Fonts: Geist and Fraunces under the SIL Open Font License.
