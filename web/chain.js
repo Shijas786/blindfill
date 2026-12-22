@@ -87,7 +87,7 @@ export const CUSDC_ABI = [
   'error ERC7984UnauthorizedSpender(address holder, address spender)',
 ]
 
-export const DEMO_DESK_ABI = [
+export const TEST_DESK_ABI = [
   'function fill() view returns (address)',
   'function customer() view returns (address)',
   'function lenders(uint256 panel) view returns (address[3] list)',
@@ -95,7 +95,7 @@ export const DEMO_DESK_ABI = [
   'function quoteAndClose(uint256 id)',
 ]
 
-export const DEMO_CUSTOMER_ABI = [
+export const TEST_CUSTOMER_ABI = [
   'function confirm(uint256 id, bytes32 fingerprint, bytes32 amount, bytes proof)',
   'function repay(uint256 id)',
 ]
@@ -494,14 +494,14 @@ export async function verifyEvidence(record, { rpc = RPC_URLS } = {}) {
       : !txs.repay && !txs.release)
     const submit = await step('Submit', txs.submit, 'Submitted', [d.blindFill])
     check(checks, 'Supplier sent the invoice', sameAddress(submit.tx.from, v.supplier))
-    const confirm = await step('Confirm', txs.confirm, 'Confirmed', [d.blindFill, d.demoCustomer])
+    const confirm = await step('Confirm', txs.confirm, 'Confirmed', [d.blindFill, d.testCustomer])
     check(checks, 'Check result handle matches', confirm.args.check === v.check)
     const decide = await step('Decide', txs.decide, 'Decided', [d.blindFill])
     check(checks, 'Published decision matches', decide.args.accepted === funded)
     await signed(funded ? 'the invoice was accepted' : 'the invoice was refused', decide.tx, v.check, funded ? 1 : 0)
 
     if (funded) {
-      const close = await step('Quote and close', txs.close, 'Closed', [d.blindFill, d.demoDesk])
+      const close = await step('Quote and close', txs.close, 'Closed', [d.blindFill, d.testDesk])
       check(checks, 'Winning slot handle matches', close.args.result === v.result && Number(close.args.quotes) === Number(v.quotes))
       const settle = await step('Settle', txs.settle, 'Settled', [d.blindFill])
       check(
@@ -511,7 +511,7 @@ export async function verifyEvidence(record, { rpc = RPC_URLS } = {}) {
       )
       await signed('the winning slot', settle.tx, v.result, winner)
       if (txs.release) {
-        const repay = await step('Repay', txs.repay, 'RepaymentSent', [d.blindFill, d.demoCustomer])
+        const repay = await step('Repay', txs.repay, 'RepaymentSent', [d.blindFill, d.testCustomer])
         check(checks, 'Repayment handle matches the final attempt', repay.args.cleared === v.cleared)
         const release = await step('Release', txs.release, 'RepaymentChecked', [d.blindFill])
         check(checks, 'Repayment cleared and the pledge was released', release.args.cleared === true && stage === 'Repaid')
@@ -763,8 +763,8 @@ export function contracts(runner) {
     d,
     fill: new Contract(d.blindFill, BLINDFILL_ABI, runner),
     usd: new Contract(d.usd, CUSDC_ABI, runner),
-    desk: new Contract(d.demoDesk, DEMO_DESK_ABI, runner),
-    demoCustomer: new Contract(d.demoCustomer, DEMO_CUSTOMER_ABI, runner),
+    desk: new Contract(d.testDesk, TEST_DESK_ABI, runner),
+    testCustomer: new Contract(d.testCustomer, TEST_CUSTOMER_ABI, runner),
   }
 }
 
@@ -930,7 +930,7 @@ export const claimUsdc = (options) =>
   invoiceWrite(options, ({ desk, d, s, op }) =>
     sendWithGasFallback(
       (overrides) => (overrides ? desk.claimUsdc(overrides) : desk.claimUsdc()),
-      { to: d.demoDesk, from: s.address, data: desk.interface.encodeFunctionData('claimUsdc'), fallbackGas: 700_000n, s, op },
+      { to: d.testDesk, from: s.address, data: desk.interface.encodeFunctionData('claimUsdc'), fallbackGas: 700_000n, s, op },
     ))
 
 /** Let BlindFill pull this wallet's cUSDCMock for a day, or stop it. */
@@ -976,10 +976,10 @@ export async function readGasBalance() {
   }
 }
 
-/** Demo parties one wallet can run a whole invoice against, or null when none are deployed. */
-export function demoParties() {
+/** Test parties one wallet can run a whole invoice against, or null when none are deployed. */
+export function testParties() {
   const d = evidence.deployment
-  return d?.demoCustomer ? { customer: d.demoCustomer, panels: structuredClone(d.demoLenders) } : null
+  return d?.testCustomer ? { customer: d.testCustomer, panels: structuredClone(d.testLenders) } : null
 }
 
 /** Supplier: encrypt one invoice in this browser and submit it. */
@@ -999,17 +999,17 @@ export async function submitInvoice({ customer, lenders, supplierName, number, a
 }
 
 /**
- * Customer: confirm from its own books. With `demo`, the supplier's wallet writes the demo customer's
- * books, which is only possible because that customer is a demo contract.
+ * Customer: confirm from its own books. With `demo`, the supplier's wallet writes the test customer's
+ * books, which is only possible because that customer is a test contract.
  */
 export const confirmInvoice = (id, { supplierName, number, amount, demo = false }, options) =>
-  invoiceWrite(options, async ({ fill, demoCustomer, d, s, op, onStatus }) => {
+  invoiceWrite(options, async ({ fill, testCustomer, d, s, op, onStatus }) => {
     onStatus?.('Encrypting the customer’s copy in this browser')
-    const books = demo ? d.demoCustomer : s.address
+    const books = demo ? d.testCustomer : s.address
     const fingerprint = invoiceFingerprint({ customer: books, supplierName, number })
-    const args = await encryptConfirmation(s.sdk, demo ? d.demoCustomer : d.blindFill, s.address, { fingerprint, amount })
+    const args = await encryptConfirmation(s.sdk, demo ? d.testCustomer : d.blindFill, s.address, { fingerprint, amount })
     op.check()
-    return (demo ? demoCustomer : fill).confirm(BigInt(id), ...args)
+    return (demo ? testCustomer : fill).confirm(BigInt(id), ...args)
   })
 
 /** Anyone: publish whether the invoice was accepted (1) or refused (0). */
@@ -1031,8 +1031,8 @@ export const quoteFee = (id, fee, options) =>
     return c.fill.quote(BigInt(id), ...args)
   })
 
-/** The invited demo lenders quote and bidding closes, in one transaction. */
-export const quoteWithDemoLenders = (id, options) => invoiceWrite(options, ({ desk }) => desk.quoteAndClose(BigInt(id)))
+/** The invited test lenders quote and bidding closes, in one transaction. */
+export const quoteWithTestLenders = (id, options) => invoiceWrite(options, ({ desk }) => desk.quoteAndClose(BigInt(id)))
 export const closeQuotes = (id, options) => invoiceWrite(options, ({ fill }) => fill.close(BigInt(id)))
 
 /** Anyone: publish the winning slot, pay the supplier and refund the other lenders. */
@@ -1040,7 +1040,7 @@ export const settleInvoice = (id, options) => publish(id, options, 'Closed', 're
 
 export const repayInvoice = (id, { demo = false } = {}, options) =>
   invoiceWrite(options, async (c) => {
-    if (demo) return c.demoCustomer.repay(BigInt(id))
+    if (demo) return c.testCustomer.repay(BigInt(id))
     await requireOperator(c)
     return c.fill.repay(BigInt(id))
   })
@@ -1086,8 +1086,8 @@ export async function readInvoice(id, { rpc = RPC_URLS } = {}) {
       quoteDeadline: Number(v.quoteDeadline),
       pendingSince: Number(v.pendingSince),
       chainTime,
-      demoCustomer: sameAddress(v.customer, d.demoCustomer),
-      demoLenders: v.lenders.every((a) => d.demoLenders.flat().some((b) => sameAddress(a, b))),
+      testCustomer: sameAddress(v.customer, d.testCustomer),
+      testLenders: v.lenders.every((a) => d.testLenders.flat().some((b) => sameAddress(a, b))),
       role,
       slot,
     }

@@ -86,7 +86,7 @@ export function normalizeDeployment(d) {
     contracts: [
       { name: 'BlindFill', address: addr(d.blindFill), tx: tx(txs.blindFill) },
       { name: 'Zama cUSDCMock', address: addr(d.usd), tx: tx(txs.usd) },
-      { name: 'Test customer and lenders', address: addr(d.demoDesk), tx: tx(txs.demoDesk) },
+      { name: 'Test customer and lenders', address: addr(d.testDesk), tx: tx(txs.testDesk) },
     ],
     deployer: addr(d.deployer),
     block: toInt(d.block),

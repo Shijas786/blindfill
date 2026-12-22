@@ -768,10 +768,10 @@ test('chain.js: uninvited lenders are rejected before operator checks or wallet 
   const chain = await import('../chain.js');
   const { Interface, ZeroHash } = await import('ethers');
   const iface = new Interface(chain.BLINDFILL_ABI);
-  const { demoCustomer, demoLenders } = chain.getDeployment();
+  const { testCustomer, testLenders } = chain.getDeployment();
   const provider = liveWallet([A]);
   provider.call = () => iface.encodeFunctionResult('invoice', [
-    [B, demoCustomer, 3, 0, 0, 0, 900, 1, 1, demoLenders[0], [0, 0, 0], ...Array(10).fill(ZeroHash)],
+    [B, testCustomer, 3, 0, 0, 0, 900, 1, 1, testLenders[0], [0, 0, 0], ...Array(10).fill(ZeroHash)],
   ]);
   try {
     await chain.connectWallet(provider, { requestAccounts: false, address: A });

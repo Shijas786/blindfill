@@ -16,9 +16,9 @@ interface IConfidentialUsdc {
     function setOperator(address operator, uint48 until) external;
 }
 
-/// @dev Funds a demo party with Zama's public test USDC. The amount is fixed and
+/// @dev Funds a test party with Zama's public test USDC. The amount is fixed and
 /// public, so it says nothing about an invoice.
-abstract contract DemoParty is ZamaBscConfig {
+abstract contract TestParty is ZamaBscConfig {
     uint256 public constant CLAIM = 1_000_000e6;
 
     BlindFill public immutable fill;
@@ -37,15 +37,15 @@ abstract contract DemoParty is ZamaBscConfig {
     }
 }
 
-/// @notice Demo lender that quotes by itself. It multiplies the encrypted amount by an
+/// @notice Test lender that quotes by itself. It multiplies the encrypted amount by an
 /// encrypted random rate, so nobody, including its deployer, ever sees a losing fee.
 /// It is not an independent lender and never withdraws what it earns.
-contract DemoLender is DemoParty {
+contract TestLender is TestParty {
     // Fee in 1/65536 of the amount: 1.0% plus up to 1.56% at random.
     uint64 public constant RATE_BASE = 655;
     uint64 public constant RATE_SPREAD = 1024;
 
-    constructor(BlindFill fill_) DemoParty(fill_) {}
+    constructor(BlindFill fill_) TestParty(fill_) {}
 
     /// @notice Anyone may ask for this lender's quote. BlindFill rejects invoices that do not invite it.
     function quote(uint256 id) external {
@@ -57,10 +57,10 @@ contract DemoLender is DemoParty {
     }
 }
 
-/// @notice Demo customer. The supplier types what this customer's books say, which is
+/// @notice Test customer. The supplier types what this customer's books say, which is
 /// how one person can try an honest, an inflated or a repeated invoice.
-contract DemoCustomer is DemoParty {
-    constructor(BlindFill fill_) DemoParty(fill_) {}
+contract TestCustomer is TestParty {
+    constructor(BlindFill fill_) TestParty(fill_) {}
 
     /// @dev The values are encrypted for this contract and the supplier's wallet.
     function confirm(uint256 id, externalEuint128 fingerprint, externalEuint64 amount, bytes calldata proof) external {
@@ -72,27 +72,27 @@ contract DemoCustomer is DemoParty {
         fill.confirm(id, FHE.toExternal(f), FHE.toExternal(a), "");
     }
 
-    /// @notice Anyone may have the demo customer pay what it owes.
+    /// @notice Anyone may have the test customer pay what it owes.
     function repay(uint256 id) external {
         _claim();
         fill.repay(id);
     }
 }
 
-/// @notice One demo customer and two separate panels of three demo lenders, so one
+/// @notice One test customer and two separate panels of three test lenders, so one
 /// wallet can run whole invoices, including pledging one twice to different lenders.
-contract DemoDesk {
+contract TestCounterparties {
     uint256 public constant CLAIM = 1_000_000e6;
 
     BlindFill public immutable fill;
-    DemoCustomer public immutable customer;
-    DemoLender[6] private _lenders;
+    TestCustomer public immutable customer;
+    TestLender[6] private _lenders;
 
     constructor(BlindFill fill_) {
         fill = fill_;
-        customer = new DemoCustomer(fill_);
+        customer = new TestCustomer(fill_);
         for (uint256 i; i < 6; i++) {
-            _lenders[i] = new DemoLender(fill_);
+            _lenders[i] = new TestLender(fill_);
         }
     }
 
@@ -111,11 +111,11 @@ contract DemoDesk {
         wrapper.wrap(msg.sender, CLAIM);
     }
 
-    /// @notice The invited demo lenders all quote, then bidding closes.
+    /// @notice The invited test lenders all quote, then bidding closes.
     function quoteAndClose(uint256 id) external {
         address[3] memory invited = fill.invoice(id).lenders;
         for (uint256 i; i < 3; i++) {
-            DemoLender(invited[i]).quote(id);
+            TestLender(invited[i]).quote(id);
         }
         fill.close(id);
     }

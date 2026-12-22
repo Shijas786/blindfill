@@ -16,7 +16,7 @@ The fastest path needs no wallet or install.
 | --- | --- | --- |
 | 0:00–0:30 | Open the [landing walkthrough](https://blindfill-invoices.vercel.app/) and choose **Replay recorded**. Pause one step, then skip to the end. | A complete invoice lifecycle with matching books, two refusals, repayment and release |
 | 0:30–2:00 | Open [Dashboard](https://blindfill-invoices.vercel.app/#/dashboard) (or [Verify](https://blindfill-invoices.vercel.app/#/verify)) and choose **Verify on BSC**. | The browser independently reads the deployment, events, ordered receipts and Zama KMS signatures from chain 97 |
-| 2:00–4:00 | Open the [Live desk](https://blindfill-invoices.vercel.app/#/live) and compare [invoice #10](https://blindfill-invoices.vercel.app/#/live/10) with [invoice #11](https://blindfill-invoices.vercel.app/#/live/11). | One-wallet demo contracts beside separate test wallets; both public outcomes are readable without connecting |
+| 2:00–4:00 | Open the [Live desk](https://blindfill-invoices.vercel.app/#/live) and compare [invoice #10](https://blindfill-invoices.vercel.app/#/live/10) with [invoice #11](https://blindfill-invoices.vercel.app/#/live/11). | One-wallet test contracts beside separate test wallets; both public outcomes are readable without connecting |
 | 4:00–5:00 | In a clone, run `npm ci` then `npm run verify`. | The same read-only testnet checks outside the hosted interface |
 
 ## Try the same invoice three ways
@@ -31,19 +31,19 @@ Choose **Run live**. A server wallet submits 13 transactions. No wallet, deposit
 
 Only **after** both refusals did the customer repay the winning lender. [Proof of repayment released the pledge](https://testnet.bscscan.com/tx/0x6b94154984d1af275dcbbd9df56d3753a82b2a985af5ca5c9a837fda31eeb19e).
 
-The demo customer and lenders are [contracts](src/DemoDesk.sol), not independent businesses. The supplier controls the demo customer's inputs. The demo lenders wrap a fixed public amount of test tokens and compute fees using encrypted random rates. The demo deliberately publishes its invented inputs and the supplier's decrypted results. **Verify on BSC** checks the deployment, parties, ordered receipts, events and Zama KMS signatures for public outcomes. It cannot independently certify those private figures or the reasons for refusal.
+The test customer and lenders are [contracts](src/TestCounterparties.sol), not independent businesses. The supplier controls the test customer's inputs. The test lenders wrap a fixed public amount of test tokens and compute fees using encrypted random rates. The demo deliberately publishes its invented inputs and the supplier's decrypted results. **Verify on BSC** checks the deployment, parties, ordered receipts, events and Zama KMS signatures for public outcomes. It cannot independently certify those private figures or the reasons for refusal.
 
 ### Try your own invoice
 
 Open [Dashboard](https://blindfill-invoices.vercel.app/#/dashboard) with a test wallet and [free tBNB for gas](https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/) to claim `cUSDCMock` and authorize BlindFill, then jump straight into your role on the [Live desk](https://blindfill-invoices.vercel.app/#/live) (**Supplier**, **Customer**, **Lender**, or **Auditor**). Use made-up details. Single-wallet sandbox mode lets one wallet run the full lifecycle; separate-wallet mode lets independent wallets play each role. See [Docs](https://blindfill-invoices.vercel.app/#/docs) for contract addresses and the privacy boundary, or the [step-by-step guide](web/README.md#try-it).
 
-Compare [invoice #10](https://blindfill-invoices.vercel.app/#/live/10) (one wallet and demo contracts) with [invoice #11](https://blindfill-invoices.vercel.app/#/live/11) (separate test wallets for the supplier, customer and three lenders). You can inspect the public outcome of either without connecting.
+Compare [invoice #10](https://blindfill-invoices.vercel.app/#/live/10) (one wallet and test contracts) with [invoice #11](https://blindfill-invoices.vercel.app/#/live/11) (separate test wallets for the supplier, customer and three lenders). You can inspect the public outcome of either without connecting.
 
 ## What is real today
 
-| Real on BSC testnet | Deliberately demo-scoped |
+| Real on BSC testnet | Deliberately test-scoped |
 | --- | --- |
-| The registry, encrypted comparison, sealed quote selection, settlement, repayment, refund and auditor-grant paths are deployed and have run in public transactions. | Brightside Furniture, its customer and both lender panels are synthetic demo counterparties, not independent businesses. |
+| The registry, encrypted comparison, sealed quote selection, settlement, repayment, refund and auditor-grant paths are deployed and have run in public transactions. | Brightside Furniture, its customer and both lender panels are synthetic test counterparties, not independent businesses. |
 | The no-wallet runner sends real chain-97 transactions; the receipts page and `npm run verify` read those transactions back without trusting the hosted UI. | Invoice names, references, amounts and rates are invented; cUSDCMock is a test asset with no monetary value. |
 | Independent test wallets can claim tokens, confirm books, quote fees, settle and repay through the live desk. | There is no credit underwriting, customer identity verification, mainnet settlement asset or production default handling yet. |
 
@@ -105,7 +105,7 @@ Decisions that move money are decrypted by the Zama KMS and checked onchain with
 | Settlement | `FHE.sub`, `confidentialTransfer` / `confidentialTransferFrom` | Advance, refunds and repayment move as encrypted cUSDCMock |
 | Public results | `FHE.makePubliclyDecryptable`, `FHE.checkSignatures` | Only yes/no, the winning slot and "cleared" ever become public |
 | Access control | `FHE.allow`, `FHE.allowThis`, `FHE.allowTransient` | Each party, and an optional auditor, can decrypt only its own fields |
-| Demo lenders | `FHE.randEuint64`, `FHE.mul`, `FHE.shr` | Encrypted random fee rates, so even the demo bids are sealed |
+| Test lenders | `FHE.randEuint64`, `FHE.mul`, `FHE.shr` | Encrypted random fee rates, so even the test bids are sealed |
 
 ### Why FHE and not ZK
 
@@ -116,7 +116,7 @@ A zero-knowledge proof can show that one invoice is well formed, but the duplica
 | Contract | Address | Role |
 | --- | --- | --- |
 | BlindFill | [`0xE503…60eA`](https://testnet.bscscan.com/address/0xE503eE5706e19095FaA03E713637Aa7F701760eA) · [Sourcify](https://repo.sourcify.dev/97/0xE503eE5706e19095FaA03E713637Aa7F701760eA/) | Registry, sealed quotes, settlement, repayment, auditor grants |
-| DemoDesk | [`0x1386…08Ca`](https://testnet.bscscan.com/address/0x138645EF4E898A3894115a4feA47cE079D4608Ca) · [Sourcify](https://repo.sourcify.dev/97/0x138645EF4E898A3894115a4feA47cE079D4608Ca/) | Demo customer and two panels of three demo lenders |
+| TestCounterparties | [`0x02B7…d73b`](https://testnet.bscscan.com/address/0x02B79a93345A3d46e5d931501b9EAb97CfF8d73b) · [Sourcify](https://repo.sourcify.dev/97/0x02B79a93345A3d46e5d931501b9EAb97CfF8d73b/) | Test customer and two panels of three test lenders |
 | cUSDCMock | [`0xbD87…9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) | Zama's official confidential test USDC, six decimals |
 
 ## Screens
@@ -138,9 +138,9 @@ npm run verify                   # real BSC testnet reads, no wallet
 npm run dev
 ```
 
-[BlindFill on Sourcify](https://repo.sourcify.dev/97/0xE503eE5706e19095FaA03E713637Aa7F701760eA/) · [DemoDesk](https://repo.sourcify.dev/97/0x138645EF4E898A3894115a4feA47cE079D4608Ca/) · [Official cUSDCMock](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) · [Deployment and all receipts](web/evidence.json)
+[BlindFill on Sourcify](https://repo.sourcify.dev/97/0xE503eE5706e19095FaA03E713637Aa7F701760eA/) · [TestCounterparties](https://repo.sourcify.dev/97/0x02B79a93345A3d46e5d931501b9EAb97CfF8d73b/) · [Official cUSDCMock](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) · [Deployment and all receipts](web/evidence.json)
 
-Current results: 32 Foundry tests (28 for BlindFill, 4 for DemoDesk) and 149 Node tests covering the wallet, proof checks, the demo server, rate limits and the UI.
+Current results: 32 Foundry tests (28 for BlindFill, 4 for TestCounterparties) and 157 Node tests covering the wallet, proof checks, the demo server, rate limits and the UI.
 
 See the [web guide](web/README.md) for one-wallet and independent-wallet instructions. Public reads use multiple RPC endpoints. Override the command-line RPC with `BSC_TESTNET_RPC`.
 
@@ -171,7 +171,7 @@ Inject dedicated low-balance test keys from a secret manager, never in a browser
 ## Project layout
 
 ```text
-src/        BlindFill.sol (registry, quotes, settlement), DemoDesk.sol (demo counterparties)
+src/        BlindFill.sol (registry, quotes, settlement), TestCounterparties.sol (test customer and lenders)
 test/       Foundry tests with Zama's cleartext FHE stack
 scripts/    deploy, demo, audit, export and verify against BSC testnet
 server/     no-wallet run service: runner, rate limits, Dockerfile
@@ -184,7 +184,7 @@ This is an unaudited testnet prototype, not a credit guarantee. It trusts the cu
 
 Each customer has 64 slots including pending checks. A local isolated confirmation against 63 existing pledges used 9,917,162 FHE cost units and about 3.77 million EVM gas. Those are local measurements, not testnet fees. The comparison tree limits sequential depth, but total work still grows with the number of pledges.
 
-Before BNB Smart Chain mainnet: remove the demo counterparties, bind customer identities to verified accounting systems, add credit underwriting and default handling, audit the contracts and use a reviewed confidential settlement asset. Variable invoice amounts already work. Larger panels need bounded quote batches; larger registries need multi-transaction checks with reservations that prevent concurrent duplicate funding.
+Before BNB Smart Chain mainnet: remove the test counterparties, bind customer identities to verified accounting systems, add credit underwriting and default handling, audit the contracts and use a reviewed confidential settlement asset. Variable invoice amounts already work. Larger panels need bounded quote batches; larger registries need multi-transaction checks with reservations that prevent concurrent duplicate funding.
 
 ## License
 

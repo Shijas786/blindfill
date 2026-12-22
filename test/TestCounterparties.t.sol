@@ -8,7 +8,7 @@ import {FHE, euint64, externalEuint64, externalEuint128} from "@fhevm/solidity/l
 import {FheType} from "@fhevm/solidity/lib/FheType.sol";
 import {BlindFill, IConfidentialToken} from "../src/BlindFill.sol";
 import {ConfidentialTokenDouble} from "./ConfidentialTokenDouble.sol";
-import {DemoCustomer, DemoLender, DemoDesk} from "../src/DemoDesk.sol";
+import {TestCustomer, TestLender, TestCounterparties} from "../src/TestCounterparties.sol";
 
 contract PlainUsdc {
     mapping(address => uint256) public balanceOf;
@@ -31,7 +31,7 @@ contract PlainUsdc {
     }
 }
 
-/// @dev Same wrap entry point as Zama's cUSDCMock over the demo ledger.
+/// @dev Same wrap entry point as Zama's cUSDCMock over the test ledger.
 contract WrappedUsdc is ConfidentialTokenDouble {
     PlainUsdc public immutable underlying = new PlainUsdc();
 
@@ -46,10 +46,10 @@ contract WrappedUsdc is ConfidentialTokenDouble {
     }
 }
 
-contract DemoDeskTest is TestFhevm {
+contract TestCounterpartiesTest is TestFhevm {
     WrappedUsdc usd;
     BlindFill fill;
-    DemoDesk desk;
+    TestCounterparties desk;
     address supplier = makeAddr("supplier");
 
     uint128 constant PRINT = 777;
@@ -59,11 +59,11 @@ contract DemoDeskTest is TestFhevm {
         super.setUp();
         usd = new WrappedUsdc();
         fill = new BlindFill(IConfidentialToken(address(usd)));
-        desk = new DemoDesk(fill);
+        desk = new TestCounterparties(fill);
     }
 
     function _run(uint256 panel, uint64 claimed, uint64 owed, uint64 maxFee) private returns (uint256 id, uint8 ok) {
-        DemoCustomer customer = desk.customer();
+        TestCustomer customer = desk.customer();
         EncryptedInput memory e = encryptValues(
             abi.encode(FheType.Uint128, PRINT, FheType.Uint64, claimed, FheType.Uint64, maxFee), address(fill), supplier
         );
@@ -119,7 +119,7 @@ contract DemoDeskTest is TestFhevm {
         assertEq(ok, 0);
         assertEq(plaintextOf(fill.invoice(repeat).reason), 2);
 
-        DemoCustomer customer = desk.customer();
+        TestCustomer customer = desk.customer();
         customer.repay(honest);
         (uint8 cleared, bytes memory proof) = decryptPublicWithSignatures(fill.invoice(honest).cleared);
         assertEq(cleared, 1);
@@ -128,22 +128,22 @@ contract DemoDeskTest is TestFhevm {
         assertEq(ok, 1);
     }
 
-    function testDemoLendersRespectTheLimit() public {
+    function testTestLendersRespectTheLimit() public {
         (uint256 id,) = _run(0, AMOUNT, AMOUNT, 400e6);
         assertEq(_fundInvoice(id), 0);
     }
 
-    function testOnlyTheSupplierDrivesTheDemoCustomer() public {
-        DemoCustomer customer = desk.customer();
+    function testOnlyTheSupplierDrivesTheTestCustomer() public {
+        TestCustomer customer = desk.customer();
         externalEuint128 f;
         externalEuint64 a;
         vm.expectRevert(BlindFill.Unauthorized.selector);
         customer.confirm(1, f, a, "");
     }
 
-    function testUninvitedDemoLenderCannotQuote() public {
+    function testUninvitedTestLenderCannotQuote() public {
         (uint256 id,) = _run(0, AMOUNT, AMOUNT, 1_300e6);
-        DemoLender stranger = DemoLender(desk.lenders(1)[0]);
+        TestLender stranger = TestLender(desk.lenders(1)[0]);
         // It is never allowed to read the amount, so it cannot even compute a fee.
         vm.expectRevert();
         stranger.quote(id);

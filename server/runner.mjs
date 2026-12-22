@@ -57,8 +57,8 @@ export function makeSender(signer, provider) {
  * record per invoice in the web/evidence.json shape.
  */
 export async function runDemo({ signer, sdk, provider, sender = makeSender(signer, provider), emit = () => {}, base = makeDemoInvoice() }) {
-  const { d, fill, desk, demoCustomer } = contracts(signer)
-  const fingerprint = invoiceFingerprint({ customer: d.demoCustomer, ...base })
+  const { d, fill, desk, testCustomer } = contracts(signer)
+  const fingerprint = invoiceFingerprint({ customer: d.testCustomer, ...base })
   const flows = [
     { flow: 'honest', claimed: base.amount, panel: 0, expect: 1 },
     { flow: 'inflated', claimed: base.amount * 10n, panel: 0, expect: 0, reason: 1 },
@@ -67,7 +67,7 @@ export async function runDemo({ signer, sdk, provider, sender = makeSender(signe
   const records = []
 
   for (const { flow, claimed, panel, expect, reason: expectedReason } of flows) {
-    const lenders = d.demoLenders[panel]
+    const lenders = d.testLenders[panel]
     const txs = {}
     const maxFee = (claimed * 26n) / 1000n
     const demo = { supplierName: base.supplierName, number: base.number, claimed: String(claimed), books: String(base.amount), maxFee: String(maxFee) }
@@ -105,22 +105,22 @@ export async function runDemo({ signer, sdk, provider, sender = makeSender(signe
       'submit',
       async () => {
         const args = await encryptInvoice(sdk, d.blindFill, signer.address, { fingerprint, amount: claimed, maxFee })
-        const receipt = await sender.send(fill.submit.populateTransaction(d.demoCustomer, lenders, WINDOW, ...args))
+        const receipt = await sender.send(fill.submit.populateTransaction(d.testCustomer, lenders, WINDOW, ...args))
         invoiceId = String(parseLogs(receipt, d.blindFill).find((l) => l.name === 'Submitted').args.id)
         return { receipt, invoiceId }
       },
       { demo: { ...demo } },
     )
     await step('confirm', async () => {
-      const args = await encryptConfirmation(sdk, d.demoCustomer, signer.address, { fingerprint, amount: base.amount })
-      const receipt = await sender.send(demoCustomer.confirm.populateTransaction(invoiceId, ...args))
+      const args = await encryptConfirmation(sdk, d.testCustomer, signer.address, { fingerprint, amount: base.amount })
+      const receipt = await sender.send(testCustomer.confirm.populateTransaction(invoiceId, ...args))
       const { compared } = parseLogs(receipt, d.blindFill).find((l) => l.name === 'Confirmed').args
       return { receipt, compared: Number(compared) }
     })
     await publish('decide', 'check', 'decide', 'accepted')
     if (result !== expect) throw new Error(`${flow} invoice came back ${result ? 'accepted' : 'refused'}`)
 
-    const record = { flow, chainId: 97, contract: d.blindFill, invoiceId, supplier: signer.address, customer: d.demoCustomer, lenders, outcome: 'refused', winner: 0, demo, txs }
+    const record = { flow, chainId: 97, contract: d.blindFill, invoiceId, supplier: signer.address, customer: d.testCustomer, lenders, outcome: 'refused', winner: 0, demo, txs }
     if (expect === 1) {
       await step('close', async () => ({ receipt: await sender.send(desk.quoteAndClose.populateTransaction(invoiceId)) }))
       await publish('settle', 'result', 'settle', 'winner')
@@ -128,7 +128,7 @@ export async function runDemo({ signer, sdk, provider, sender = makeSender(signe
       Object.assign(record, { outcome: 'funded', winner: result })
       // Repaid only after the second pledge has been tried, further down.
       record.finish = async () => {
-        await step('repay', async () => ({ receipt: await sender.send(demoCustomer.repay.populateTransaction(invoiceId)) }))
+        await step('repay', async () => ({ receipt: await sender.send(testCustomer.repay.populateTransaction(invoiceId)) }))
         await publish('release', 'cleared', 'finishRepayment', 'cleared')
         if (result !== 1) throw new Error('The repayment did not clear')
       }
@@ -146,10 +146,10 @@ export async function runDemo({ signer, sdk, provider, sender = makeSender(signe
 
 /**
  * Finishes this wallet's invoices that an interrupted run left open, so their pledges do not fill the
- * demo customer's registry. Looks at the last `depth` invoices only.
+ * test customer's registry. Looks at the last `depth` invoices only.
  */
 export async function sweep({ signer, sdk, provider, sender = makeSender(signer, provider), depth = 40, log = () => {} }) {
-  const { fill, desk, demoCustomer } = contracts(signer)
+  const { fill, desk, testCustomer } = contracts(signer)
   const last = Number(await fill.invoiceCount())
   for (let id = last; id > Math.max(0, last - depth); id--) {
     try {
@@ -167,7 +167,7 @@ export async function sweep({ signer, sdk, provider, sender = makeSender(signer,
           if (now < Number(v.quoteDeadline)) await sender.send(desk.quoteAndClose.populateTransaction(id))
           else await sender.send(fill.close.populateTransaction(id))
         } else if (stage === 'Closed') await publish('result', 'settle')
-        else if (stage === 'Funded') await sender.send(demoCustomer.repay.populateTransaction(id))
+        else if (stage === 'Funded') await sender.send(testCustomer.repay.populateTransaction(id))
         else if (stage === 'Repaying') await publish('cleared', 'finishRepayment')
         else break
         log(`swept invoice ${id} from ${stage}`)

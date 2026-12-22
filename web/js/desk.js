@@ -30,16 +30,16 @@ function units(value, options) {
 
 export function availableActions(v) {
   const list = [];
-  if (v.stage === 'Submitted' && (v.role === 'customer' || (v.demoCustomer && v.role === 'supplier'))) list.push('confirm');
+  if (v.stage === 'Submitted' && (v.role === 'customer' || (v.testCustomer && v.role === 'supplier'))) list.push('confirm');
   if (v.stage === 'Checking') list.push('publishDecision');
   if (v.stage === 'Quoting') {
     if (v.quotes === 3 || v.chainTime >= v.quoteDeadline) list.push('closeQuotes');
-    else if (v.demoLenders && !v.quotes) list.push('quoteWithDemoLenders');
+    else if (v.testLenders && !v.quotes) list.push('quoteWithTestLenders');
     else if (v.slot && !v.quotedAt[v.slot - 1]) list.push('quote');
   }
   if (v.stage === 'Closed') list.push('settleInvoice');
   if (v.stage === 'Funded') {
-    if (v.role === 'customer' || v.demoCustomer) list.push('repay');
+    if (v.role === 'customer' || v.testCustomer) list.push('repay');
     if (v.slot === v.winner) list.push('releasePledge');
   }
   if (v.stage === 'Repaying') list.push('finishRepayment');
@@ -49,7 +49,7 @@ export function availableActions(v) {
 }
 
 const labels = {
-  quoteWithDemoLenders: 'Request three test lender quotes & close',
+  quoteWithTestLenders: 'Request three test lender quotes & close',
   publishDecision: 'Publish signed decision',
   closeQuotes: 'Close quotes',
   settleInvoice: 'Verify winner & settle',
@@ -118,12 +118,12 @@ export function initDesk(root, wallet, load = loadAdapter) {
   let selected = null;
   let selectedRole = 'supplier';
   let last = null;
-  let demoCopy = null;
+  let customerCopy = null;
   let latestRecords = [];
   const recordFor = (invoiceId) => [...latestRecords, ...(evidence.records ?? [])].find((r) => String(r.invoiceId) === String(invoiceId)) ?? null;
   const reset = () => {
     last = null;
-    demoCopy = null;
+    customerCopy = null;
     if (visible) showLive(selected, { role: selectedRole });
   };
   wallet.subscribe(reset);
@@ -132,7 +132,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
     visible = true;
     selected = id;
     if (role && DESK_ROLES.some(([key]) => key === role)) selectedRole = role;
-    if (demoCopy?.id !== id) demoCopy = null;
+    if (customerCopy?.id !== id) customerCopy = null;
     const epoch = ++generation;
     const address = wallet.state.address;
     const current = () => visible && generation === epoch && wallet.state.address === address;
@@ -222,7 +222,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
     }
 
     function create() {
-      const demo = chain.demoParties();
+      const demo = chain.testParties();
       const customerInput = field('Customer wallet', 'customer', '', '0x…');
       const lenderInputs = [1, 2, 3].map((i) => field(`Invite lender ${i}`, `lender${i}`, '', '0x…'));
       let panelIndex = 0;
@@ -253,11 +253,11 @@ export function initDesk(root, wallet, load = loadAdapter) {
             if (maxFee >= amount) throw new Error('Use a fee below the invoice amount.');
             const customer = String(data.customer ?? '').trim();
             const lenders = [data.lender1, data.lender2, data.lender3].map((a) => String(a ?? '').trim());
-            const usingDemoCustomer = customer.toLowerCase() === demo.customer.toLowerCase();
-            if (usingDemoCustomer && amount > 1000000n * chain.UNIT) throw new Error('Test counterparty invoices are limited to 1,000,000 cUSDCMock.');
+            const usingTestCustomer = customer.toLowerCase() === demo.customer.toLowerCase();
+            if (usingTestCustomer && amount > 1000000n * chain.UNIT) throw new Error('Test counterparty invoices are limited to 1,000,000 cUSDCMock.');
             const result = await chain.submitInvoice({ ...data, amount, maxFee, customer, lenders }, opts);
-            if (current() && usingDemoCustomer) {
-              demoCopy = { id: result.invoiceId, supplierName: data.supplierName, number: data.number, amount: data.amount };
+            if (current() && usingTestCustomer) {
+              customerCopy = { id: result.invoiceId, supplierName: data.supplierName, number: data.number, amount: data.amount };
             }
             return result;
           }));
@@ -282,8 +282,8 @@ export function initDesk(root, wallet, load = loadAdapter) {
     function action(v, key) {
       switch (key) {
         case 'confirm':
-          return form('Encrypt customer copy', [note(v.demoCustomer ? 'This customer is a test counterparty, so your wallet enters its books. A different amount or reference is refused as a mismatch.' : 'Use your own books. Never copy an unverified claim.'), ...invoiceFields(v.demoCustomer && demoCopy)],
-            (data, opts) => chain.confirmInvoice(id, { ...data, amount: units(data.amount), demo: v.demoCustomer }, opts));
+          return form('Encrypt customer copy', [note(v.testCustomer ? 'This customer is a test counterparty, so your wallet enters its books. A different amount or reference is refused as a mismatch.' : 'Use your own books. Never copy an unverified claim.'), ...invoiceFields(v.testCustomer && customerCopy)],
+            (data, opts) => chain.confirmInvoice(id, { ...data, amount: units(data.amount), demo: v.testCustomer }, opts));
         case 'quote':
           return form('Encrypt fee & prefund', [note('Decrypt the invoice amount and check your balance first. You can quote only once. Without enough cUSDCMock to cover the full amount, your quote cannot win. Funded quotes lock the amount until settlement or expiry.'), field('Fee · cUSDCMock', 'fee')],
             (data, opts) => chain.quoteFee(id, units(data.fee, { allowZero: true }), opts));
@@ -291,7 +291,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
           return form('Grant permanent access', [note('The auditor can decrypt this invoice’s amount, winning fee and advance. This cannot be undone.'), field('Auditor wallet', 'auditor', '', '0x…')],
             (data, opts) => chain.addAuditor(id, data.auditor, opts));
         case 'repay':
-          return button(v.demoCustomer ? 'Repay from test customer' : 'Repay in full', () => run((opts) => chain.repayInvoice(id, { demo: v.demoCustomer }, opts)), true);
+          return button(v.testCustomer ? 'Repay from test customer' : 'Repay in full', () => run((opts) => chain.repayInvoice(id, { demo: v.testCustomer }, opts)), true);
         default:
           return button(labels[key], () => {
             if (key === 'releasePledge' && !confirm('Release this pledge without proof of payment? Repayment through BlindFill will no longer be possible.')) return;
@@ -304,7 +304,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
       const v = await chain.readInvoice(id);
       if (!current()) return;
       if (!v) return content.append(panel('Invoice not found', note('Check the ID or wait for your transaction to be indexed.')));
-      if (v.stage !== 'Submitted') demoCopy = null;
+      if (v.stage !== 'Submitted') customerCopy = null;
       const actions = address ? availableActions(v) : [];
       const record = recordFor(id);
       const proof = record ? createVerifyControl(record, load) : null;
@@ -364,7 +364,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
   return {
     showLive,
     setRecords(records) { latestRecords = Array.isArray(records) ? records : []; },
-    hideLive() { visible = false; generation++; demoCopy = null; last = null; root.replaceChildren(); },
+    hideLive() { visible = false; generation++; customerCopy = null; last = null; root.replaceChildren(); },
     revealLive() { root.scrollIntoView(); },
   };
 }

@@ -199,18 +199,18 @@ export function cleanRecord(r) {
 }
 
 export function cleanDeployment(d) {
-  for (const v of [d.runtimeHash, d.txs.blindFill, d.txs.demoDesk]) if (!isHash(v)) throw new Error('Invalid hash in deployment')
+  for (const v of [d.runtimeHash, d.txs.blindFill, d.txs.testDesk]) if (!isHash(v)) throw new Error('Invalid hash in deployment')
   return {
     blindFill: getAddress(d.blindFill),
     usd: getAddress(d.usd),
-    demoDesk: getAddress(d.demoDesk),
-    demoCustomer: getAddress(d.demoCustomer),
-    demoLenders: d.demoLenders.map((panel) => panel.map((a) => getAddress(a))),
+    testDesk: getAddress(d.testDesk),
+    testCustomer: getAddress(d.testCustomer),
+    testLenders: d.testLenders.map((panel) => panel.map((a) => getAddress(a))),
     deployer: getAddress(d.deployer),
     block: Number(d.block),
     runtimeHash: d.runtimeHash.toLowerCase(),
     compiler: 'solc 0.8.28 (cancun, optimizer 200)',
-    txs: { blindFill: d.txs.blindFill, demoDesk: d.txs.demoDesk },
+    txs: { blindFill: d.txs.blindFill, testDesk: d.txs.testDesk },
   }
 }
 

@@ -4,7 +4,7 @@ import { loadAdapter, normalizeDeployment, normalizeRecord } from './evidence.js
 import { addrLink, createVerifyControl, fact, txLink } from './links.js';
 import { exampleNames, initDesk } from './desk.js';
 
-function demoFigures(record) {
+function disclosedFigures(record) {
   const fields = [['Invoice claim', 'claimed'], ['Customer books', 'books']];
   if (record.winner) fields.push(['Winning fee', 'fee'], ['Cash to supplier', 'advance']);
   if (!fields.every(([, key]) => /^\d{1,20}$/.test(record.demo?.[key]))) return null;
@@ -24,7 +24,7 @@ function receipt(record, checks, load) {
   return h('article', { class: 'desk-panel ev-card', 'data-verdict': r.winner ? 'funded' : 'refused' },
     h('h2', { text: `#${r.invoiceId} · ${exampleNames[r.flow] ?? 'Invoice'}` }),
     h('strong', { text: r.winner ? `Funded by lender ${r.winner} · Repaid` : 'Refused' }),
-    demoFigures(record),
+    disclosedFigures(record),
     h('dl', {}, fact('Supplier', addrLink(r.supplier)), fact('Customer', addrLink(r.customer)),
       r.lenders.map((a, i) => fact(`Lender ${i + 1}`, addrLink(a)))),
     h('ol', {}, r.steps.map((s) => h('li', {}, h('b', { text: `${s.label} ` }), txLink(s.hash, s.label), h('p', { text: s.detail })))),

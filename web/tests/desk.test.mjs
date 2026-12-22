@@ -105,8 +105,8 @@ class FakeEl extends FakeNode {
 }
 
 const v = {
-  supplier: getDeployment().deployer, customer: getDeployment().demoCustomer,
-  lenders: getDeployment().demoLenders[0], stage: 'Quoting', quotedAt: [0, 0, 0],
+  supplier: getDeployment().deployer, customer: getDeployment().testCustomer,
+  lenders: getDeployment().testLenders[0], stage: 'Quoting', quotedAt: [0, 0, 0],
   chainTime: 10, quoteDeadline: 20, role: 'lender', slot: 1, winner: 0, quotes: 0,
 };
 
@@ -115,14 +115,14 @@ test('role, deadline and previous quotes determine whether a fee can be submitte
   assert.deepEqual(availableActions({ ...v, quotedAt: [1, 0, 0] }), []);
   assert.deepEqual(availableActions({ ...v, slot: 0, role: 'observer' }), []);
   assert.deepEqual(availableActions({ ...v, chainTime: 20 }), ['closeQuotes']);
-  assert.deepEqual(availableActions({ ...v, demoLenders: true }), ['quoteWithDemoLenders']);
+  assert.deepEqual(availableActions({ ...v, testLenders: true }), ['quoteWithTestLenders']);
 });
 
 test('confirmation, waiver, repayment, audit and expiry are scoped to stage and role', () => {
   const stage = (stage, props) => availableActions({ ...v, stage, ...props });
   assert.deepEqual(stage('Submitted'), []);
   assert.deepEqual(stage('Submitted', { role: 'customer' }), ['confirm']);
-  assert.deepEqual(stage('Submitted', { role: 'supplier', demoCustomer: true }), ['confirm']);
+  assert.deepEqual(stage('Submitted', { role: 'supplier', testCustomer: true }), ['confirm']);
   assert.deepEqual(stage('Funded', { winner: 1 }), ['releasePledge']);
   assert.deepEqual(stage('Funded', { winner: 2 }), []);
   assert.deepEqual(stage('Funded', { winner: 2, role: 'customer', slot: 0 }), ['repay']);
@@ -436,9 +436,9 @@ test('one-wallet copy is scoped to this invoice, tab and account, and never to i
   let independent = false;
   const { root, desk, wallet } = setup({
     UNIT: 1_000_000n,
-    demoParties: () => ({ customer: v.customer, panels: [v.lenders] }),
+    testParties: () => ({ customer: v.customer, panels: [v.lenders] }),
     submitInvoice: async () => ({ invoiceId: '7', hash: '0x' + 'ab'.repeat(32) }),
-    readInvoice: async () => ({ ...v, stage: 'Submitted', demoCustomer: !independent, role: independent ? 'customer' : 'supplier' }),
+    readInvoice: async () => ({ ...v, stage: 'Submitted', testCustomer: !independent, role: independent ? 'customer' : 'supplier' }),
   });
   const reference = () => root.querySelectorAll('input').find((i) => i.getAttribute('name') === 'number').getAttribute('value');
   const submit = async () => {
@@ -474,7 +474,7 @@ test('live desk renders Supplier, Customer, Lender and Auditor role views with d
     '0x00000000000000000000000000000000000000a3',
   ];
   const { root, desk } = setup({
-    demoParties: () => ({ customer: v.customer, panels: [v.lenders, altLenders] }),
+    testParties: () => ({ customer: v.customer, panels: [v.lenders, altLenders] }),
   });
   await desk.showLive(null, { role: 'supplier' });
   const tabs = root.querySelectorAll('.desk-role-tab').map((t) => t.textContent);
@@ -483,7 +483,7 @@ test('live desk renders Supplier, Customer, Lender and Auditor role views with d
   assert.match(root.textContent, /Customer wallet/);
   assert.match(root.textContent, /Invite lender 1/);
   assert.match(root.textContent, /Use test counterparties/);
-  assert.doesNotMatch(root.textContent, /Demo panel|Counterparty set|Single-wallet sandbox/i);
+  assert.doesNotMatch(root.textContent, /Test panel|Counterparty set|Single-wallet sandbox/i);
   const fillBtn = find(root, 'Use test counterparties');
   fillBtn.click();
   const fieldVal = (name) => root.querySelectorAll('input').find((i) => i.getAttribute('name') === name).value;
