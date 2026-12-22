@@ -19,7 +19,7 @@ import { createConfig } from '@zama-fhe/sdk/ethers'
 import evidence from './evidence.json' with { type: 'json' }
 import {
   StaleViewError, StaleWalletError, accountsMatch, ensureBscTestnet, guardProvider, safePredicate,
-  isUnauthorized, requestAccountAccess, walletErrorMessage, walletErrors,
+  isModuleLoadError, isUnauthorized, requestAccountAccess, walletErrorMessage, walletErrors,
 } from './js/network.js'
 
 export const CHAIN_ID = 97
@@ -792,7 +792,7 @@ export async function send(promise, onStatus) {
     if (receipt?.status !== 1) throw new Error('Transaction reverted.')
     return receipt
   } catch (error) {
-    const out = new Error(errorMessage(error))
+    const out = new Error(errorMessage(error), !tx && isModuleLoadError(error) ? { cause: error } : undefined)
     // Callers tell a refused stale request apart from a real failure by its code.
     const stale = staleCause(error)
     if (stale) out.code = stale.code

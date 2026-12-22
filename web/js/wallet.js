@@ -1,6 +1,7 @@
 // Wallet connection for the header and the live desk. One controller owns the Reown AppKit modal (or the
 // injected-wallet fallback) and binds whichever account it yields to the chain adapter.
-import { CHAIN_ID, walletErrorMessage } from './network.js';
+import { CHAIN_ID, RELOAD_MESSAGE, walletErrorMessage } from './network.js';
+import { h } from './dom.js';
 const SETTLE_MS = 8000;
 const CLOSE_GRACE_MS = 400;
 const SESSION_KEY = 'blindfill:connected';
@@ -316,7 +317,8 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
         return address ?? null;
       } catch (error) {
         const live = chain?.connectedAddress?.() ?? null;
-        set({ status: live ? 'connected' : 'idle', address: live, message: silent ? '' : describe(error) });
+        const message = describe(error);
+        set({ status: live ? 'connected' : 'idle', address: live, message: silent && message !== RELOAD_MESSAGE ? '' : message });
         return null;
       }
     })().finally(() => {
@@ -413,7 +415,11 @@ export function mountWalletButton(wallet, { button, label, message, onReveal }) 
     clearTimeout(hideTimer);
     message.textContent = s.message || '';
     message.hidden = !s.message;
-    if (s.message) hideTimer = setTimeout(() => { message.hidden = true; }, 9000);
+    if (s.message === RELOAD_MESSAGE) {
+      message.append(h('span', { class: 'wallet-recovery' },
+        h('button', { type: 'button', class: 'btn btn-primary', text: 'Reload page', onclick: () => location.reload() }),
+        h('button', { type: 'button', class: 'btn', text: 'Dismiss', onclick: () => { message.hidden = true; button.focus(); } })));
+    } else if (s.message) hideTimer = setTimeout(() => { message.hidden = true; }, 9000);
   }
 
   button.addEventListener('click', () => {

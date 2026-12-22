@@ -95,6 +95,31 @@ test('ethers RPC errors explain how to recover without showing raw payloads', as
   assert.match(wallet.state.message, /reconnect on BSC testnet/);
 });
 
+test('stale wallet bundles offer reload instead of a chunk URL, even on session restore', async () => {
+  const storage = tab();
+  await setup({ storage, kit: fakeKit({ address: A }) }).wallet.connect();
+  for (const message of [
+    'Failed to fetch dynamically imported module: https://example.org/assets/reown-old.js',
+    'error loading dynamically imported module: https://example.org/assets/chain-old.js',
+    'Importing a module script failed.',
+  ]) {
+    const wallet = createWallet({
+      projectId: 'test', storage,
+      loadModal: async () => { throw new TypeError(message); },
+    });
+    await wallet.restore();
+    assert.match(wallet.state.message, /reload this page/i);
+    await wallet.connect();
+    assert.doesNotMatch(wallet.state.message, /module|https:|\.js/);
+    assert.match(wallet.state.message, /reload this page/i);
+    assert.equal(wallet.state.status, 'idle');
+  }
+  const { wallet, kit } = setup();
+  kit.ready = async () => { throw new Error('Failed to fetch'); };
+  await wallet.connect();
+  assert.doesNotMatch(wallet.state.message, /reload this page/i);
+});
+
 test('a MetaMask 4100 survives ethers wrapping and renewal never resends a transaction', async (t) => {
   const chain = await import('../chain.js');
   t.after(() => chain.disconnectWallet());
@@ -826,15 +851,24 @@ test('a Reown chain switch during binding leaves the wallet unbound with a netwo
   assert.match(wallet.state.message, /another network/);
 });
 
-test('a Reown network change on the same account unbinds the adapter', async () => {
+test('switching to Ethereum unbinds the desk until the wallet returns to BSC testnet', async () => {
   const kit = fakeKit({ address: A });
   const { wallet, chain } = setup({ kit });
   await wallet.connect();
-  kit.chainId = 56;
+  kit.chainId = 1;
   kit.setAccount(A);
   await tick(10);
   assert.equal(chain.address, null);
   assert.equal(wallet.state.status, 'idle');
+  assert.match(wallet.state.message, /BSC testnet/);
+  kit.chainId = 97;
+  kit.setAccount(A);
+  await tick(10);
+  assert.equal(chain.address, A);
+  assert.equal(wallet.state.message, '');
+  assert.equal(kit.switches, 0);
+  assert.equal(kit.opens, 0);
+  assert.equal(chain.calls.at(-1).opts.switchNetwork, false);
 });
 
 test('a rejected AppKit disconnect still clears local state, warns, and never auto-reconnects', async () => {
