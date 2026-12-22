@@ -8,6 +8,17 @@
 
 Built with Zama FHE on BNB Smart Chain testnet (97). All amounts use Zama's six-decimal **cUSDCMock**. Test tokens have **no monetary value**. Use fictitious invoices only.
 
+## Verify it in five minutes
+
+The fastest path needs no wallet or install.
+
+| Time | Step | What it shows |
+| --- | --- | --- |
+| 0:00–0:30 | Open the [demo](https://blindfill-invoices.vercel.app/) and choose **Replay recorded**. Pause one step, then skip to the end. | A complete invoice lifecycle with matching books, two refusals, repayment and release |
+| 0:30–2:00 | Open [Receipts](https://blindfill-invoices.vercel.app/#/receipts) and choose **Verify on BSC**. | The browser independently reads the deployment, events, ordered receipts and Zama KMS signatures from chain 97 |
+| 2:00–4:00 | Open the [Live desk](https://blindfill-invoices.vercel.app/#/live) and compare [invoice #10](https://blindfill-invoices.vercel.app/#/live/10) with [invoice #11](https://blindfill-invoices.vercel.app/#/live/11). | One-wallet demo contracts beside separate test wallets; both public outcomes are readable without connecting |
+| 4:00–5:00 | In a clone, run `npm ci` then `npm run verify`. | The same read-only testnet checks outside the hosted interface |
+
 ## Try the same invoice three ways
 
 Choose **Run live**. A server wallet submits 13 transactions. No wallet, deposit or signature is needed from you. If someone has already started a run, you join it. **Replay recorded** walks through the published transactions in about 30 seconds without sending new ones. Pause to inspect a step, resume, or skip to the end.
@@ -27,6 +38,14 @@ The demo customer and lenders are [contracts](src/DemoDesk.sol), not independent
 Open the [Live desk](https://blindfill-invoices.vercel.app/#/live) with a test wallet and [free tBNB for gas](https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/). Use made-up details. With a demo panel you only need one wallet. With separate wallets, each lender and the repaying customer can claim and authorize cUSDCMock in the desk. [Step-by-step instructions](web/README.md#try-it)
 
 Compare [invoice #10](https://blindfill-invoices.vercel.app/#/live/10) (one wallet and demo contracts) with [invoice #11](https://blindfill-invoices.vercel.app/#/live/11) (separate test wallets for the supplier, customer and three lenders). You can inspect the public outcome of either without connecting.
+
+## What is real today
+
+| Real on BSC testnet | Deliberately demo-scoped |
+| --- | --- |
+| The registry, encrypted comparison, sealed quote selection, settlement, repayment, refund and auditor-grant paths are deployed and have run in public transactions. | Brightside Furniture, its customer and both lender panels are synthetic demo counterparties, not independent businesses. |
+| The no-wallet runner sends real chain-97 transactions; the receipts page and `npm run verify` read those transactions back without trusting the hosted UI. | Invoice names, references, amounts and rates are invented; cUSDCMock is a test asset with no monetary value. |
+| Independent test wallets can claim tokens, confirm books, quote fees, settle and repay through the live desk. | There is no credit underwriting, customer identity verification, mainnet settlement asset or production default handling yet. |
 
 ## Why encrypt the registry?
 
