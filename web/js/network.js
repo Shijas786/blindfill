@@ -31,7 +31,15 @@ export function* walletErrors(error) {
 export const isUnknownChain = (error) => [...walletErrors(error)].some(e => Number(e.code) === 4902)
 export const isUnauthorized = (error) => [...walletErrors(error)].some(e => Number(e.code) === 4100)
 
+export const RELOAD_MESSAGE = 'BlindFill couldn’t load the wallet tools. Check your connection and reload this page.'
+
+export function isModuleLoadError(error) {
+  const missing = /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|unable to preload css|loading chunk .+ failed/i
+  return [...walletErrors(error)].some(e => missing.test(e.message)) || (typeof error === 'string' && missing.test(error))
+}
+
 export function walletErrorMessage(error) {
+  if (isModuleLoadError(error)) return RELOAD_MESSAGE
   const errors = [...walletErrors(error)]
   if (errors.some(e => e.code === 'ACTION_REJECTED' || Number(e.code) === 4001)) return 'Request rejected in the wallet.'
   if (isUnauthorized(error)) return 'Your wallet hasn’t allowed BlindFill to use this account on BSC testnet. Disconnect BlindFill in your wallet, then reconnect on BSC testnet (97).'

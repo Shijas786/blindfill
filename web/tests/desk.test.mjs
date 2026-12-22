@@ -150,6 +150,22 @@ test('the public desk shows a pending lookup until the requested record arrives'
   assert.equal(find(root, 'Decrypt my fields'), undefined);
 });
 
+test('a missing chain bundle offers a manual reload instead of retrying an obsolete URL', async t => {
+  const { root, wallet } = setup();
+  const location = globalThis.location;
+  let reloads = 0;
+  globalThis.location = { reload() { reloads++; } };
+  t.after(() => { globalThis.location = location; });
+  const desk = initDesk(root, wallet, async () => {
+    throw new TypeError('Failed to fetch dynamically imported module: https://example.org/chain-old.js');
+  });
+  await desk.showLive('8');
+  assert.doesNotMatch(root.textContent, /chain-old|Retry/);
+  assert.equal(reloads, 0);
+  find(root, 'Reload page').click();
+  assert.equal(reloads, 1);
+});
+
 test('receipts link every step and recover from an unavailable verifier', async (t) => {
   const { root, wallet } = setup();
   document.querySelector = (selector) => root.querySelector(selector);

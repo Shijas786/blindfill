@@ -95,6 +95,7 @@ a:hover { color: var(--accent-deep); }
 .wallet-btn[aria-busy=true] svg { animation: pulse 1.3s infinite; }
 .wallet-btn[data-state=connected] { color: white; background: var(--accent); font-family: var(--mono); }
 .wallet-msg { position: absolute; top: calc(100% + 12px); right: 0; width: min(350px,calc(100vw - 40px)); background: var(--sheet); padding: 16px; font-size: 14px; border: var(--panel); border-radius: var(--r); box-shadow: 0 10px 32px #24242417; }
+.wallet-recovery { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 10px 17px; min-height: 42px; border: 1px solid var(--ink); border-radius: var(--r); background: var(--sheet); font: 560 14px/1.2 var(--sans); color: var(--ink); text-decoration: none; transition: background .2s, color .2s, border-color .2s, transform .2s; }
 .btn:hover:not(:disabled) { color: var(--accent); background: var(--tint); border-color: var(--accent); transform: translateY(-1px); }
 .btn-primary { background: var(--accent); border-color: var(--ink); color: white; font-weight: 640; }

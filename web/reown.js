@@ -131,7 +131,8 @@ export function createModal(projectId) {
     enableBaseAccount: false,
     enableEmbedded: false,
     enableWalletGuide: false,
-    allowUnsupportedChain: false,
+    // Let the desk unbind and offer a switch back to 97 instead of locking AppKit open.
+    allowUnsupportedChain: true,
     debug: false,
     features: {
       swaps: false,

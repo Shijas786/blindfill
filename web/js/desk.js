@@ -2,6 +2,7 @@ import { h } from './dom.js';
 import { loadAdapter } from './evidence.js';
 import { addrLink, fact, txLink } from './links.js';
 import { parseAmount } from './money.js';
+import { isModuleLoadError, RELOAD_MESSAGE } from './network.js';
 import evidence from '../evidence.json' with { type: 'json' };
 
 export const exampleNames = { honest: 'Matching invoice', inflated: 'Tenfold claim', repledged: 'Second pledge' };
@@ -17,6 +18,7 @@ const panel = (title, ...children) => h('section', { class: 'desk-panel' }, h('h
 const row = (...children) => h('div', { class: 'desk-row' }, ...children);
 const note = (text) => h('p', { text });
 const button = (text, onclick, primary = false) => h('button', { class: `desk-btn${primary ? ' solid' : ''}`, type: 'button', text, onclick });
+const reloadPrompt = () => [note(RELOAD_MESSAGE), button('Reload page', () => location.reload(), true)];
 const field = (label, name, value = '', placeholder = '') =>
   h('label', {}, label, h('input', { name, value, placeholder, required: true, autocomplete: 'off', maxlength: 120 }));
 
@@ -124,7 +126,10 @@ export function initDesk(root, wallet, load = loadAdapter) {
         if (result.invoiceId) location.hash = `#/live/${result.invoiceId}`;
         else await showLive(id);
       } catch (error) {
-        if (current() && chain.canRenewAccess?.(error)) {
+        if (!current()) return;
+        if (isModuleLoadError(error)) {
+          message.replaceChildren(...reloadPrompt());
+        } else if (chain.canRenewAccess?.(error)) {
           message.replaceChildren('MetaMask needs permission to use this account on BSC testnet. ',
             button('Renew wallet access', async () => {
               if (!current() || busy) return;
@@ -262,7 +267,9 @@ export function initDesk(root, wallet, load = loadAdapter) {
           button('Authorize for 24h', () => run(chain.authorize)),
           button('Revoke', () => run(chain.revoke)))));
     } catch (error) {
-      if (current()) content.replaceChildren(note(chain?.errorMessage(error) ?? 'Could not load the wallet adapter.'), button('Retry', () => showLive(id)));
+      if (!current()) return;
+      if (isModuleLoadError(error)) content.replaceChildren(...reloadPrompt());
+      else content.replaceChildren(note(chain?.errorMessage(error) ?? 'Could not load the wallet adapter.'), button('Retry', () => showLive(id)));
     }
   }
 
