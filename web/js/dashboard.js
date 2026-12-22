@@ -337,8 +337,8 @@ export function initDashboard(wallet, load = loadAdapter) {
     renderWallet();
     statusMessage('Connecting wallet…');
     try {
-      await wallet.connect();
-      if (current()) statusMessage('Wallet connected. Reading its status…');
+      const connected = await wallet.connect();
+      if (current()) statusMessage(connected ? 'Wallet connected. Reading its status…' : wallet.state.message || 'Wallet not connected. Try again.');
     } catch (error) {
       if (current()) statusMessage(chain?.errorMessage(error) ?? String(error?.message ?? error));
     } finally {
