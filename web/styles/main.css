@@ -123,8 +123,15 @@ a:hover { color: var(--accent-deep); }
 em { font-style: italic; font-weight: 525; color: var(--accent); }
 .display em { position: relative; white-space: nowrap; }
 .hero em::after { content:''; position: absolute; left: 1%; bottom: -.015em; height: .11em; width: 99%; background: var(--gold); clip-path: polygon(1% 52%, 25% 15%, 58% 0, 88% 23%, 100% 66%, 79% 50%, 94% 95%, 56% 61%, 21% 66%, 0 100%); transform-origin: left; animation: seal .62s .45s var(--ease) backwards; }
-.courier { position: absolute; width: 35%; right: -4%; top: -26%; color: var(--accent-deep); animation: deliver 1.15s var(--ease) backwards; }
-.courier svg { width: 100%; animation: glide 6s ease-in-out infinite alternate; }
+.courier { position: absolute; width: 35%; right: -4%; top: -26%; color: var(--accent-deep); }
+.courier svg { width: 100%; }
+#archive-art { animation: deliver 1.15s var(--ease) backwards; }
+#archive-art svg { animation: glide 6s ease-in-out infinite alternate; }
+.winning-slip { animation: open-bid .88s .12s var(--ease) backwards; }
+@keyframes open-bid {
+  from { transform: translateY(28px); }
+  68% { transform: translateY(-3px); }
+}
 @keyframes deliver { from { opacity: 0; transform: translate(-45%,15%) rotate(10deg); } }
 @keyframes glide { to { transform: translate(2%, -5%) rotate(-3deg); } }
 .lede { max-width: 27em; margin-top: 20px; font-size: clamp(16px,1.32vw,19px); line-height: 1.58; letter-spacing: -.01em; text-wrap: pretty; }

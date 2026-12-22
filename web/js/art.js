@@ -25,33 +25,48 @@ export const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" fill="none"
 
 // Security-print linework generated locally, not a proof or a token.
 const repeat = (n, draw) => Array.from({length:n}, (_,i) => draw(i)).join('');
-export const COURIER = `<svg viewBox="0 0 278 176" aria-hidden="true" fill="currentColor">
-  <g fill="none" stroke="currentColor" stroke-linecap="round">
-    <path d="M2 131c54 20 95-30 62-32-32-2-25 65 52 32" stroke-width="1.6" stroke-dasharray="4 5"/>
-    ${repeat(6,i=>`<path d="M${63+i*9} ${78+i*5}l${48-i*4} -7"/>`)}
-    <path d="M132 47l-9-11m18 7-4-14m77 39 12-9m-8 16 17-4" stroke-width="2"/>
+const wax = `<path fill="currentColor" stroke="none" d="M-6-16q6-5 12 0 10 0 10 9 6 6 1 12 0 9-10 11-6 6-13 1-10 0-11-11-5-6 1-12 0-9 10-10Z"/>
+  <circle r="13.5" stroke="var(--gold)" stroke-width="1.5"/>`;
+
+const sealedBid = (x, tilt) => `<g transform="translate(${x} 96) rotate(${tilt})">
+  <rect x="-51" y="-32" width="104" height="70" rx="3" fill="currentColor"/>
+  <rect x="-52" y="-35" width="104" height="70" rx="3" fill="var(--tint)"/>
+  <path d="M-51 34L0-8l51 42" fill="var(--sheet)"/>
+  <path d="M-50-33 0 14l50-47" fill="var(--sheet)"/>
+  <path d="M-43-33 0 6l43-39" stroke-width="1.4" stroke-dasharray="3 4"/>
+  ${repeat(6, i => `<path stroke-width="1.3" d="M${-42+i*6} 31l11-9m${62-i*6} 0 11 9"/>`)}
+  <g transform="translate(0 7) scale(.91)">
+    ${wax}
+    <path d="M-5-2v-3a5 5 0 0 1 10 0v3" stroke="var(--sheet)"/>
+    <rect x="-7" y="-2" width="14" height="10" rx="2" stroke="none" fill="var(--sheet)"/>
   </g>
-  <path d="M151 81C172 30 207 39 250 5q-2 12-20 25l9-1q-2 9-28 18l13-2q-8 9-25 13l9 1-32 32z"/>
-  <g stroke="var(--sheet)" fill="none">
-    ${repeat(6,i=>`<path d="M${161+i*4} 75Q${173+i*4} ${49+i} ${237-i*8} ${19+i*7}"/>`)}
+</g>`;
+
+export const SEALED_BIDS = `<svg viewBox="0 0 300 190" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+  ${sealedBid(65, -17)}
+  ${sealedBid(235, 17)}
+  <path d="M88 100l56-46q6-5 12 0l56 46v74H88Z" fill="currentColor"/>
+  <g class="winning-slip">
+    <g transform="rotate(-5 150 92)">
+      <path d="M101 14h80l17 17v115h-97Z" fill="var(--sheet)"/>
+      <path d="M181 14v17h17Z" fill="var(--gold)"/>
+      <path d="M112 27h31m-31 8h54m-54 10h75m-75 47h43m16 0h16m-75 10h43m16 0h16m-75 10h75" stroke-width="2.4"/>
+      <g transform="rotate(-4 150 67)">
+        <rect x="110" y="50" width="79" height="34" rx="1" fill="var(--sheet)"/>
+        <path d="M119 76V58h7a5.5 5.5 0 0 1 0 11h-7m16 7 7-18 7 18m-11-6h8m9-12h8m-4 0v18m-4 0h8m7 0V58h3a9 9 0 0 1 0 18Z" stroke-width="4.3"/>
+      </g>
+    </g>
   </g>
-  <path d="M187 72q17-12 30 11l15 6-21 2c-5 24-43 44-84 23Q100 108 60 119q28-20 54-20L73 81q31 0 62 11z"/>
-  <path fill="var(--sheet)" d="M123 109c30-3 51 9 70-14 4 2 11 0 17-5-19 29-42 34-87 19z"/>
-  <circle cx="204" cy="80" r="4" fill="var(--sheet)"/><circle cx="205" cy="80" r="2"/>
-  <g stroke="var(--sheet)" fill="none">
-    <path d="M211 87l12 1M124 105q-8-5-36-1m42 4q-18-3-51 4M88 86l35 14"/>
-    ${repeat(7,i=>`<path d="M${148+i*5} ${104-i*1.4}l4 6"/>`)}
+  <path d="M88 100l62 46 62-46v78H88Z" fill="var(--gold)"/>
+  <path d="M88 178l62-44 62 44" fill="var(--gold)"/>
+  <path d="M89 179h123v-78" stroke-width="5"/>
+  ${repeat(6, i => `<path d="M94 ${113+i*5}l${8+i*4} ${6+i*3}M206 ${113+i*5}l-${8+i*4} ${6+i*3}" stroke-width="1.4"/>`)}
+  <g transform="translate(150 142) scale(1.24)">
+    ${wax}
+    <path d="M-7 0l5 5 10-11" stroke="var(--sheet)" stroke-width="4"/>
   </g>
-  <path d="M183 89C167 54 111 51 55 4q0 16 28 38L62 31q6 15 35 32L76 55q13 17 37 24l-13-1q7 11 53 17z" stroke="var(--sheet)" stroke-width="2"/>
-  <g fill="none" stroke="var(--sheet)" stroke-width="1.4">
-    <path d="M65 18q19 24 78 47M74 43q33 24 69 29M89 64q28 15 54 15M112 83l33 4"/>
-    ${repeat(5,i=>`<path d="M${126+i*8} ${58+i*5}q9 8 ${-2+i} 10q12 6 2 10q7 4 1 8"/>`)}
-  </g>
-  <g transform="translate(224 88) rotate(24)" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round">
-    <path fill="var(--sheet)" d="M0 0h54v35H0z"/><path d="M0 0l27 22L54 0M1 34l18-18m16 0 18 18" fill="none"/>
-    <circle cx="27" cy="21" r="5" fill="var(--gold)" stroke-width="1.4"/>
-  </g>
-  <path d="M43 19q0 11 10 12-10 1-10 13-1-12-11-13 10 0 11-12m144 107q0 13 11 14-10 1-11 15-1-14-12-15 11-1 12-14M32 65q0 9 8 9-8 0-8 9-1-9-9-9 8 0 9-9"/>
+  <path d="M78 40 62 28m23 5-7-18m131 13 9-18m-1 26 18-11M56 164h19m151 0h22m-178 13h6m148 0h9"/>
+  <path fill="var(--gold)" stroke-width="2" d="M35 28q1 15 12 15-11 1-12 15-1-14-12-15 11-1 12-15m227 1q1 16 13 17-12 1-13 16-1-15-13-16 12-1 13-17"/>
 </svg>`;
 
 export const ARCHIVE = `<svg viewBox="0 0 280 180" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
