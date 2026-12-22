@@ -75,4 +75,5 @@ test('top navigation stays product-first and exposes Docs and Contract links', (
   assert.ok(html.indexOf('id="how-it-works"') < html.indexOf('id="stage"'), 'How it works precedes interactive walkthrough');
   assert.match(html, /id="header-contract-link"[^>]*href="https:\/\/testnet\.bscscan\.com\/address\/0x[0-9a-fA-F]{40}"/);
   assert.match(html, /id="footer-contract-link"[^>]*href="https:\/\/testnet\.bscscan\.com\/address\/0x[0-9a-fA-F]{40}"/);
+  assert.doesNotMatch(html, /Recorded demo · Test tokens with no monetary value/);
 });
