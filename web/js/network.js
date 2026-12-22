@@ -93,7 +93,7 @@ export class StaleWalletError extends Error {
 
 /** The action no longer matches what the user is looking at. The wallet binding itself is still fine. */
 export class StaleViewError extends Error {
-  constructor(message = 'Cancelled because the order view changed. Nothing was sent.') {
+  constructor(message = 'Cancelled because the invoice view changed. Nothing was sent.') {
     super(message)
     this.name = 'StaleViewError'
     this.code = 'STALE_VIEW'

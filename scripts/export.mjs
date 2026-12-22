@@ -14,7 +14,7 @@ async function main() {
   let bad = 0
   for (const record of ev.records) {
     const result = await verifyEvidence(record, { rpc: rpcUrl() })
-    log(`${record.scenario} order ${record.orderId}: ${result.ok ? `verified (${result.outcome})` : 'FAILED: ' + result.error}`)
+    log(`${record.flow} invoice ${record.invoiceId}: ${result.ok ? `verified (${result.outcome})` : 'FAILED: ' + result.error}`)
     if (!result.ok) bad++
   }
   if (bad) throw new Error(`${bad} record(s) failed verification; nothing written`)

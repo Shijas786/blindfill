@@ -30,64 +30,49 @@ const toInt = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 
-/** Unix seconds (or ms) -> ms. */
-function toMs(v) {
-  const n = toInt(v);
-  if (n == null || n <= 0) return null;
-  return n < 1e12 ? n * 1000 : n;
-}
-
 const tx = (hash) => (isTxHash(hash) ? hash.toLowerCase() : null);
 const addr = (a) => (isAddress(a) ? a : null);
 
-/**
- * Accepts the BlindFill settlement record published by chain.js:
- * { scenario, chainId, contract, orderId, merchant, dealers[3], winner (0 = no fill),
- *   winningDealer, outcome, absentSlots, openedAt, bidDeadline, settledAt, settledBlock,
- *   txs: { open, bids: [{ slot, tx }], close, settle } }
- */
+const STEPS = {
+  submit: ['Submitted', 'Supplier sends an encrypted fingerprint, amount and highest fee'],
+  confirm: ['Confirmed', 'Customer\u2019s encrypted copy is compared, then checked against every open pledge'],
+  decide: ['Decided', 'Only yes or no is published, signed by Zama\u2019s KMS'],
+  close: ['Quoted and closed', 'Three sealed fees, each backed by the full amount'],
+  settle: ['Paid', 'Supplier paid, losing lenders refunded, in one transaction'],
+  repay: ['Repaid', 'Customer pays the winning lender'],
+  release: ['Released', 'Repayment proven, pledge removed'],
+};
+export const STEP_LABELS = Object.fromEntries(Object.entries(STEPS).map(([k, [label]]) => [k, label]));
+
+/** Validates one record of web/evidence.json for display. */
 export function normalizeRecord(raw, index = 0) {
-  if (!raw || typeof raw !== 'object') {
-    return { key: `record-${index}`, valid: false, problems: ['Record is not an object'], raw };
-  }
+  if (!raw || typeof raw !== 'object') return { key: `record-${index}`, valid: false, problems: ['Record is not an object'], raw };
   const problems = [];
-  const chainId = toInt(raw.chainId ?? BSC_TESTNET_CHAIN_ID);
-  if (chainId !== BSC_TESTNET_CHAIN_ID) problems.push(`Unexpected chain ${raw.chainId}`);
+  if (toInt(raw.chainId) !== BSC_TESTNET_CHAIN_ID) problems.push(`Unexpected chain ${raw.chainId}`);
+  const funded = raw.outcome === 'funded';
+  if (!funded && raw.outcome !== 'refused') problems.push('Outcome is missing');
   const winner = toInt(raw.winner);
-  const validWinner = Number.isInteger(winner) && winner >= 0 && winner <= 3;
-  if (!validWinner) problems.push('Winner slot is missing or out of range');
-  const dealers = Array.isArray(raw.dealers) ? raw.dealers.slice(0, 3).map((a) => addr(a)) : [null, null, null];
-  const txs = raw.txs && typeof raw.txs === 'object' ? raw.txs : {};
-  const bids = Array.isArray(txs.bids)
-    ? txs.bids.map((b) => ({ slot: toInt(b?.slot), hash: tx(b?.tx) })).filter((b) => Number.isInteger(b.slot))
-    : [];
-  const absent = Array.isArray(raw.absentSlots) ? raw.absentSlots.map(toInt).filter(Number.isInteger) : [];
-  const steps = [
-    { id: 'open', label: 'Opened', detail: 'Requester locked an encrypted cap', hash: tx(txs.open) },
-    ...bids.map((b) => ({ id: `bid-${b.slot}`, label: `Sealed bid \u00B7 slot ${String(b.slot).padStart(2, '0')}`, detail: 'Encrypted ask and escrow', hash: b.hash })),
-    { id: 'close', label: 'Closed', detail: 'Encrypted comparison produced the result handle', hash: tx(txs.close) },
-    { id: 'settle', label: 'Settled', detail: validWinner && winner > 0 ? `Winning slot ${String(winner).padStart(2, '0')} published` : 'No fill published', hash: tx(txs.settle) },
-  ];
+  if (!Number.isInteger(winner) || (funded ? winner < 1 || winner > 3 : winner !== 0)) problems.push('Winner slot is out of range');
+  const steps = Object.entries(STEPS)
+    .filter(([id]) => funded || ['submit', 'confirm', 'decide'].includes(id))
+    .map(([id, [label, detail]]) => ({ id, label, detail, hash: tx(raw.txs?.[id]) }));
   if (steps.some((s) => !s.hash)) problems.push('One or more transaction hashes failed validation and are not linked');
-  const orderId = raw.orderId != null ? String(raw.orderId) : null;
+  const invoiceId = String(raw.invoiceId ?? '');
+  if (!/^[1-9]\d{0,77}$/.test(invoiceId)) problems.push('Invalid invoice number');
+  if (![raw.contract, raw.supplier, raw.customer].every(isAddress) || !Array.isArray(raw.lenders) ||
+    raw.lenders.length !== 3 || !raw.lenders.every(isAddress)) problems.push('Invalid contract or party address');
   return {
-    key: `${raw.contract ?? 'c'}-${orderId ?? index}`,
+    key: `${raw.contract}-${invoiceId || index}`,
     valid: problems.length === 0,
     problems,
-    scenario: typeof raw.scenario === 'string' ? raw.scenario.slice(0, 40) : null,
-    chainId,
+    flow: ['honest', 'inflated', 'repledged'].includes(raw.flow) ? raw.flow : null,
     contract: addr(raw.contract),
-    orderId: orderId && /^\d{1,78}$/.test(orderId) ? orderId : null,
-    merchant: addr(raw.merchant),
-    dealers,
-    winner: validWinner ? winner : null,
-    outcome: validWinner ? (winner > 0 ? 'filled' : 'no-fill') : 'unknown',
-    winningDealer: validWinner && winner > 0 ? dealers[winner - 1] ?? addr(raw.winningDealer) : null,
-    absentSlots: absent,
-    openedAt: toMs(raw.openedAt),
-    bidDeadline: toMs(raw.bidDeadline),
-    settledAt: toMs(raw.settledAt),
-    settledBlock: toInt(raw.settledBlock),
+    invoiceId: /^\d{1,78}$/.test(invoiceId) ? invoiceId : null,
+    supplier: addr(raw.supplier),
+    customer: addr(raw.customer),
+    lenders: [0, 1, 2].map((i) => addr(raw.lenders?.[i])),
+    outcome: funded ? 'funded' : raw.outcome === 'refused' ? 'refused' : 'unknown',
+    winner: funded ? winner : 0,
     steps,
     raw,
   };
@@ -99,9 +84,9 @@ export function normalizeDeployment(d) {
   const txs = d.txs && typeof d.txs === 'object' ? d.txs : {};
   return {
     contracts: [
-      { name: 'BlindFill RFQ', address: addr(d.blindFill), tx: tx(txs.blindFill) },
-      { name: 'EURC demo test token', address: addr(d.eur), tx: tx(txs.eur) },
-      { name: 'USDC demo test token', address: addr(d.usd), tx: tx(txs.usd) },
+      { name: 'BlindFill', address: addr(d.blindFill), tx: tx(txs.blindFill) },
+      { name: 'Zama cUSDCMock', address: addr(d.usd), tx: tx(txs.usd) },
+      { name: 'Demo customer and lenders', address: addr(d.demoDesk), tx: tx(txs.demoDesk) },
     ],
     deployer: addr(d.deployer),
     block: toInt(d.block),
@@ -146,7 +131,7 @@ export function classifyError(err) {
     return { kind: 'network', title: 'Network unreachable', message: 'Could not reach a BSC testnet RPC endpoint. Check your connection and retry.', detail };
   }
   if (/Failed to fetch dynamically imported module|Cannot find module|does not provide an export|Importing a module script failed/i.test(detail)) {
-    return { kind: 'missing', title: 'Chain adapter unavailable', message: 'The onchain module could not be loaded in this build. Practice still works.', detail };
+    return { kind: 'missing', title: 'Chain adapter unavailable', message: 'The onchain module could not be loaded in this build.', detail };
   }
   return { kind: 'unknown', title: 'Could not read evidence', message: 'The chain adapter returned an error.', detail };
 }
@@ -161,7 +146,7 @@ export function withTimeout(promise, ms, label = 'Request') {
   ]).finally(() => clearTimeout(timer));
 }
 
-/** Loads the live adapter. Kept as a dynamic import so Practice never pays for ethers or the FHE SDK. */
+/** Loads the live adapter. Kept as a dynamic import so the first paint never waits for ethers or the FHE SDK. */
 export async function loadAdapter() {
   const mod = await import('../chain.js');
   if (typeof mod.getEvidence !== 'function') {
