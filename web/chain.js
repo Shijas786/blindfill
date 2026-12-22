@@ -757,6 +757,26 @@ export async function renewAccess(viewCurrent) {
   await assertLive(s)
 }
 
+/**
+ * Test counterparties retired on 2026-12-22. Invoices 1-24 were run against them; they stay
+ * onchain, so those invoices keep their one-wallet confirm, quote and repay controls.
+ */
+export const RETIRED_PARTIES = Object.freeze({
+  desk: '0x138645EF4E898A3894115a4feA47cE079D4608Ca',
+  customer: '0x50f8eAB4655A93e278A319FD72566360F7990010',
+  lenders: Object.freeze([
+    '0xd8602EC3c17846401dCEa269763006FFfA106CBB', '0xaD82745F8451532B9E5F0752Dc57f21cc830fEf1', '0xDc7E157bF0c72E0753d16EAC4fCB29404eB0853f',
+    '0xf78d4d533d43693aE78B6C3539a281dD154C1678', '0x70710a7A0374e4a193BfFb14a10CEec022ad118E', '0x16a91d039eA25C79e4b58B9738D959881FCfA337',
+  ]),
+})
+
+/** Every test customer or lender address, current and retired. */
+export function testPartySet(d) {
+  const customers = [d?.testCustomer, RETIRED_PARTIES.customer].filter(Boolean)
+  const lenders = [...(d?.testLenders ?? []).flat(), ...RETIRED_PARTIES.lenders]
+  return { customers, lenders }
+}
+
 export function contracts(runner) {
   const d = requireDeployment()
   return {
@@ -1005,11 +1025,17 @@ export async function submitInvoice({ customer, lenders, supplierName, number, a
 export const confirmInvoice = (id, { supplierName, number, amount, demo = false }, options) =>
   invoiceWrite(options, async ({ fill, testCustomer, d, s, op, onStatus }) => {
     onStatus?.('Encrypting the customer’s copy in this browser')
-    const books = demo ? d.testCustomer : s.address
+    let target = testCustomer
+    let books = demo ? d.testCustomer : s.address
+    if (demo) {
+      books = (await fill.invoice(BigInt(id))).customer
+      op.check()
+      if (!sameAddress(books, d.testCustomer)) target = new Contract(books, TEST_CUSTOMER_ABI, testCustomer.runner)
+    }
     const fingerprint = invoiceFingerprint({ customer: books, supplierName, number })
-    const args = await encryptConfirmation(s.sdk, demo ? d.testCustomer : d.blindFill, s.address, { fingerprint, amount })
+    const args = await encryptConfirmation(s.sdk, demo ? books : d.blindFill, s.address, { fingerprint, amount })
     op.check()
-    return (demo ? testCustomer : fill).confirm(BigInt(id), ...args)
+    return (demo ? target : fill).confirm(BigInt(id), ...args)
   })
 
 /** Anyone: publish whether the invoice was accepted (1) or refused (0). */
@@ -1032,7 +1058,16 @@ export const quoteFee = (id, fee, options) =>
   })
 
 /** The invited test lenders quote and bidding closes, in one transaction. */
-export const quoteWithTestLenders = (id, options) => invoiceWrite(options, ({ desk }) => desk.quoteAndClose(BigInt(id)))
+export const quoteWithTestLenders = (id, options) =>
+  invoiceWrite(options, async ({ fill, desk, d, op }) => {
+    const v = await fill.invoice(BigInt(id))
+    op.check()
+    const current = new Set(d.testLenders.flat().map((a) => a.toLowerCase()))
+    const target = v.lenders.every((a) => current.has(a.toLowerCase()))
+      ? desk
+      : new Contract(RETIRED_PARTIES.desk, TEST_DESK_ABI, desk.runner)
+    return target.quoteAndClose(BigInt(id))
+  })
 export const closeQuotes = (id, options) => invoiceWrite(options, ({ fill }) => fill.close(BigInt(id)))
 
 /** Anyone: publish the winning slot, pay the supplier and refund the other lenders. */
@@ -1040,7 +1075,12 @@ export const settleInvoice = (id, options) => publish(id, options, 'Closed', 're
 
 export const repayInvoice = (id, { demo = false } = {}, options) =>
   invoiceWrite(options, async (c) => {
-    if (demo) return c.testCustomer.repay(BigInt(id))
+    if (demo) {
+      const books = (await c.fill.invoice(BigInt(id))).customer
+      c.op.check()
+      const target = sameAddress(books, c.d.testCustomer) ? c.testCustomer : new Contract(books, TEST_CUSTOMER_ABI, c.testCustomer.runner)
+      return target.repay(BigInt(id))
+    }
     await requireOperator(c)
     return c.fill.repay(BigInt(id))
   })
@@ -1086,8 +1126,8 @@ export async function readInvoice(id, { rpc = RPC_URLS } = {}) {
       quoteDeadline: Number(v.quoteDeadline),
       pendingSince: Number(v.pendingSince),
       chainTime,
-      testCustomer: sameAddress(v.customer, d.testCustomer),
-      testLenders: v.lenders.every((a) => d.testLenders.flat().some((b) => sameAddress(a, b))),
+      testCustomer: testPartySet(d).customers.some((a) => sameAddress(a, v.customer)),
+      testLenders: v.lenders.every((a) => testPartySet(d).lenders.some((b) => sameAddress(a, b))),
       role,
       slot,
     }

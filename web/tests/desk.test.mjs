@@ -7,6 +7,7 @@ import { initDashboard } from '../js/dashboard.js';
 import { initReceipts } from '../js/receipts.js';
 import { initSample } from '../js/demo.js';
 import { getDeployment, getEvidence } from '../chain.js';
+import evidence from '../evidence.json' with { type: 'json' };
 
 // Dashboard totals come from public RPC; keep these tests offline.
 globalThis.fetch = async () => { throw new Error('offline'); };
@@ -185,6 +186,11 @@ test('the hero invoice link follows the current preview and omits unusable targe
   assert.equal(link.getAttribute('href'), null);
 });
 
+const records = evidence.records;
+const byFlow = Object.fromEntries(records.map((r) => [r.flow, r]));
+const stepCount = (r) => Object.keys(r.txs).length;
+const fmtAmount = (wei) => { const a = BigInt(wei); return `${(a / 1000000n).toLocaleString('en-US')}.${String(a % 1000000n).padStart(6, '0')}`; };
+
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const find = (root, text) => root.querySelectorAll('button').find((b) => b.textContent === text);
 
@@ -193,14 +199,14 @@ test('the public desk shows a pending lookup until the requested record arrives'
   const { root, desk, wallet } = setup({ readInvoice: () => new Promise((done) => { resolve = done; }) });
   wallet.state.address = null;
   await desk.showLive();
-  assert.match(root.textContent, /#2 · Tenfold claim/);
-  const load = desk.showLive('1');
+  assert.match(root.textContent, new RegExp(`#${byFlow.inflated.invoiceId} · Tenfold claim`));
+  const load = desk.showLive(String(byFlow.honest.invoiceId));
   await tick();
   assert.match(root.textContent, /Reading the public record/);
   resolve({ ...v, role: 'observer', stage: 'Repaid' });
   await load;
   assert.doesNotMatch(root.textContent, /Reading the public record/);
-  assert.match(root.textContent, /Invoice #1 · Repaid/);
+  assert.match(root.textContent, new RegExp(`Invoice #${byFlow.honest.invoiceId} · Repaid`));
   assert.equal(find(root, 'Decrypt my fields'), undefined);
 });
 
@@ -240,8 +246,8 @@ test('receipts link every step and recover from an unavailable verifier', async 
   receipts.show();
   const links = () => root.querySelectorAll('#evidence-root a').map((a) => a.getAttribute('href'))
     .filter((url) => url.startsWith('https://testnet.bscscan.com/tx/'));
-  assert.equal(new Set(links()).size, 13);
-  assert.match(root.textContent, /300\.367172/);
+  assert.equal(new Set(links()).size, records.reduce((n, r) => n + stepCount(r), 0));
+  assert.match(root.textContent, new RegExp(fmtAmount(byFlow.honest.demo.fee).replace('.', '\\.')));
   const verify = find(root, 'Verify all');
   const pending = verify.onclick();
   assert.equal(verify.disabled, true);
@@ -250,7 +256,7 @@ test('receipts link every step and recover from an unavailable verifier', async 
   assert.match(root.textContent, /0 of 3 verified/);
   available = true;
   receipts.setRecords(await getEvidence());
-  assert.equal(links().length, 26);
+  assert.equal(links().length, records.reduce((n, r) => n + stepCount(r), 0) * 2);
   await verify.onclick();
   assert.match(root.textContent, /6 of 6 verified/);
   receipts.show();
@@ -344,14 +350,14 @@ test('dashboard rows and live desk invoice view verify recorded invoices inline'
   const dashButtons = dash.querySelectorAll('#ledger-rows button').filter((b) => b.textContent === 'Verify on BSC');
   assert.equal(dashButtons.length, 3);
   await dashButtons[0].onclick();
-  assert.deepEqual(verifiedIds, ['1']);
+  assert.deepEqual(verifiedIds, [String(byFlow.honest.invoiceId)]);
   assert.match(dash.querySelector('#ledger-rows').textContent, /Verified/);
 
-  await desk.showLive('1');
+  await desk.showLive(String(byFlow.honest.invoiceId));
   const liveVerify = find(root, 'Verify on BSC');
   assert.ok(liveVerify);
   await liveVerify.onclick();
-  assert.deepEqual(verifiedIds, ['1', '1']);
+  assert.deepEqual(verifiedIds, [String(byFlow.honest.invoiceId), String(byFlow.honest.invoiceId)]);
   assert.match(root.textContent, /All 1 checks passed/);
 });
 

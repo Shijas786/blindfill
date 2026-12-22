@@ -1,6 +1,6 @@
 // Deploys BlindFill (paying in Zama's cUSDCMock) and its test customer and lenders to BSC testnet.
 // Dry run by default: prints a gas quote. Set BLINDFILL_CONFIRM=yes to send.
-import { ContractFactory, Contract, keccak256, zeroPadValue } from 'ethers'
+import { ContractFactory, Contract, getAddress, keccak256, zeroPadValue } from 'ethers'
 import { BLINDFILL_ABI, CUSDC_ABI, CUSDC_MOCK, TEST_DESK_ABI } from '../web/chain.js'
 import {
   Sender,
@@ -104,6 +104,10 @@ async function redeployCounterparties(provider, existing) {
   const state = readJson(statePath, {})
   const sender = new Sender({ provider, state, save: () => writeJson(statePath, state), price, limit: budgetLimit() })
   const desk = await sender.run('deploy:counterparties:' + existing.blindFill, deployer, () => deskFactory.getDeployTransaction(existing.blindFill))
+  if (sameAddressValue(desk.contractAddress, existing.testDesk)) {
+    log('TestCounterparties already at', desk.contractAddress, '; nothing changed, evidence left as is')
+    return
+  }
   const testDesk = new Contract(desk.contractAddress, TEST_DESK_ABI, provider)
   if ((await testDesk.fill()) !== existing.blindFill) throw new Error('Test counterparties are bound to another BlindFill')
   saveEvidence({
@@ -117,6 +121,10 @@ async function redeployCounterparties(provider, existing) {
     records: [],
   })
   log('TestCounterparties', desk.contractAddress, 'published to web/evidence.json; run npm run demo to record invoices against it')
+}
+
+const sameAddressValue = (a, b) => {
+  try { return getAddress(a) === getAddress(b) } catch { return false }
 }
 
 main().catch(fail)
