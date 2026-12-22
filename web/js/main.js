@@ -24,7 +24,7 @@ $('#hero-walkthrough')?.addEventListener('click', () => {
 const deploy = evidence.deployment ?? {};
 const contractRows = [
   ['BlindFill', 'Encrypted invoice matching, duplicate-pledge guard & sealed-bid settlement', deploy.blindFill],
-  ['cUSDCMock', 'Zama confidential test token on BSC testnet (no monetary value)', deploy.token],
+  ['cUSDCMock', 'Zama confidential test token on BSC testnet (no monetary value)', deploy.usd],
   ['DemoDesk', 'Walkthrough contract driving recorded & live no-wallet runs', deploy.demoDesk],
 ];
 $('#docs-contracts')?.replaceChildren(

@@ -631,6 +631,28 @@ test('chain.js: AppKit selecting the non-first account still signs as that accou
   }
 });
 
+test('chain.js: claimUsdc retries with explicit gasLimit when wallet eth_estimateGas returns missing revert data', async () => {
+  const chain = await import('../chain.js');
+  try {
+    const provider = liveWallet([A], {
+      eth_estimateGas: () => {
+        const err = new Error('execution reverted');
+        err.code = -32000;
+        throw err;
+      },
+    });
+    await chain.connectWallet(provider, { requestAccounts: false, address: A });
+    await assert.rejects(chain.claimUsdc(), /rejected/);
+    assert.equal(provider.sent.length, 1, 'sends transaction after fallback gasLimit');
+    assert.ok(BigInt(provider.sent[0].gas) >= 700_000n, 'uses safe fallback gasLimit');
+    const msg = chain.errorMessage({ code: 'CALL_EXCEPTION', action: 'estimateGas', data: null, shortMessage: 'missing revert data' });
+    assert.match(msg, /BSC testnet \(97\)/);
+    assert.doesNotMatch(msg, /missing revert data/i);
+  } finally {
+    chain.disconnectWallet();
+  }
+});
+
 test('chain.js: a private read started for A never returns after a rebind to B', async () => {
   const chain = await import('../chain.js');
   try {

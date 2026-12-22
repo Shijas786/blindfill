@@ -345,6 +345,20 @@ function staleCause(error) {
   return null
 }
 
+function isMissingRevertEstimate(error) {
+  for (const e of walletErrors(error)) {
+    if (
+      isError(e, 'CALL_EXCEPTION') &&
+      e.data == null &&
+      !e.revert &&
+      (e.action === 'estimateGas' || /missing revert data/i.test(String(e.shortMessage ?? e.message ?? '')))
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
 export function errorMessage(error) {
   const stale = staleCause(error)
   if (stale) return stale.message || new StaleWalletError().message
@@ -362,6 +376,9 @@ export function errorMessage(error) {
   }
   const walletMessage = walletErrorMessage(error)
   if (walletMessage) return walletMessage
+  if (isMissingRevertEstimate(error)) {
+    return 'BSC testnet could not estimate gas for this transaction. Check that your wallet is on BSC testnet (97) with tBNB for gas and try again.'
+  }
   const text = String(error?.shortMessage || error?.reason || error?.message || 'Request failed')
   return text.slice(0, 240)
 }
@@ -885,12 +902,52 @@ async function requireOperator({ usd, d, s, op }) {
   op.check()
 }
 
+async function estimateFallbackGas({ to, from, data, fallbackGas }) {
+  let provider
+  try {
+    provider = await checkedProvider()
+    const est = await provider.estimateGas({ to, from, data })
+    const padded = (est * 125n) / 100n
+    return padded > fallbackGas ? padded : fallbackGas
+  } catch (error) {
+    if (isRevert(error)) throw error
+    return fallbackGas
+  } finally {
+    provider?.destroy()
+  }
+}
+
+async function sendWithGasFallback(sendFn, { to, from, data, fallbackGas, s, op }) {
+  try {
+    return await sendFn()
+  } catch (error) {
+    if (staleCause(error) || !isMissingRevertEstimate(error)) throw error
+    await assertLive(s)
+    op.check()
+    const gasLimit = await estimateFallbackGas({ to, from, data, fallbackGas })
+    await assertLive(s)
+    op.check()
+    return sendFn({ gasLimit })
+  }
+}
+
 /** Claims the fixed public amount of Zama's test USDC, wrapped into cUSDCMock. */
-export const claimUsdc = (options) => invoiceWrite(options, ({ desk }) => desk.claimUsdc())
+export const claimUsdc = (options) =>
+  invoiceWrite(options, ({ desk, d, s, op }) =>
+    sendWithGasFallback(
+      (overrides) => (overrides ? desk.claimUsdc(overrides) : desk.claimUsdc()),
+      { to: d.demoDesk, from: s.address, data: desk.interface.encodeFunctionData('claimUsdc'), fallbackGas: 700_000n, s, op },
+    ))
 
 /** Let BlindFill pull this wallet's cUSDCMock for a day, or stop it. */
 export const authorize = (options) =>
-  invoiceWrite(options, ({ usd, d }) => usd.setOperator(d.blindFill, Math.floor(Date.now() / 1000) + 86_400))
+  invoiceWrite(options, ({ usd, d, s, op }) => {
+    const until = Math.floor(Date.now() / 1000) + 86_400
+    return sendWithGasFallback(
+      (overrides) => (overrides ? usd.setOperator(d.blindFill, until, overrides) : usd.setOperator(d.blindFill, until)),
+      { to: d.usd, from: s.address, data: usd.interface.encodeFunctionData('setOperator', [d.blindFill, until]), fallbackGas: 150_000n, s, op },
+    )
+  })
 export const revoke = (options) => invoiceWrite(options, ({ usd, d }) => usd.setOperator(d.blindFill, 0))
 
 export async function isAuthorized() {
