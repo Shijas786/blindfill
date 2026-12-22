@@ -223,33 +223,40 @@ export function initDesk(root, wallet, load = loadAdapter) {
 
     function create() {
       const demo = chain.demoParties();
-      const fields = h('div');
-      const mode = h('select', { name: 'panel', onchange: render },
-        h('option', { value: '0', text: 'Single-wallet sandbox · Counterparty set A' }),
-        h('option', { value: '1', text: 'Single-wallet sandbox · Counterparty set B (duplicate test)' }),
-        h('option', { value: 'custom', text: 'Separate wallets (enter Customer & 3 Lenders)' }));
-      function render() {
-        const custom = mode.value === 'custom';
-        fields.replaceChildren(...(custom
-          ? ['customer', 'lender1', 'lender2', 'lender3'].map((name, i) => field(i ? `Lender ${i}` : 'Customer', name, '', '0x…'))
-          : [note('Single-wallet mode uses onchain sandbox contracts for the customer and three lenders so you can run the full invoice lifecycle from one wallet.')]));
-      }
-      render();
+      const customerInput = field('Customer wallet', 'customer', '', '0x…');
+      const lenderInputs = [1, 2, 3].map((i) => field(`Invite lender ${i}`, `lender${i}`, '', '0x…'));
+      let panelIndex = 0;
+      const fillButton = h('button', {
+        class: 'desk-btn',
+        type: 'button',
+        onclick() {
+          const panelAddresses = demo.panels[panelIndex] ?? demo.panels[0] ?? [];
+          customerInput.querySelector('input').value = demo.customer;
+          lenderInputs.forEach((wrap, i) => { wrap.querySelector('input').value = panelAddresses[i] ?? ''; });
+          panelIndex = (panelIndex + 1) % Math.max(1, demo.panels.length);
+          fillButton.textContent = panelIndex === 1 ? 'Use alternate test lenders' : 'Use test counterparties';
+        },
+        text: 'Use test counterparties',
+      });
+      const helper = row(
+        note('Enter your customer and three lender wallet addresses, or'),
+        fillButton,
+      );
       return panel('Fund an invoice · Supplier',
         note('Your browser encrypts the reference, amount and fee limit. Addresses stay public. Quotes are open for 15 minutes.'),
-        form('Encrypt & submit', [h('label', {}, 'Counterparties', mode), fields,
+        form('Encrypt & submit', [helper, customerInput, ...lenderInputs,
           ...invoiceFields({ supplierName: 'Brightside Furniture', number: `INV-${crypto.randomUUID().slice(0, 8)}`, amount: '25000' }),
           field('Maximum fee · cUSDCMock', 'maxFee', '650')],
           async (data, opts) => {
             const amount = units(data.amount);
             const maxFee = units(data.maxFee, { allowZero: true });
             if (maxFee >= amount) throw new Error('Use a fee below the invoice amount.');
-            const custom = data.panel === 'custom';
-            if (!custom && amount > 1000000n * chain.UNIT) throw new Error('Sandbox invoices are limited to 1,000,000 cUSDCMock.');
-            const customer = custom ? data.customer : demo.customer;
-            const lenders = custom ? [data.lender1, data.lender2, data.lender3] : demo.panels[Number(data.panel)];
+            const customer = String(data.customer ?? '').trim();
+            const lenders = [data.lender1, data.lender2, data.lender3].map((a) => String(a ?? '').trim());
+            const usingDemoCustomer = customer.toLowerCase() === demo.customer.toLowerCase();
+            if (usingDemoCustomer && amount > 1000000n * chain.UNIT) throw new Error('Test counterparty invoices are limited to 1,000,000 cUSDCMock.');
             const result = await chain.submitInvoice({ ...data, amount, maxFee, customer, lenders }, opts);
-            if (current() && !custom) {
+            if (current() && usingDemoCustomer) {
               demoCopy = { id: result.invoiceId, supplierName: data.supplierName, number: data.number, amount: data.amount };
             }
             return result;

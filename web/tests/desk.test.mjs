@@ -416,7 +416,16 @@ test('renewing wallet access preserves the desk and leaves retry to the user', a
 
 test('one-wallet copy is scoped to this invoice, tab and account, and never to independent customers', async (t) => {
   t.mock.method(globalThis, 'FormData', function () {
-    return Object.entries({ panel: '0', amount: '25000', maxFee: '650', number: 'INV-830', supplierName: 'Test supplier' });
+    return Object.entries({
+      customer: v.customer,
+      lender1: v.lenders[0],
+      lender2: v.lenders[1],
+      lender3: v.lenders[2],
+      amount: '25000',
+      maxFee: '650',
+      number: 'INV-830',
+      supplierName: 'Test supplier',
+    });
   });
   const location = globalThis.location;
   globalThis.location = { hash: '#/live' };
@@ -455,15 +464,30 @@ test('one-wallet copy is scoped to this invoice, tab and account, and never to i
   assert.equal(reference(), '');
 });
 
-test('live desk renders Supplier, Customer, Lender and Auditor role views without Demo panel wording', async () => {
+test('live desk renders Supplier, Customer, Lender and Auditor role views with direct wallet inputs and one-click test fill', async () => {
+  const altLenders = [
+    '0x00000000000000000000000000000000000000a1',
+    '0x00000000000000000000000000000000000000a2',
+    '0x00000000000000000000000000000000000000a3',
+  ];
   const { root, desk } = setup({
-    demoParties: () => ({ customer: v.customer, panels: [v.lenders, v.lenders] }),
+    demoParties: () => ({ customer: v.customer, panels: [v.lenders, altLenders] }),
   });
   await desk.showLive(null, { role: 'supplier' });
   const tabs = root.querySelectorAll('.desk-role-tab').map((t) => t.textContent);
   assert.deepEqual(tabs, ['Supplier', 'Customer', 'Lender', 'Auditor']);
   assert.match(root.textContent, /Fund an invoice · Supplier/);
-  assert.doesNotMatch(root.textContent, /Demo panel [AB]/);
+  assert.match(root.textContent, /Customer wallet/);
+  assert.match(root.textContent, /Invite lender 1/);
+  assert.match(root.textContent, /Use test counterparties/);
+  assert.doesNotMatch(root.textContent, /Demo panel|Counterparty set|Single-wallet sandbox/i);
+  const fillBtn = find(root, 'Use test counterparties');
+  fillBtn.click();
+  const fieldVal = (name) => root.querySelectorAll('input').find((i) => i.getAttribute('name') === name).value;
+  assert.equal(fieldVal('customer'), v.customer);
+  assert.equal(fieldVal('lender1'), v.lenders[0]);
+  fillBtn.click();
+  assert.equal(fieldVal('lender1'), altLenders[0]);
   await desk.showLive(null, { role: 'customer' });
   assert.match(root.textContent, /Customer desk/);
   await desk.showLive(null, { role: 'lender' });
