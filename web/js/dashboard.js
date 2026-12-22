@@ -116,13 +116,13 @@ export function initDashboard(wallet, load = loadAdapter) {
   const refused = records.filter((record) => record.outcome === 'refused');
   const fundedRecord = funded[0];
   const feePercent = fundedRecord
-    ? Number(BigInt(fundedRecord.demo.fee) * 10_000n / BigInt(fundedRecord.demo.claimed)) / 100
-    : 0;
+    ? (Number(fundedRecord.demo.fee) / Number(fundedRecord.demo.claimed) * 100).toFixed(2)
+    : '0.00';
 
   $root('#metric-records').textContent = String(records.length);
   $root('#metric-funded').textContent = String(funded.length);
   $root('#metric-refused').textContent = String(refused.length);
-  $root('#metric-fee').textContent = `${feePercent.toFixed(2)}%`;
+  $root('#metric-fee').textContent = `${feePercent}%`;
 
   let currentRole = 'supplier';
   let chain;
@@ -228,14 +228,17 @@ export function initDashboard(wallet, load = loadAdapter) {
     statusMessage('Connect a wallet with tBNB for gas to start. ', faucetLink());
   }
 
-  function renderRole(role) {
+  function renderRole(role, { focus = false } = {}) {
     currentRole = role;
     const data = ROLE_DATA[role];
+    const selectedTab = $root(`#tab-${role}`);
     for (const tab of $$('[data-role]', root)) {
       const selected = tab.dataset.role === role;
       tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
     }
     for (const nav of $$('[data-role-link]', root)) nav.dataset.active = String(nav.dataset.roleLink === role);
+    $root('#role-panel').setAttribute('aria-labelledby', selectedTab.id);
     $root('#role-kicker').textContent = data.kicker;
     $root('#role-title').textContent = data.title;
     $root('#role-summary').textContent = data.summary;
@@ -265,6 +268,7 @@ export function initDashboard(wallet, load = loadAdapter) {
         })),
         h('td', { text: roleAccess(role, isFunded) }));
     }));
+    if (focus) selectedTab.focus();
   }
 
   function roleAccess(role, isFunded) {
@@ -275,11 +279,23 @@ export function initDashboard(wallet, load = loadAdapter) {
   }
 
   const roleTabs = $$('[data-role]', root);
-  roleTabs.forEach((tab) => {
+  roleTabs.forEach((tab, index) => {
     tab.addEventListener('click', () => renderRole(tab.dataset.role));
+    tab.addEventListener('keydown', (event) => {
+      let next = null;
+      if (event.key === 'ArrowRight') next = (index + 1) % roleTabs.length;
+      else if (event.key === 'ArrowLeft') next = (index + roleTabs.length - 1) % roleTabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = roleTabs.length - 1;
+      if (next == null) return;
+      event.preventDefault();
+      renderRole(roleTabs[next].dataset.role, { focus: true });
+    });
   });
+  const roleSection = $root('#role-section');
   for (const nav of $$('[data-role-link]', root)) nav.addEventListener('click', () => {
     renderRole(nav.dataset.roleLink);
+    roleSection.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' });
   });
   for (const jump of $$('[data-jump]', root)) jump.addEventListener('click', () => {
     document.getElementById(jump.dataset.jump)?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });

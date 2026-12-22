@@ -276,16 +276,16 @@
             </div>
           </section>
 
-          <section aria-label="Role workspace">
+          <section id="role-section" aria-label="Role workspace">
             <div class="dash-rolebar" role="tablist" aria-label="Choose a role dashboard">
-              <button class="dash-role-tab" id="tab-supplier" type="button" role="tab" data-role="supplier" aria-selected="true">Supplier</button>
-              <button class="dash-role-tab" id="tab-customer" type="button" role="tab" data-role="customer" aria-selected="false">Customer</button>
-              <button class="dash-role-tab" id="tab-lender" type="button" role="tab" data-role="lender" aria-selected="false">Lender</button>
-              <button class="dash-role-tab" id="tab-auditor" type="button" role="tab" data-role="auditor" aria-selected="false">Auditor</button>
+              <button class="dash-role-tab" id="tab-supplier" type="button" role="tab" data-role="supplier" aria-controls="role-panel" aria-selected="true" tabindex="0">Supplier</button>
+              <button class="dash-role-tab" id="tab-customer" type="button" role="tab" data-role="customer" aria-controls="role-panel" aria-selected="false" tabindex="-1">Customer</button>
+              <button class="dash-role-tab" id="tab-lender" type="button" role="tab" data-role="lender" aria-controls="role-panel" aria-selected="false" tabindex="-1">Lender</button>
+              <button class="dash-role-tab" id="tab-auditor" type="button" role="tab" data-role="auditor" aria-controls="role-panel" aria-selected="false" tabindex="-1">Auditor</button>
             </div>
 
             <div class="dash-rolegrid">
-              <article class="dash-card" role="tabpanel" aria-live="polite">
+              <article class="dash-card" id="role-panel" role="tabpanel" aria-labelledby="tab-supplier" tabindex="0" aria-live="polite">
                 <header>
                   <span class="dash-kicker" id="role-kicker">Supplier desk</span>
                   <h3 id="role-title">Invoice funding command</h3>
