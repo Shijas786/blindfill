@@ -54,15 +54,14 @@ export function siteMetadata(href) {
 }
 
 /**
- * The Reown project's cloud settings turn on a sign-in message, and AppKit lets them override local
- * options. BlindFill has no accounts, so connecting should not ask for that signature.
+ * AppKit 1.8 applies cloud authentication before mounting the modal, which checks a restored
+ * wallet immediately. Clear it on assignment, not after the modal is ready.
  */
 export function withoutSignIn(modal) {
-  const ready = modal.ready.bind(modal)
-  modal.ready = async () => {
-    await ready()
-    OptionsController.setSIWX(undefined)
-  }
+  const unsubscribe = OptionsController.subscribeKey('siwx', (siwx) => {
+    if (siwx) OptionsController.setSIWX(undefined)
+  })
+  modal.ready().then(unsubscribe, unsubscribe)
   return modal
 }
 

@@ -255,8 +255,11 @@ test('the shared helper is the one Reown and chain.js use, and chain.js never im
   assert.doesNotMatch(chainSrc, /wallet_addEthereumChain|wallet_switchEthereumChain/, 'no second copy of the switch logic');
 });
 
-test('connecting never asks for a sign-in message, even when the project settings turn it on', async () => {
-  const modal = withoutSignIn({ async ready() { OptionsController.setSIWX({ getSessions: async () => [] }); } });
-  await modal.ready();
+test('cloud sign-in is cleared before the modal checks a restored wallet', async () => {
+  const ready = Promise.withResolvers();
+  withoutSignIn({ ready: () => ready.promise });
+  OptionsController.setSIWX({ getSessions: async () => [] });
+  await Promise.resolve(); // AppKit mounts the modal after awaiting base initialization.
   assert.equal(OptionsController.state.siwx, undefined);
+  ready.resolve();
 });
