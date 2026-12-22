@@ -214,8 +214,6 @@ figcaption small { width: 100%; text-align: center; font-size: 12px; }
 h2 { font: 590 clamp(32px,3.4vw,50px)/1.1 var(--serif); letter-spacing: -.04em; }
 h3 { font: 590 26px/1.2 var(--serif); letter-spacing: -.035em; }
 .stage-head p,.explain,.how p { color: var(--muted); font-size: 15px; margin-top: 8px; text-wrap: pretty; }
-#sound[aria-pressed=true] [data-icon=muted],#sound[aria-pressed=false] [data-icon=audio] { display: none; }
-#sound[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
 .cases { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin: 24px 0 14px; }
 .case { display: flex; align-items: center; gap: 16px; border: var(--panel); border-radius: var(--r); text-align: left; padding: 20px; background: var(--sheet); transition: background .2s,border-color .2s; }
 .case[data-verdict=refused],.case-panel[data-verdict=refused] { --accent: var(--stop); --accent-deep: var(--stop); --tint: var(--stop-pale); }
@@ -384,9 +382,6 @@ h3 { font: 590 26px/1.2 var(--serif); letter-spacing: -.035em; }
   .case-text b { font-size: 12px; }
   .controls { gap: 7px; width: 100%; }
   .controls .btn { padding-inline: 10px; flex: 1 0 auto; font-size: 13px; gap: 5px; }
-  #sound span:last-child { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
-  #sound { flex: none; width: 42px; }
-  #sound svg { width: 18px; height: 18px; }
   .runbar { padding: 12px; font-size: 13px; gap: 6px 10px; }
   .runbar p { flex: 1 1 100%; order: 3; }
   .run-count { margin-left: auto; }

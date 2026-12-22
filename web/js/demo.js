@@ -6,7 +6,6 @@ import { FLOWS, STEPS, TOTAL_STEPS, initialState, recordsToEvents, reduce, visib
 import { explorerAddressUrl } from './evidence.js';
 import { addrLink, txLink } from './links.js';
 import { formatShare, formatUsd } from './money.js';
-import { cue, setSound, soundOn } from './sound.js';
 
 const CASES = {
   honest: ['Honest invoice', 'Both copies match.'],
@@ -192,23 +191,9 @@ export function initDemo({ onRecords } = {}) {
   }
 
   // ------------------------------------------------------------ runs
-  let lastCue = 0;
-  function play(event) {
-    let name = 'tick';
-    if (event.state === 'start') return;
-    if (event.step === 'decide' && !event.accepted) name = 'refused';
-    if (event.step === 'settle') name = 'funded';
-    if (event.step === 'release') name = 'released';
-    const now = performance.now();
-    if (name === 'tick' && now - lastCue < 120) return;
-    lastCue = now;
-    cue(name);
-  }
-
   function apply(event) {
     state = reduce(state, event);
     if (follow && state.flows[event.flow]) selected = event.flow;
-    if (!$('#view-demo').hidden) play(event);
     render();
   }
 
@@ -299,20 +284,9 @@ export function initDemo({ onRecords } = {}) {
     finish('Recorded run finished. Every step links to its transaction.');
     $('#stage-title').focus({ preventScroll: true });
   });
-  $('#sound').addEventListener('click', () => {
-    try { setSound(!soundOn); } catch {
-      setSound(false);
-      $('#sound').lastElementChild.textContent = 'Audio unavailable';
-      $('#sound').disabled = true;
-      return;
-    }
-    $('#sound').setAttribute('aria-pressed', String(soundOn));
-    $('#sound').lastElementChild.textContent = soundOn ? 'Sound on' : 'Sound off';
-    cue('tick');
-  });
   for (const input of $$('input[name="role"]')) {
     if (input.checked) role = input.value;
-    input.addEventListener('change', () => { role = input.value; cue('unseal'); render(); });
+    input.addEventListener('change', () => { role = input.value; render(); });
   }
 
   const contractUrl = explorerAddressUrl(evidence.deployment?.blindFill, evidence.chainId);
@@ -377,7 +351,6 @@ function initSample(records) {
   function turn(dir) {
     index = offset(dir);
     preview();
-    cue('turn');
     if (!reduceMotion()) invoice.animate([
       { transform: `translate(${dir * 15}%, -5%) rotate(${dir * 10}deg)`, opacity: .35 },
       { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
@@ -389,7 +362,6 @@ function initSample(records) {
     if (view === b.dataset.sample) return;
     view = b.dataset.sample;
     preview(false);
-    cue(view === 'public' ? 'seal' : 'unseal');
   });
   let start;
   invoice.addEventListener('touchstart', e => { start = e.touches[0]; }, { passive: true });
