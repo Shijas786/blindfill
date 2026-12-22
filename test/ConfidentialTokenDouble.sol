@@ -4,13 +4,13 @@ pragma solidity ^0.8.28;
 import {FHE, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaBscConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 
-/// @notice Test-only confidential ledger with ERC-7984-style naming. It has no
-/// backing asset and no external value: anyone can mint a small public amount
+/// @notice Local stand-in for Zama's cUSDCMock in the Foundry tests; never deployed.
+/// Anyone can mint a capped public amount
 /// from the faucet. Transfers are all-or-zero, so the sum of all balances
 /// always equals `totalSupply`.
-contract DemoConfidentialToken is ZamaBscConfig {
-    uint64 public constant FAUCET_CAP = 1_000_000;
-    uint8 public constant decimals = 2;
+contract ConfidentialTokenDouble is ZamaBscConfig {
+    uint64 public constant FAUCET_CAP = 1_000_000e6;
+    uint8 public constant decimals = 6;
 
     string public name;
     string public symbol;

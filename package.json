@@ -14,8 +14,9 @@
     "dev": "vite",
     "preview": "vite preview",
     "deploy": "node scripts/deploy.mjs",
-    "scenario:fill": "node scripts/scenario.mjs fill",
-    "scenario:nofill": "node scripts/scenario.mjs nofill",
+    "demo": "node scripts/demo.mjs",
+    "demo:audit": "node scripts/audit.mjs",
+    "serve:demo": "node server/index.mjs",
     "export": "node scripts/export.mjs",
     "verify": "node scripts/verify.mjs"
   },

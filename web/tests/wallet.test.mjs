@@ -298,7 +298,7 @@ test('Reown selecting B of eth_accounts [A, B] binds and signs with B, never A',
     assert.equal(chain.connectedAddress(), B);
     assert.ok(!provider.methods.includes('eth_requestAccounts'));
     assert.ok(!provider.methods.includes('wallet_switchEthereumChain'));
-    await assert.rejects(chain.claimTestFunds('eur', 100));
+    await assert.rejects(chain.claimUsdc());
     assert.equal(provider.sent.length, 1);
     assert.equal(provider.sent[0].from.toLowerCase(), B.toLowerCase());
     await wallet.disconnect();
@@ -317,7 +317,7 @@ test('chain.js rejects a selected account the wallet does not expose and drops t
     await assert.rejects(chain.connectWallet(provider, { requestAccounts: false, address: B }), /selected account is not available/);
     assert.equal(chain.connectedAddress(), null, 'no fallback to A and no stale signer');
     assert.equal(provider.listeners.accountsChanged.size, 0);
-    await assert.rejects(chain.claimTestFunds('eur', 100), /Connect a wallet first/);
+    await assert.rejects(chain.claimUsdc(), /Connect a wallet first/);
     assert.equal(provider.sent.length, 0);
     assert.ok(!provider.methods.includes('eth_requestAccounts'));
   } finally {
@@ -406,7 +406,7 @@ test('chain.js: an account switch announced while the signer lookup resolves abo
     assert.equal(chain.connectedAddress(), null);
     assert.ok(!provider.methods.includes('eth_requestAccounts'), 'the ethers fallback prompt never reaches the wallet');
     assert.ok(noListeners(provider), 'no listeners leak from the aborted bind');
-    await assert.rejects(chain.claimTestFunds('eur', 100), /Connect a wallet first/);
+    await assert.rejects(chain.claimUsdc(), /Connect a wallet first/);
     assert.equal(provider.sent.length, 0);
   } finally {
     chain.disconnectWallet();
@@ -453,11 +453,11 @@ for (const [name, change] of [
     try {
       const provider = liveWallet([A, B], { eth_estimateGas: change });
       await chain.connectWallet(provider, { requestAccounts: false, address: A });
-      await assert.rejects(chain.claimTestFunds('eur', 100), /changed|no longer|network/i);
+      await assert.rejects(chain.claimUsdc(), /changed|no longer|network/i);
       assert.equal(provider.sent.length, 0, 'no stale eth_sendTransaction');
       assert.ok(provider.methods.includes('eth_estimateGas'));
       assert.equal(chain.connectedAddress(), null, 'the stale binding is dropped');
-      await assert.rejects(chain.claimTestFunds('eur', 100), /Connect a wallet first/);
+      await assert.rejects(chain.claimUsdc(), /Connect a wallet first/);
     } finally {
       chain.disconnectWallet();
     }
@@ -469,7 +469,7 @@ test('chain.js: AppKit selecting the non-first account still signs as that accou
   try {
     const provider = liveWallet([A, B]);
     await chain.connectWallet(provider, { requestAccounts: false, address: B });
-    await assert.rejects(chain.claimTestFunds('eur', 100), /rejected/);
+    await assert.rejects(chain.claimUsdc(), /rejected/);
     assert.equal(provider.sent.length, 1);
     assert.equal(provider.sent[0].from.toLowerCase(), B.toLowerCase());
   } finally {
@@ -491,10 +491,10 @@ test('chain.js: a private read started for A never returns after a rebind to B',
       },
     });
     await chain.connectWallet(first, { requestAccounts: false, address: A });
-    await assert.rejects(chain.readMyBalances(), /changed/);
+    await assert.rejects(chain.readMyBalance(), /changed/);
     await rebind;
     assert.equal(chain.connectedAddress(), B);
-    assert.deepEqual(await chain.readMyBalances(), { eur: 0n, usd: 0n }, 'the new binding reads normally');
+    assert.deepEqual(await chain.readMyBalance(), 0n, 'the new binding reads normally');
   } finally {
     chain.disconnectWallet();
   }
@@ -505,7 +505,7 @@ test('chain.js: a silent switch during a private read is refused before decrypti
   try {
     const provider = liveWallet([A], { eth_call: (p) => { p.accounts = [B]; } });
     await chain.connectWallet(provider, { requestAccounts: false, address: A });
-    await assert.rejects(chain.readMyBalances(), /changed/);
+    await assert.rejects(chain.readMyBalance(), /changed/);
     assert.equal(chain.connectedAddress(), null);
   } finally {
     chain.disconnectWallet();
@@ -538,14 +538,14 @@ test('guardProvider re-checks typed-data and other signing requests at the walle
   assert.deepEqual(await guarded.request({ method: 'eth_accounts' }), [A, B], 'reads pass through');
 });
 
-// ------------------------------------------------------------ view-bound order actions
+// ------------------------------------------------------------ view-bound invoice actions
 
-const staleView = (e) => e?.code === 'STALE_VIEW' && /order view changed/.test(e.message);
+const staleView = (e) => e?.code === 'STALE_VIEW' && /invoice view changed/.test(e.message);
 
 for (const action of ['close', 'expire']) {
-  test(`chain.js: ${action}Order refuses at eth_sendTransaction when the view goes stale during gas estimation`, async () => {
+  test(`chain.js: ${action} invoice refuses at eth_sendTransaction when the view goes stale during gas estimation`, async () => {
     const chain = await import('../chain.js');
-    const fn = action === 'close' ? chain.closeOrder : chain.expireOrder;
+    const fn = action === 'close' ? chain.closeQuotes : chain.expireInvoice;
     try {
       let current7 = true;
       const provider = liveWallet([A], { eth_estimateGas: (p, n) => { if (n === 1) current7 = false; } });
@@ -566,7 +566,7 @@ for (const action of ['close', 'expire']) {
   });
 }
 
-test('chain.js: a view that goes stale while two orders run only stops its own order', async () => {
+test('chain.js: a view that goes stale while two invoices run only stops its own invoice', async () => {
   const chain = await import('../chain.js');
   try {
     const gate = {};
@@ -575,35 +575,54 @@ test('chain.js: a view that goes stale while two orders run only stops its own o
     let estimates = 0;
     const provider = liveWallet([A], { eth_estimateGas: async () => { if (++estimates === 1) await gate.promise; } });
     await chain.connectWallet(provider, { requestAccounts: false, address: A });
-    const seven = chain.closeOrder('7', { viewCurrent: () => current7 });
+    const seven = chain.closeQuotes('7', { viewCurrent: () => current7 });
     await tick(5);
     current7 = false;
-    await assert.rejects(chain.closeOrder('8', { viewCurrent: () => true }), /rejected/);
+    await assert.rejects(chain.closeQuotes('8', { viewCurrent: () => true }), /rejected/);
     gate.release();
     await assert.rejects(seven, staleView);
-    assert.equal(provider.sent.length, 1, 'only order 8 prompted');
+    assert.equal(provider.sent.length, 1, 'only invoice 8 prompted');
     assert.equal(chain.connectedAddress(), A);
   } finally {
     chain.disconnectWallet();
   }
 });
 
-test('chain.js: placeBid and settleOrder stop after their reads when the view changed, before encrypting or decrypting', async () => {
+test('chain.js: uninvited lenders are rejected before operator checks or wallet prompts', async () => {
+  const chain = await import('../chain.js');
+  const { Interface, ZeroHash } = await import('ethers');
+  const iface = new Interface(chain.BLINDFILL_ABI);
+  const { demoCustomer, demoLenders } = chain.getDeployment();
+  const provider = liveWallet([A]);
+  provider.call = () => iface.encodeFunctionResult('invoice', [
+    [B, demoCustomer, 3, 0, 0, 0, 900, 1, 1, demoLenders[0], [0, 0, 0], ...Array(10).fill(ZeroHash)],
+  ]);
+  try {
+    await chain.connectWallet(provider, { requestAccounts: false, address: A });
+    await assert.rejects(chain.quoteFee('7', 10_850n), /does not have that role/);
+    assert.equal(provider.counts.eth_call, 1);
+    assert.equal(provider.sent.length, 0);
+    assert.equal(provider.signed.length, 0);
+  } finally {
+    chain.disconnectWallet();
+  }
+});
+
+test('chain.js: quoteFee and settleInvoice stop after their reads when the view changed, before encrypting or decrypting', async () => {
   const chain = await import('../chain.js');
   const { Interface } = await import('ethers');
   const iface = new Interface(chain.BLINDFILL_ABI);
   const zero = `0x${'00'.repeat(32)}`;
-  const closed = iface.encodeFunctionResult('order', [[A, 1, 1, 2, 3, 0, [A, B, A], [1, 1, 1], zero, zero, zero, zero, `0x${'01'.repeat(32)}`, zero, zero, zero]]);
-  const operatorTrue = `0x${'00'.repeat(31)}01`;
+  const closed = iface.encodeFunctionResult('invoice', [[A, B, 4, 3, 0, 0, 900, 1, 1, [A, B, A], [1, 1, 1], ...Array(10).fill(zero)]]);
   try {
-    for (const action of ['bid', 'settle']) {
+    for (const action of ['quote', 'settle']) {
       let current = true;
       const provider = liveWallet([A], { eth_call: () => { current = false; } });
-      provider.call = () => (action === 'bid' ? operatorTrue : closed);
+      provider.call = () => closed;
       await chain.connectWallet(provider, { requestAccounts: false, address: A });
-      const run = action === 'bid'
-        ? chain.placeBid('7', 10_850n, { viewCurrent: () => current })
-        : chain.settleOrder('7', { viewCurrent: () => current });
+      const run = action === 'quote'
+        ? chain.quoteFee('7', 10_850n, { viewCurrent: () => current })
+        : chain.settleInvoice('7', { viewCurrent: () => current });
       await assert.rejects(run, staleView, action);
       assert.equal(provider.counts.eth_call, 1, `${action}: stopped right after its read`);
       assert.ok(!provider.methods.includes('eth_estimateGas'), `${action}: no gas estimate`);
@@ -616,8 +635,8 @@ test('chain.js: placeBid and settleOrder stop after their reads when the view ch
   }
 });
 
-test('chain.js: decryptWinner drops a proof that arrives after the view changed and stops retrying', async () => {
-  const { decryptWinner } = await import('../chain.js');
+test('chain.js: decryptResult drops a proof that arrives after the view changed and stops retrying', async () => {
+  const { decryptResult } = await import('../chain.js');
   const { AbiCoder } = await import('ethers');
   const coder = AbiCoder.defaultAbiCoder();
   const handle = `0x${'01'.repeat(32)}`;
@@ -625,7 +644,7 @@ test('chain.js: decryptWinner drops a proof that arrives after the view changed 
   let calls = 0;
   const sdk = { decryption: { decryptPublicValues: () => { calls++; return new Promise((r) => { release = r; }); } } };
   let current = true;
-  const pending = decryptWinner(sdk, handle, { delayMs: 1, viewCurrent: () => current });
+  const pending = decryptResult(sdk, handle, { delayMs: 1, viewCurrent: () => current });
   await tick();
   current = false;
   release({ abiEncodedClearValues: coder.encode(['uint8'], [2]), decryptionProof: '0x1234' });
@@ -635,11 +654,11 @@ test('chain.js: decryptWinner drops a proof that arrives after the view changed 
   let failures = 0;
   const flaky = { decryption: { decryptPublicValues: async () => { failures++; if (failures === 2) current = false; throw new Error('not ready'); } } };
   current = true;
-  await assert.rejects(decryptWinner(flaky, handle, { delayMs: 1, viewCurrent: () => current }), staleView);
+  await assert.rejects(decryptResult(flaky, handle, { delayMs: 1, viewCurrent: () => current }), staleView);
   assert.equal(failures, 2, 'no retry after the view changed');
 
   const ok = { decryption: { decryptPublicValues: async () => ({ abiEncodedClearValues: coder.encode(['uint8'], [3]), decryptionProof: '0xab' }) } };
-  assert.deepEqual(await decryptWinner(ok, handle), { winner: 3, proof: '0xab' }, 'old callers are unchanged');
+  assert.deepEqual(await decryptResult(ok, handle), { value: 3, proof: '0xab' }, 'old callers are unchanged');
 });
 
 test('guardProvider refuses a stale view at the wallet boundary without dropping the binding', async () => {

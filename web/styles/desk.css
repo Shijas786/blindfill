@@ -1,0 +1,104 @@
+#live-root, #deploy-root, #evidence-root {
+  --action: #ad3608;
+  --rule: var(--line, #dedbd7);
+  --panel: #fff;
+  --quiet: var(--muted, #595650);
+  --code: var(--mono, "Geist Mono BF", monospace);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.desk-grid, .desk-body {
+  display: grid;
+  gap: clamp(14px, 1.6vw, 24px);
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+}
+.desk-body { grid-template-columns: 1.4fr 1fr; }
+.desk-body > :only-child { grid-column: 1 / -1; }
+#evidence-root > h2 { margin: 44px 0 20px; font: 600 clamp(24px, 3vw, 40px)/1.1 var(--sans); letter-spacing: -.05em; }
+.desk-panel {
+  min-width: 0;
+  padding: clamp(16px, 1.8vw, 28px);
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--r, 10px);
+  box-shadow: 0 4px 12px rgba(58,36,12,.045), 0 1px 3px rgba(58,36,12,.045);
+  display: grid;
+  gap: 16px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.desk-panel h2 { margin: 0; font: 600 clamp(21px, 1.8vw, 28px)/1.15 var(--sans); letter-spacing: -.045em; }
+.desk-panel p { margin: 0; color: var(--quiet); font-size: 14px; }
+.desk-panel > strong {
+  color: var(--ink);
+  font: 600 13px/1.5 var(--code);
+  background: #f7f5f1;
+  border-left: 3px solid #ff641f;
+  padding: 8px 12px;
+}
+.desk-panel ol, .desk-panel ul, .desk-panel dl, .desk-message dl { list-style: none; padding: 0; margin: 0; }
+.desk-panel ol li { padding: 12px 0; border-top: 1px dashed var(--rule); }
+.desk-panel ol li p { margin-top: 5px; font-size: 13px; }
+.desk-panel ol .hash { float: right; }
+.desk-row, .desk-panel .ev-fact, .desk-message .ev-fact {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.desk-panel .ev-fact, .desk-message .ev-fact {
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+  gap: 4px 12px;
+}
+.desk-panel dt, .desk-message dt { color: var(--quiet); }
+.desk-panel dd, .desk-message dd { margin: 0; }
+.desk-row a, .desk-panel a, .desk-message a { color: var(--action); text-underline-offset: 3px; }
+.desk-panel .hash, .desk-message .hash { display: inline-flex; gap: 4px; font: 500 13px/1.6 var(--code); }
+.desk-row a:hover, .desk-panel a:hover, .desk-message a:hover { text-decoration: underline; }
+.desk-btn {
+  justify-self: start;
+  min-height: 44px;
+  padding: 10px 15px;
+  border-radius: var(--r, 8px);
+  border: 1px solid var(--rule);
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  font: 600 14px/1.3 var(--sans);
+}
+.desk-btn.solid, .desk-btn:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: white; }
+.desk-btn.solid:hover:not(:disabled) { filter: brightness(.85); }
+.desk-btn:disabled { cursor: progress; opacity: .55; }
+#live-root form.desk-row { align-items: end; margin: 12px 0 24px; }
+#live-root form.desk-row a { padding: 10px; }
+#live-root .desk-panel form { border-top: 1px dashed var(--rule); padding-top: 18px; }
+#live-root .desk-panel form, #live-root form > div { display: grid; gap: 16px; }
+#live-root label { display: grid; gap: 5px; font: 550 13px/1.5 var(--sans); }
+#live-root input, #live-root select {
+  font: 450 16px/1.4 var(--sans);
+  padding: 10px 12px;
+  border: 1px solid #b8b4ac;
+  border-radius: 4px;
+  color: inherit;
+  background: #fff;
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+}
+#live-root :focus-visible, .desk-panel :focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
+.desk-message:not(:empty) { background: var(--panel); border-left: 3px solid var(--action); margin-bottom: 22px; padding: 14px 18px; scroll-margin-top: 110px; }
+.desk-message .desk-btn { margin-top: 12px; }
+.desk-panel .checks-details { font-size: 13px; padding-top: 10px; }
+.desk-panel summary { cursor: pointer; font-weight: 600; }
+.checks-details .checks li { display: flex; gap: 7px; margin-top: 7px; }
+.checks-details .ck { font-weight: 700; color: var(--action); }
+.checks-details .bad, .checks-details .bad .ck { color: #a3301c; }
+.checks-details .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 760px) {
+  .desk-body { grid-template-columns: minmax(0, 1fr); }
+  #live-root form.desk-row label { flex: 1; min-width: 128px; }
+}

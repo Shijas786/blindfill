@@ -1,133 +1,119 @@
 {
   "chainId": 97,
   "deployment": {
-    "blindFill": "0x39d03eB641ff5a7Cf3DfA3613a946c891C58F1d7",
-    "eur": "0xD0c350049a8764eA96B888FBC8CC29423f812C63",
-    "usd": "0x8fD19a7eE39a27F1dA3E71fB25A7190EFF2BB805",
+    "blindFill": "0xE503eE5706e19095FaA03E713637Aa7F701760eA",
+    "usd": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+    "demoDesk": "0x138645EF4E898A3894115a4feA47cE079D4608Ca",
+    "demoCustomer": "0x50f8eAB4655A93e278A319FD72566360F7990010",
+    "demoLenders": [
+      [
+        "0xd8602EC3c17846401dCEa269763006FFfA106CBB",
+        "0xaD82745F8451532B9E5F0752Dc57f21cc830fEf1",
+        "0xDc7E157bF0c72E0753d16EAC4fCB29404eB0853f"
+      ],
+      [
+        "0xf78d4d533d43693aE78B6C3539a281dD154C1678",
+        "0x70710a7A0374e4a193BfFb14a10CEec022ad118E",
+        "0x16a91d039eA25C79e4b58B9738D959881FCfA337"
+      ]
+    ],
     "deployer": "0x8E0305232591e03d080514FEF80beAD4b48D21f1",
-    "block": 149732600,
-    "runtimeHash": "0x56b74df51c7aa9bd0fc5829b5baef059dbaeb7b24adf2998c9dab6ae654a82c5",
+    "block": 149861231,
+    "runtimeHash": "0x1bfb9d771f570f8921672cea72a77cd23be28723762918a2b2187b9b7b8ad973",
     "compiler": "solc 0.8.28 (cancun, optimizer 200)",
     "txs": {
-      "eur": "0x5e1beb74ef46845dc561ac4210049d0f8a93f7e0137777378faf7ceb551b8b46",
-      "usd": "0x966a9b1c3afac68ec48cab11a1182484ac15a2962cf37443349526d38c93270c",
-      "blindFill": "0xd6b209a89b095f31492da7d6a50c486c5f00d14c73e7b6954741009a5c664940"
+      "blindFill": "0xfbc6811cb205f9472f6d80148d254eeff693406d1a30cf97949e588fa903970e",
+      "demoDesk": "0x3dddc958779098f688d5f449e205a1ab913e63516e8b10f88fc371a6fbf7de6c"
     }
   },
   "records": [
     {
-      "scenario": "fill",
+      "flow": "honest",
       "chainId": 97,
-      "contract": "0x39d03eB641ff5a7Cf3DfA3613a946c891C58F1d7",
-      "orderId": "2",
-      "merchant": "0x11C11831098C82C896C879b22D3A31262C803d67",
-      "dealers": [
-        "0x932882AE42b9cC79Ae190AB105Bb99974e6072f7",
-        "0xCf61EF35395D6Ae7c78e0a00f932BC617f93d02D",
-        "0xA590290F24CfF0099f91D33E965c2f534993D949"
+      "contract": "0xE503eE5706e19095FaA03E713637Aa7F701760eA",
+      "invoiceId": "1",
+      "supplier": "0x9d3186bD2136aC889692aD6780fC7f0f47104f65",
+      "customer": "0x50f8eAB4655A93e278A319FD72566360F7990010",
+      "lenders": [
+        "0xd8602EC3c17846401dCEa269763006FFfA106CBB",
+        "0xaD82745F8451532B9E5F0752Dc57f21cc830fEf1",
+        "0xDc7E157bF0c72E0753d16EAC4fCB29404eB0853f"
       ],
-      "winner": 2,
-      "winningDealer": "0xCf61EF35395D6Ae7c78e0a00f932BC617f93d02D",
-      "outcome": "filled",
-      "absentSlots": [],
-      "openedAt": 1797840178,
-      "bidDeadline": 1797841059,
-      "settledAt": 1797840239,
-      "settledBlock": 149733312,
+      "outcome": "funded",
+      "winner": 1,
+      "demo": {
+        "supplierName": "Brightside Furniture",
+        "number": "INV-71130",
+        "claimed": "22093000000",
+        "books": "22093000000",
+        "maxFee": "574418000",
+        "fee": "300367172",
+        "advance": "21792632828"
+      },
       "txs": {
-        "open": "0xa2c1a56dadbf4b2a6355434fd0230660e603d083b139b35f05e2d76af264ca76",
-        "bids": [
-          {
-            "slot": 1,
-            "tx": "0x304a35ac047390ca1205f144c275665d31d6521d9c392924fe6d7ec30bae6482"
-          },
-          {
-            "slot": 2,
-            "tx": "0x6900d10d633d4868436bc95f6fe7dea2fe9fdacab179241124d7e8deb3bcdd7b"
-          },
-          {
-            "slot": 3,
-            "tx": "0xc81e4a7e27510cab1efd5ca1a792aee719989e22fa3f9f5e6ccd64f546bc1c37"
-          }
-        ],
-        "close": "0x389d9f54666a8f57789e60001b410a0abaea56f6c81cc5515e2d9ffd961dc7a0",
-        "settle": "0x26d83cf1fe5337337f3a61617ba975b31155c3a7aaaf355bb1b3de8c71eefe4d"
+        "submit": "0x1525939a1b323a63e2942a936a07f3eb34e592dc85146bf822faa19558bd44d1",
+        "confirm": "0x9acbb9e85f1e02e85bb8a0cbe1e22cc1b82863c6ecb5c05aef4c526890e3d161",
+        "decide": "0x62248d7a7d94e3de5f525444282e5050ee16d0f081e81481b3dbe4ec38ccd913",
+        "close": "0x85d3fa08b7667ef59774ef334b1f9e41297b6833a279e23481a5ba3e5e71ff35",
+        "settle": "0xf36b95b2d40a5aef66f2bdaedf0fd5651a74aed7543e18a929585e61042d6af5",
+        "repay": "0x728e519b9cc640edeca3268e95b03146c69d47d48846e89f87bf8a47cd03a563",
+        "release": "0x6b94154984d1af275dcbbd9df56d3753a82b2a985af5ca5c9a837fda31eeb19e"
       }
     },
     {
-      "scenario": "nofill",
+      "flow": "inflated",
       "chainId": 97,
-      "contract": "0x39d03eB641ff5a7Cf3DfA3613a946c891C58F1d7",
-      "orderId": "1",
-      "merchant": "0x11C11831098C82C896C879b22D3A31262C803d67",
-      "dealers": [
-        "0x932882AE42b9cC79Ae190AB105Bb99974e6072f7",
-        "0xCf61EF35395D6Ae7c78e0a00f932BC617f93d02D",
-        "0xA590290F24CfF0099f91D33E965c2f534993D949"
+      "contract": "0xE503eE5706e19095FaA03E713637Aa7F701760eA",
+      "invoiceId": "2",
+      "supplier": "0x9d3186bD2136aC889692aD6780fC7f0f47104f65",
+      "customer": "0x50f8eAB4655A93e278A319FD72566360F7990010",
+      "lenders": [
+        "0xd8602EC3c17846401dCEa269763006FFfA106CBB",
+        "0xaD82745F8451532B9E5F0752Dc57f21cc830fEf1",
+        "0xDc7E157bF0c72E0753d16EAC4fCB29404eB0853f"
       ],
+      "outcome": "refused",
       "winner": 0,
-      "winningDealer": null,
-      "outcome": "no-fill",
-      "absentSlots": [
-        3
-      ],
-      "openedAt": 1797840088,
-      "bidDeadline": 1797840365,
-      "settledAt": 1797840374,
-      "settledBlock": 149733612,
+      "demo": {
+        "supplierName": "Brightside Furniture",
+        "number": "INV-71130",
+        "claimed": "220930000000",
+        "books": "22093000000",
+        "maxFee": "5744180000",
+        "reason": 1
+      },
       "txs": {
-        "open": "0xa73b8055ef4fb7961ecd538700c2ac886e6c9b3f91ef9ca6d46dfa8c13c7dbfc",
-        "bids": [
-          {
-            "slot": 1,
-            "tx": "0xe5c698de28401935db7c51ec07ffad7f47f9b7fb9aeb61d1095b76ccb5efd558"
-          },
-          {
-            "slot": 2,
-            "tx": "0x9736954dd32fb2cf47e12f499a075560f1e933f7dbb75766915b6daf31321b7c"
-          }
-        ],
-        "close": "0xd1d8f09fc7168d0d62f955e8ae44d1ef5f2d13a9669a8b986c0e9318c3b9200e",
-        "settle": "0xef4240f6b3190f8e44d5e99f2e6cbabd7d912c1e415b6a5dc79853a4650381cd"
+        "submit": "0x4f2a0cdba1227f5d39363965f799cba68a541a8eea76b2c7d749c9f5488123fb",
+        "confirm": "0xbd3497f8e32500f48b12dab5cc4b2d29cd2c79f918da21eb02eed16dd09fe033",
+        "decide": "0xa573c3e8b1e8715418dc7acb338cb4563aefb7f315ebaa06114685eb32de637b"
       }
     },
     {
-      "scenario": "live-desk",
+      "flow": "repledged",
       "chainId": 97,
-      "contract": "0x39d03eB641ff5a7Cf3DfA3613a946c891C58F1d7",
-      "orderId": "3",
-      "merchant": "0xe434f699AcC9947263D28a6665d6f1df578D7b12",
-      "dealers": [
-        "0x28243B7Abf076fA07cF66141a1A09C97f6E43B39",
-        "0x9Ba695B9A1c43b8AcedfbDDDdE23eA252e0e44fB",
-        "0x9110551A52d6624d1ABa45Fc8fFA4eC587DD43f3"
+      "contract": "0xE503eE5706e19095FaA03E713637Aa7F701760eA",
+      "invoiceId": "3",
+      "supplier": "0x9d3186bD2136aC889692aD6780fC7f0f47104f65",
+      "customer": "0x50f8eAB4655A93e278A319FD72566360F7990010",
+      "lenders": [
+        "0xf78d4d533d43693aE78B6C3539a281dD154C1678",
+        "0x70710a7A0374e4a193BfFb14a10CEec022ad118E",
+        "0x16a91d039eA25C79e4b58B9738D959881FCfA337"
       ],
-      "winner": 2,
-      "winningDealer": "0x9Ba695B9A1c43b8AcedfbDDDdE23eA252e0e44fB",
-      "outcome": "filled",
-      "absentSlots": [],
-      "openedAt": 1797858804,
-      "bidDeadline": 1797859636,
-      "settledAt": 1797859311,
-      "settledBlock": 149775605,
+      "outcome": "refused",
+      "winner": 0,
+      "demo": {
+        "supplierName": "Brightside Furniture",
+        "number": "INV-71130",
+        "claimed": "22093000000",
+        "books": "22093000000",
+        "maxFee": "574418000",
+        "reason": 2
+      },
       "txs": {
-        "open": "0xe62a663f2d6ccc9a22e750028945e3825bb73eccd547c8e6174a3ecdc6474f23",
-        "bids": [
-          {
-            "slot": 1,
-            "tx": "0x588c0f50cf5cb1e7376bb166bb9d72b243cccf73860ab4dc73cee7080b0eeadd"
-          },
-          {
-            "slot": 2,
-            "tx": "0x4ebbb80d77edc0002681b68da755accb4e0c3f99af2fdb8775b99e5e5db57d14"
-          },
-          {
-            "slot": 3,
-            "tx": "0xfeebf0927f87fd28272bbfca69046c63f3abd4262247536e8f1d95b95b911528"
-          }
-        ],
-        "close": "0x256a3bb0e7c513aacbc7bcd5de24a38c311ba5e8acaa39de625726a0c70ef271",
-        "settle": "0x84ea7d561649eb6bf5b9aff2d9e3edaa65d8273d8b84c94ca1a4403b8ea2de3e"
+        "submit": "0x7c339d7fc44775a661817c5621b2a08e96304de5f156a511a2e6980b944def90",
+        "confirm": "0x4ba8c9b277da3a6ada871a1a1c911fc8d8ef7a38a07bbbd256a72b453adb86da",
+        "decide": "0x4bb1b75191ba72dbd7ded6ccab96912fbd10da914106f2200fb1c4f97c2a5447"
       }
     }
   ]

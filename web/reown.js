@@ -63,14 +63,14 @@ export function createModal(projectId) {
     projectId,
     metadata: {
       name: 'BlindFill',
-      description: 'Sealed RFQ on BSC testnet with Zama FHE. Demo EURC and USDC test tokens only, no monetary value.',
+      description: 'Private invoice funding with Zama FHE. BSC testnet cUSDCMock only, no monetary value.',
       url,
       icons,
     },
     themeMode: 'light',
     themeVariables: {
-      '--w3m-accent': '#1f3ef0',
-      '--w3m-color-mix': '#f3eee3',
+      '--w3m-accent': '#c43e08',
+      '--w3m-color-mix': '#faf8f5',
       '--w3m-color-mix-strength': 8,
       '--w3m-border-radius-master': '2px',
       '--w3m-z-index': 1000,

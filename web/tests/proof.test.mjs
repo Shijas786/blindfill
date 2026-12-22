@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { AbiCoder, Interface, ZeroAddress, ZeroHash, getAddress, id as hashText, keccak256, toBeHex, zeroPadValue } from 'ethers';
-import { BLINDFILL_ABI, KMS_VERIFIER, getDeployment, getEvidence, readOrder, verifyEvidence } from '../chain.js';
+import { BLINDFILL_ABI, KMS_VERIFIER, getDeployment, getEvidence, readInvoice, verifyEvidence } from '../chain.js';
 import { normalizeVerification } from '../js/evidence.js';
 
 const deployment = getDeployment();
@@ -24,7 +24,7 @@ function runtimeCode() {
   } catch {
     throw new Error('Missing out/BlindFill.sol/BlindFill.json: run npm run build first');
   }
-  const words = [deployment.eur, deployment.usd].map((a) => zeroPadValue(a, 32).slice(2).toLowerCase());
+  const words = [deployment.usd].map((a) => zeroPadValue(a, 32).slice(2).toLowerCase());
   let code = art.deployedBytecode.object.slice(2);
   Object.values(art.deployedBytecode.immutableReferences).forEach((places, i) => {
     for (const { start, length } of places) code = code.slice(0, start * 2) + words[i] + code.slice((start + length) * 2);
@@ -34,55 +34,47 @@ function runtimeCode() {
 
 /** An honest chain that holds exactly what the record says happened. */
 function chainFor(record, code) {
-  const id = BigInt(record.orderId);
-  const dealers = record.dealers.map(getAddress);
-  const merchant = getAddress(record.merchant);
-  const winner = record.winner;
-  const blocks = new Map();
+  const id = BigInt(record.invoiceId);
+  const { supplier, customer, lenders, winner } = record;
+  const check = hashText('decision');
+  const cleared = hashText('repayment');
   const txs = new Map();
-  const addBlock = (number, timestamp) => blocks.set(number, { number, timestamp, hash: keccak256(toBeHex(number, 32)) });
-  const addTx = (hash, number, from, data, event, args) => {
-    const log = fill.encodeEventLog(event, args);
-    txs.set(hash.toLowerCase(), { hash, number, from, data, logs: [{ address: deployment.blindFill, ...log }] });
-  };
-
-  const openBlock = record.settledBlock - 10;
-  const closeBlock = record.settledBlock - 2;
-  const closedAt = record.settledAt - 6;
-  addBlock(openBlock, record.openedAt);
-  addBlock(closeBlock, closedAt);
-  addBlock(record.settledBlock, record.settledAt);
-  addTx(record.txs.open, openBlock, merchant, fill.encodeFunctionData('open', [dealers, record.bidDeadline, ZeroHash, '0x']),
-    'Opened', [id, merchant, dealers, record.bidDeadline]);
-  const bidAt = [0, 0, 0];
-  record.txs.bids.forEach(({ slot, tx }, i) => {
-    const number = openBlock + 1 + i;
-    bidAt[slot - 1] = record.openedAt + 3 * (i + 1);
-    addBlock(number, bidAt[slot - 1]);
-    addTx(tx, number, dealers[slot - 1], fill.encodeFunctionData('bid', [id, ZeroHash, '0x']), 'Bid', [id, slot, dealers[slot - 1]]);
-  });
-  addTx(record.txs.close, closeBlock, merchant, fill.encodeFunctionData('close', [id]), 'Closed', [id, RESULT, record.txs.bids.length]);
-  addTx(record.txs.settle, record.settledBlock, merchant, fill.encodeFunctionData('settle', [id, winner, PROOF]),
-    'Settled', [id, winner, winner ? dealers[winner - 1] : ZeroAddress]);
-
-  const order = [merchant, record.bidDeadline, closedAt, winner ? 3 : 4, record.txs.bids.length, winner, dealers, bidAt,
-    ...Array(8).fill(ZeroHash)];
-  order[12] = RESULT;
-  const emptyOrder = [ZeroAddress, 0, 0, 0, 0, 0, [ZeroAddress, ZeroAddress, ZeroAddress], [0, 0, 0], ...Array(8).fill(ZeroHash)];
-
-  return { code, blocks, txs, order: (oid) => (oid === id ? order : emptyOrder), winner };
+  const blocks = new Map();
+  function add(key, event, args, method, values) {
+    const number = blocks.size + 100;
+    blocks.set(number, { number, timestamp: 1700000000 + number, hash: hashText(key) });
+    const hash = record.txs[key];
+    const data = method ? fill.encodeFunctionData(method, [id, ...values, PROOF]) : '0x';
+    const log = fill.encodeEventLog(event, [id, ...args]);
+    txs.set(hash.toLowerCase(), { hash, number, from: supplier, data, logs: [{ address: deployment.blindFill, ...log }] });
+  }
+  add('submit', 'Submitted', [supplier, customer, lenders, 900]);
+  add('confirm', 'Confirmed', [check, 1]);
+  add('decide', 'Decided', [!!winner, winner ? 900 : 0], 'decide', [+!!winner]);
+  if (winner) {
+    add('close', 'Closed', [RESULT, 3]);
+    add('settle', 'Settled', [winner, lenders[winner - 1]], 'settle', [winner]);
+    add('repay', 'RepaymentSent', [cleared]);
+    add('release', 'RepaymentChecked', [true], 'finishRepayment', [1]);
+  }
+  const invoice = [supplier, customer, winner ? 7 : 8, winner ? 3 : 0, winner, 0, 900, 900, 0, lenders,
+    [1, 1, 1], ZeroHash, ZeroHash, ZeroHash, check, ZeroHash, RESULT, ZeroHash, ZeroHash, ZeroHash, cleared];
+  return { code, blocks, txs, invoice, id, check, cleared, winner };
 }
 
 function call(chain, { to, data }) {
   if (getAddress(to) === getAddress(KMS_VERIFIER)) {
     const [handles, clear, proof] = kms.decodeFunctionData('verifyDecryptionEIP712KMSSignatures', data);
-    const ok = handles.length === 1 && handles[0] === RESULT && clear === coder.encode(['uint8'], [chain.winner]) && proof === PROOF;
+    const values = { [chain.check]: +!!chain.winner, [chain.cleared]: 1, [RESULT]: chain.winner };
+    const ok = handles.length === 1 && clear === coder.encode(['uint8'], [values[handles[0]]]) && proof === PROOF;
     return coder.encode(['bool'], [ok]);
   }
   const parsed = fill.parseTransaction({ data });
-  if (parsed.name === 'eur') return coder.encode(['address'], [deployment.eur]);
   if (parsed.name === 'usd') return coder.encode(['address'], [deployment.usd]);
-  if (parsed.name === 'order') return fill.encodeFunctionResult('order', [chain.order(parsed.args.id)]);
+  if (parsed.name === 'invoice') return fill.encodeFunctionResult('invoice', [
+    parsed.args.id === chain.id ? chain.invoice : [ZeroAddress, ZeroAddress, ...Array(7).fill(0),
+      Array(3).fill(ZeroAddress), [0, 0, 0], ...Array(10).fill(ZeroHash)],
+  ]);
   throw new Error(`unmocked call ${parsed.name}`);
 }
 
@@ -163,78 +155,54 @@ async function withChain(chain, fn) {
 }
 
 const code = runtimeCode();
-const [filled, noFill] = ['fill', 'nofill'].map((s) => records.find((r) => r.scenario === s));
-
-test('the local build matches the pinned runtime hash, and both published records exist', () => {
-  assert.equal(keccak256(code), deployment.runtimeHash);
-  assert.equal(filled?.winner, 2);
-  assert.deepEqual(noFill?.absentSlots, [3]);
-});
-
-for (const record of [filled, noFill]) {
-  test(`untouched ${record.scenario} record verifies against its mirrored chain`, async () => {
-    const result = await withChain(chainFor(record, code), (rpcUrl) => verifyEvidence(record, { rpc: rpcUrl }));
-    assert.equal(result.ok, true, result.error);
-    assert.equal(normalizeVerification(result).state, 'verified');
-    assert.ok(result.checks.every((c) => c.ok));
-  });
-}
-
-const other = getAddress(`0x${'ab'.repeat(20)}`);
-const unknownTx = `0x${'cd'.repeat(32)}`;
-const tampered = [
-  ['fill', 'chainId', (r) => ({ ...r, chainId: 56 }), 'Record is for BSC testnet (97)'],
-  ['fill', 'contract', (r) => ({ ...r, contract: other }), 'Record targets the published contract'],
-  ['fill', 'orderId', (r) => ({ ...r, orderId: '99' }), 'Order merchant matches'],
-  ['fill', 'merchant', (r) => ({ ...r, merchant: r.dealers[0] }), 'Order merchant matches'],
-  ['fill', 'dealers order', (r) => ({ ...r, dealers: [r.dealers[1], r.dealers[0], r.dealers[2]] }), 'Order dealers match'],
-  ['fill', 'winner (tied slot 3)', (r) => ({ ...r, winner: 3, winningDealer: r.dealers[2] }), 'On-chain winner matches record'],
-  ['fill', 'winner out of range', (r) => ({ ...r, winner: 4 }), 'Record winner is slot 0-3'],
-  ['fill', 'outcome', (r) => ({ ...r, outcome: 'no-fill' }), 'Record outcome matches'],
-  ['fill', 'winningDealer', (r) => ({ ...r, winningDealer: r.dealers[2] }), 'Record winning dealer matches'],
-  ['fill', 'absentSlots', (r) => ({ ...r, absentSlots: [3] }), 'Record absent slots match'],
-  ['fill', 'dropped bid', (r) => ({ ...r, txs: { ...r.txs, bids: r.txs.bids.slice(0, 2) } }), 'Record lists each on-chain bid exactly once'],
-  ['fill', 'duplicated bid tx', (r) => ({ ...r, txs: { ...r.txs, bids: r.txs.bids.map((b) => ({ ...b, tx: r.txs.bids[0].tx })) } }), 'Record lists each on-chain bid exactly once'],
-  ['fill', 'openedAt', (r) => ({ ...r, openedAt: r.openedAt - 1 }), 'Open time and bid deadline match'],
-  ['fill', 'bidDeadline', (r) => ({ ...r, bidDeadline: r.bidDeadline + 60 }), 'Open time and bid deadline match'],
-  ['fill', 'unknown open tx', (r) => ({ ...r, txs: { ...r.txs, open: unknownTx } }), 'Open transaction succeeded'],
-  ['fill', 'open tx swapped for close', (r) => ({ ...r, txs: { ...r.txs, open: r.txs.close } }), 'Open created this order id'],
-  ['fill', 'settledBlock', (r) => ({ ...r, settledBlock: r.settledBlock + 1 }), 'Settle block and time match'],
-  ['fill', 'settledAt', (r) => ({ ...r, settledAt: r.settledAt + 1 }), 'Settle block and time match'],
-  ['nofill', 'winner (claims a fill)', (r) => ({ ...r, winner: 1, outcome: 'filled', winningDealer: r.dealers[0] }), 'On-chain winner matches record'],
-  ['nofill', 'absentSlots (hides the missing dealer)', (r) => ({ ...r, absentSlots: [] }), 'Record absent slots match'],
-  ['nofill', 'winningDealer', (r) => ({ ...r, winningDealer: r.dealers[0] }), 'Record winning dealer matches'],
-];
-
-for (const [scenario, field, alter, label] of tampered) {
-  test(`${scenario} record with altered ${field} is not verified`, async () => {
-    const original = scenario === 'fill' ? filled : noFill;
-    const record = alter(structuredClone(original));
-    const result = await withChain(chainFor(original, code), (rpcUrl) => verifyEvidence(record, { rpc: rpcUrl }));
-    assert.equal(result.ok, false);
-    assert.equal(result.outcome, null);
-    assert.equal(normalizeVerification(result).state, 'failed');
-    assert.equal(result.error, `Check failed: ${label}`);
-    assert.equal(result.unavailable, undefined, 'a mismatch is not an outage');
-  });
-}
-
-test('a forged KMS answer or a non-97 RPC is not verified', async () => {
-  const forged = chainFor(filled, code);
-  forged.winner = 3;
-  let result = await withChain(forged, (rpcUrl) => verifyEvidence(filled, { rpc: rpcUrl }));
-  assert.equal(result.ok, false);
-  assert.equal(result.error, 'Check failed: Zama KMS signatures prove the winner slot');
-  const wrongChain = Object.assign(chainFor(filled, code), { chainId: '0x38' });
-  result = await withChain(wrongChain, (rpcUrl) => verifyEvidence(filled, { rpc: rpcUrl }));
-  assert.equal(result.error, 'Check failed: RPC is BSC testnet (97)');
-});
-
-// ------------------------------------------------ unavailable transport vs. mismatch
-
+const filled = records.find((r) => r.outcome === 'funded');
 const ERROR_SELECTOR = '0x08c379a0';
-
-/** A chain whose RPC fails on `when(message)`: 'http' answers 503, 'rpc' a JSON-RPC error with no revert data. */
+test('built bytecode and all published outcomes verify, even after a wrong-chain RPC', async () => {
+  assert.equal(keccak256(code), deployment.runtimeHash);
+  for (const r of records) {
+    const chain = chainFor(r, code);
+    await withChain({ ...chain, chainId: '0x1' }, async (wrong) => {
+      assert.equal((await verifyEvidence(r, { rpc: wrong })).ok, false);
+      await withChain(chain, async (url) => {
+        const rpc = [wrong, url];
+        const result = await verifyEvidence(r, { rpc });
+        assert.equal(result.ok, true, result.error);
+        assert.equal(result.checks.filter(c => c.label.includes('KMS')).length, r.winner ? 3 : 1);
+        assert.equal((await readInvoice(r.invoiceId, { rpc })).stage, r.winner ? 'Repaid' : 'Refused');
+        assert.equal(await readInvoice(999999, { rpc }), null);
+      });
+    });
+  }
+});
+test('changed parties, result, receipt ordering and omitted repayment cannot verify', async () => {
+  await withChain(chainFor(filled, code), async (rpc) => {
+    for (const patch of [
+      { contract: ZeroAddress }, { customer: ZeroAddress }, { invoiceId: '999999' }, { winner: 0 },
+      { lenders: [...filled.lenders].reverse() }, { outcome: 'refused' },
+      { txs: { ...filled.txs, decide: filled.txs.submit } },
+      { txs: { ...filled.txs, release: null, repay: null } },
+    ]) {
+      const result = await verifyEvidence({ ...filled, ...patch }, { rpc });
+      assert.equal(result.ok, false);
+      assert.equal(result.unavailable, undefined);
+    }
+  });
+});
+test('a receipt from a previous repayment attempt cannot verify the final payment', async () => {
+  const chain = chainFor(filled, code);
+  const repay = chain.txs.get(filled.txs.repay);
+  repay.logs[0].data = coder.encode(['bytes32'], [hashText('prior attempt')]);
+  const result = await withChain(chain, (rpc) => verifyEvidence(filled, { rpc }));
+  assert.equal(result.ok, false);
+  assert.match(result.error, /Repayment handle/);
+});
+test('reject false KMS signatures and changed bytecode', async () => {
+  for (const patch of [{ code: '0x01' }, { winner: filled.winner % 3 + 1 }]) {
+    const result = await withChain({ ...chainFor(filled, code), ...patch }, (rpc) => verifyEvidence(filled, { rpc }));
+    assert.equal(result.ok, false);
+    assert.equal(result.unavailable, undefined);
+  }
+});
 function failing(record, when, kind = 'rpc') {
   const c = chainFor(record, code);
   c.failWhen = (m) => (when(m) ? kind : null);
@@ -270,10 +238,9 @@ test('an unreachable RPC is reported as unavailable, not as a mismatch', async (
 
 for (const [name, when, kind, pattern] of [
   ['eth_chainId JSON-RPC error', (m) => m.method === 'eth_chainId', 'rpc', /chain id/],
-  ['eth_getCode HTTP 503', (m) => m.method === 'eth_getCode', 'http', /contract code/],
-  ['order() call without revert data', (m) => m.method === 'eth_call' && !isKmsCall(m) && m.params[0].data.startsWith(fill.getFunction('order').selector), 'rpc', /order/],
-  ['receipt lookup error', (m) => m.method === 'eth_getTransactionReceipt', 'rpc', /open transaction/],
-  ['block lookup HTTP 503', (m) => m.method === 'eth_getBlockByNumber', 'http', /block/],
+  ['eth_getCode HTTP 503', (m) => m.method === 'eth_getCode', 'http', /contract/],
+  ['invoice() call without revert data', (m) => m.method === 'eth_call' && !isKmsCall(m) && m.params[0].data.startsWith(fill.getFunction('invoice').selector), 'rpc', /invoice/],
+  ['receipt lookup error', (m) => m.method === 'eth_getTransactionReceipt', 'rpc', /Submit transaction/],
   ['KMS verifier HTTP 503', isKmsCall, 'http', /KMS/],
   ['KMS verifier JSON-RPC error without revert data', isKmsCall, 'rpc', /KMS/],
 ]) {
@@ -289,28 +256,16 @@ test('a KMS verifier that reverts with data is an explicit failure, not unavaila
   const result = await withChain(c, (rpcUrl) => verifyEvidence(filled, { rpc: rpcUrl }));
   assert.equal(result.ok, false);
   assert.equal(result.unavailable, undefined);
-  assert.equal(result.error, 'Check failed: Zama KMS signatures prove the winner slot');
+  assert.equal(result.error, 'Check failed: Zama KMS signatures prove the invoice was accepted');
 });
 
 test('a mismatch found before the RPC fails stays a failure', async () => {
-  const record = { ...structuredClone(filled), merchant: filled.dealers[0] };
+  const record = { ...structuredClone(filled), supplier: filled.lenders[0] };
   const result = await withChain(failing(filled, (m) => m.method === 'eth_getTransactionReceipt'), (rpcUrl) => verifyEvidence(record, { rpc: rpcUrl }));
   assert.equal(result.ok, false);
   assert.equal(result.unavailable, undefined);
-  assert.equal(result.error, 'Check failed: Order merchant matches');
+  assert.equal(result.error, 'Check failed: Supplier and customer match');
 });
-
-test('tampered records and a false KMS answer are never marked unavailable', async () => {
-  const forged = chainFor(filled, code);
-  forged.winner = 3;
-  const result = await withChain(forged, (rpcUrl) => verifyEvidence(filled, { rpc: rpcUrl }));
-  assert.equal(result.unavailable, undefined);
-  const [scenario, , alter] = tampered[0];
-  const tamperedResult = await withChain(chainFor(scenario === 'fill' ? filled : noFill, code), (rpcUrl) => verifyEvidence(alter(structuredClone(filled)), { rpc: rpcUrl }));
-  assert.equal(tamperedResult.unavailable, undefined);
-});
-
-// ------------------------------------------------------------------- CLI
 
 async function runVerifyCli(rpcUrl) {
   const { spawn } = await import('node:child_process');
@@ -337,52 +292,11 @@ test('npm run verify exits nonzero when the RPC is unavailable', async () => {
 
 test('npm run verify exits nonzero on a mismatch', async () => {
   const forged = chainFor(filled, code);
-  forged.winner = 3;
+  forged.winner = filled.winner % 3 + 1;
   const { status, out } = await withChain(forged, (rpcUrl) => runVerifyCli(rpcUrl));
   assert.notEqual(status, 0, out);
   assert.match(out, /-> FAILED/);
   assert.match(out, /Check failed/);
   assert.doesNotMatch(out, /NOT CONFIRMED/);
   assert.doesNotMatch(out, /Verification unavailable/);
-});
-
-// ------------------------------------------------------------------- readOrder
-
-function withStage(record, stage, winner) {
-  const c = chainFor(record, code);
-  const base = c.order;
-  c.order = (oid) => {
-    const o = [...base(oid)];
-    if (o[3] !== 0) {
-      o[3] = stage;
-      o[5] = winner;
-    }
-    return o;
-  };
-  return c;
-}
-
-for (const [stage, name, winner, expected] of [
-  [1, 'Open', 0, null],
-  [2, 'Closed', 0, null],
-  [3, 'Filled', 2, 2],
-  [4, 'NoFill', 0, 0],
-  [5, 'Expired', 0, null],
-]) {
-  test(`readOrder reports winner ${expected} for a ${name} order, with the latest block time`, async () => {
-    const c = withStage(filled, stage, winner);
-    const o = await withChain(c, (rpcUrl) => readOrder(filled.orderId, { rpc: rpcUrl }));
-    assert.equal(o.stage, name);
-    assert.equal(o.winner, expected);
-    assert.equal(typeof o.chainTime, 'number');
-    assert.equal(o.chainTime, filled.settledAt, 'chainTime is the latest block timestamp');
-    assert.equal(o.role, 'observer');
-  });
-}
-
-test('readOrder returns null for an unknown order and fails when the latest block is missing', async () => {
-  const c = chainFor(filled, code);
-  assert.equal(await withChain(c, (rpcUrl) => readOrder('99', { rpc: rpcUrl })), null);
-  c.noLatest = true;
-  await assert.rejects(withChain(c, (rpcUrl) => readOrder(filled.orderId, { rpc: rpcUrl })), /latest/);
 });

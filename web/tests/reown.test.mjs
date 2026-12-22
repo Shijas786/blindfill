@@ -134,14 +134,14 @@ test('constructing the adapter makes no wallet requests', () => {
 
 test('wallet metadata on Vercel uses the site root without query or hash', () => {
   for (const href of [
-    'https://blindfill.vercel.app/',
-    'https://blindfill.vercel.app/#/receipts',
-    'https://blindfill.vercel.app/?ref=x#/practice',
-    'https://blindfill.vercel.app/index.html?ref=x',
+    'https://blindfill-invoices.vercel.app/',
+    'https://blindfill-invoices.vercel.app/#/receipts',
+    'https://blindfill-invoices.vercel.app/?ref=x#/demo',
+    'https://blindfill-invoices.vercel.app/index.html?ref=x',
   ]) {
     assert.deepEqual(siteMetadata(href), {
-      url: 'https://blindfill.vercel.app/',
-      icons: ['https://blindfill.vercel.app/icon.svg'],
+      url: 'https://blindfill-invoices.vercel.app/',
+      icons: ['https://blindfill-invoices.vercel.app/icon.svg'],
     }, href);
   }
 });
@@ -150,7 +150,7 @@ test('wallet metadata on GitHub Pages keeps the /blindfill/ base', () => {
   for (const href of [
     'https://shijas786.github.io/blindfill/',
     'https://shijas786.github.io/blindfill/#/receipts',
-    'https://shijas786.github.io/blindfill/?utm=1#/practice',
+    'https://shijas786.github.io/blindfill/?utm=1#/demo',
     'https://shijas786.github.io/blindfill/index.html#/receipts',
   ]) {
     assert.deepEqual(siteMetadata(href), {

@@ -13,6 +13,6 @@ test('published evidence.json normalizes cleanly', () => {
     const rec = normalizeRecord(raw, i);
     assert.equal(rec.valid, true, `record ${i}: ${rec.problems.join('; ')}`);
     assert.ok(rec.steps.every((s) => explorerTxUrl(s.hash, 97)), `record ${i} links every transaction`);
-    assert.equal(rec.outcome, raw.winner ? 'filled' : 'no-fill');
+    assert.equal(rec.outcome, raw.winner ? 'funded' : 'refused');
   }
 });
