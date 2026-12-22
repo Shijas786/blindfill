@@ -279,6 +279,11 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
       return state.address;
     }
     if (!kitAccount(k).isConnected) {
+      // AppKit 1.8 resolves ready() even if its own modal import failed.
+      if (typeof document !== 'undefined' && !document.querySelector('w3m-modal')) {
+        set({ status: 'idle', address: null, message: RELOAD_MESSAGE });
+        return null;
+      }
       const connected = await openAndWait(k);
       if (!connected) {
         set({ status: 'idle', address: null, message: closedByRoute ? '' : 'Connection cancelled. Press Connect wallet to try again.' });

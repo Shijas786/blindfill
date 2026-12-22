@@ -95,7 +95,7 @@ test('ethers RPC errors explain how to recover without showing raw payloads', as
   assert.match(wallet.state.message, /reconnect on BSC testnet/);
 });
 
-test('stale wallet bundles offer reload instead of a chunk URL, even on session restore', async () => {
+test('stale wallet bundles offer reload instead of a chunk URL, even on session restore', async t => {
   const storage = tab();
   await setup({ storage, kit: fakeKit({ address: A }) }).wallet.connect();
   for (const message of [
@@ -118,6 +118,14 @@ test('stale wallet bundles offer reload instead of a chunk URL, even on session 
   kit.ready = async () => { throw new Error('Failed to fetch'); };
   await wallet.connect();
   assert.doesNotMatch(wallet.state.message, /reload this page/i);
+
+  const missingModal = setup();
+  const saved = globalThis.document;
+  globalThis.document = { querySelector: () => null };
+  t.after(() => { if (saved) globalThis.document = saved; else delete globalThis.document; });
+  assert.equal(await missingModal.wallet.connect(), null);
+  assert.equal(missingModal.kit.opens, 0);
+  assert.match(missingModal.wallet.state.message, /reload this page/i);
 });
 
 test('a MetaMask 4100 survives ethers wrapping and renewal never resends a transaction', async (t) => {
