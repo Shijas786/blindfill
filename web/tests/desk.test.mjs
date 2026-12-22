@@ -8,6 +8,9 @@ import { initReceipts } from '../js/receipts.js';
 import { initSample } from '../js/demo.js';
 import { getDeployment, getEvidence } from '../chain.js';
 
+// Dashboard totals come from public RPC; keep these tests offline.
+globalThis.fetch = async () => { throw new Error('offline'); };
+
 class FakeNode {
   parentNode = null;
   remove() {
@@ -264,9 +267,9 @@ test('the dashboard clears a decrypted balance after claiming or returning from 
     return node;
   };
   const dash = append('dashboard-root');
-  for (const id of ['metric-records', 'metric-funded', 'metric-refused', 'metric-fee', 'dash-wallet', 'dash-gas', 'dash-balance',
+  for (const id of ['metric-records', 'metric-funded', 'metric-refused', 'metric-open', 'dash-wallet', 'dash-gas', 'dash-balance',
     'dash-balance-note', 'role-section', 'role-panel', 'role-kicker', 'role-title', 'role-summary', 'role-metrics', 'role-tasks',
-    'next-title', 'next-detail', 'role-boundary', 'ledger-rows', 'claim-status']) append(id, 'div', dash);
+    'next-title', 'next-detail', 'role-boundary', 'ledger-rows', 'dash-ledger-title', 'claim-status']) append(id, 'div', dash);
   for (const id of ['tab-supplier', 'connect-dashboard', 'claim-test', 'authorize-test', 'decrypt-balance']) append(id, 'button', dash);
   for (const step of ['claim', 'authorize', 'desk']) {
     const item = append('step-' + step, 'li', dash);
@@ -327,9 +330,9 @@ test('dashboard rows and live desk invoice view verify recorded invoices inline'
     return node;
   };
   const dash = append('dashboard-root');
-  for (const id of ['metric-records', 'metric-funded', 'metric-refused', 'metric-fee', 'dash-wallet', 'dash-gas', 'dash-balance',
+  for (const id of ['metric-records', 'metric-funded', 'metric-refused', 'metric-open', 'dash-wallet', 'dash-gas', 'dash-balance',
     'dash-balance-note', 'role-section', 'role-panel', 'role-kicker', 'role-title', 'role-summary', 'role-metrics', 'role-tasks',
-    'next-title', 'next-detail', 'role-boundary', 'ledger-rows', 'claim-status']) append(id, 'div', dash);
+    'next-title', 'next-detail', 'role-boundary', 'ledger-rows', 'dash-ledger-title', 'claim-status']) append(id, 'div', dash);
   for (const id of ['tab-supplier', 'connect-dashboard', 'claim-test', 'authorize-test', 'decrypt-balance']) append(id, 'button', dash);
   for (const step of ['claim', 'authorize', 'desk']) {
     const item = append('step-' + step, 'li', dash);

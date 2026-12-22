@@ -18,18 +18,12 @@ import { ZamaSDK, bscTestnet } from '@zama-fhe/sdk'
 import { createConfig } from '@zama-fhe/sdk/ethers'
 import evidence from './evidence.json' with { type: 'json' }
 import {
-  StaleViewError, StaleWalletError, accountsMatch, ensureBscTestnet, guardProvider, safePredicate,
+  RPC_URLS, StaleViewError, StaleWalletError, accountsMatch, ensureBscTestnet, guardProvider, safePredicate,
   isModuleLoadError, isUnauthorized, requestAccountAccess, walletErrorMessage, walletErrors,
 } from './js/network.js'
 
 export const CHAIN_ID = 97
-/** Public read endpoints in order of preference; reads move to the next one when an endpoint fails. */
-export const RPC_URLS = Object.freeze([
-  'https://bsc-testnet-rpc.publicnode.com',
-  'https://bsc-testnet.bnbchain.org',
-  'https://data-seed-prebsc-1-s1.bnbchain.org:8545',
-  'https://bsc-testnet.drpc.org',
-])
+export { RPC_URLS }
 export const EXPLORER = 'https://testnet.bscscan.com'
 export const KMS_VERIFIER = '0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB'
 /** Zama's official confidential test USDC on BSC testnet. */

@@ -49,7 +49,7 @@ export function availableActions(v) {
 }
 
 const labels = {
-  quoteWithDemoLenders: 'Request three demo quotes & close',
+  quoteWithDemoLenders: 'Request three test lender quotes & close',
   publishDecision: 'Publish signed decision',
   closeQuotes: 'Close quotes',
   settleInvoice: 'Verify winner & settle',
@@ -216,9 +216,9 @@ export function initDesk(root, wallet, load = loadAdapter) {
     } }, fields, h('button', { class: 'desk-btn solid', text: title }));
 
     function invoiceFields(values) {
-      return [field('Supplier legal name', 'supplierName', values?.supplierName),
-        field('Invoice reference', 'number', values?.number),
-        field('Amount · cUSDCMock', 'amount', values?.amount)];
+      return [field('Supplier legal name', 'supplierName', values?.supplierName, 'Name on the invoice'),
+        field('Invoice reference', 'number', values?.number, 'INV-2041'),
+        field('Amount · cUSDCMock', 'amount', values?.amount, '25000')];
     }
 
     function create() {
@@ -245,8 +245,8 @@ export function initDesk(root, wallet, load = loadAdapter) {
       return panel('Fund an invoice · Supplier',
         note('Your browser encrypts the reference, amount and fee limit. Addresses stay public. Quotes are open for 15 minutes.'),
         form('Encrypt & submit', [helper, customerInput, ...lenderInputs,
-          ...invoiceFields({ supplierName: 'Brightside Furniture', number: `INV-${crypto.randomUUID().slice(0, 8)}`, amount: '25000' }),
-          field('Maximum fee · cUSDCMock', 'maxFee', '650')],
+          ...invoiceFields(),
+          field('Maximum fee · cUSDCMock', 'maxFee', '', '650')],
           async (data, opts) => {
             const amount = units(data.amount);
             const maxFee = units(data.maxFee, { allowZero: true });
@@ -270,7 +270,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
         const next = jump.elements.invoice.value.trim();
         if (!/^[1-9]\d{0,17}$/.test(next)) return void (message.textContent = 'Enter a positive numeric invoice ID.');
         location.hash = `#/live/${next}`;
-      } }, field('Invoice ID', 'invoice', '1', '1'), h('button', { class: 'desk-btn solid', text: cfg.cta }));
+      } }, field('Invoice ID', 'invoice', '', 'e.g. 11'), h('button', { class: 'desk-btn solid', text: cfg.cta }));
       return panel(cfg.title,
         note(cfg.lead),
         h('ol', {}, cfg.steps.map((step) => h('li', {}, step))),
@@ -282,7 +282,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
     function action(v, key) {
       switch (key) {
         case 'confirm':
-          return form('Encrypt customer copy', [note(v.demoCustomer ? 'Demo only: check or change the customer’s copy. Try a smaller amount to refuse an inflated claim.' : 'Use your own books. Never copy an unverified claim.'), ...invoiceFields(v.demoCustomer && demoCopy)],
+          return form('Encrypt customer copy', [note(v.demoCustomer ? 'This customer is a test counterparty, so your wallet enters its books. A different amount or reference is refused as a mismatch.' : 'Use your own books. Never copy an unverified claim.'), ...invoiceFields(v.demoCustomer && demoCopy)],
             (data, opts) => chain.confirmInvoice(id, { ...data, amount: units(data.amount), demo: v.demoCustomer }, opts));
         case 'quote':
           return form('Encrypt fee & prefund', [note('Decrypt the invoice amount and check your balance first. You can quote only once. Without enough cUSDCMock to cover the full amount, your quote cannot win. Funded quotes lock the amount until settlement or expiry.'), field('Fee · cUSDCMock', 'fee')],
@@ -291,7 +291,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
           return form('Grant permanent access', [note('The auditor can decrypt this invoice’s amount, winning fee and advance. This cannot be undone.'), field('Auditor wallet', 'auditor', '', '0x…')],
             (data, opts) => chain.addAuditor(id, data.auditor, opts));
         case 'repay':
-          return button(v.demoCustomer ? 'Repay with demo customer' : 'Repay in full', () => run((opts) => chain.repayInvoice(id, { demo: v.demoCustomer }, opts)), true);
+          return button(v.demoCustomer ? 'Repay from test customer' : 'Repay in full', () => run((opts) => chain.repayInvoice(id, { demo: v.demoCustomer }, opts)), true);
         default:
           return button(labels[key], () => {
             if (key === 'releasePledge' && !confirm('Release this pledge without proof of payment? Repayment through BlindFill will no longer be possible.')) return;
@@ -334,8 +334,8 @@ export function initDesk(root, wallet, load = loadAdapter) {
             h('li', {}, '2. As Supplier, encrypt and submit an invoice; as Customer, Lender, or Auditor, open an invoice ID.'),
             h('li', {}, '3. BlindFill matches books, selects the lowest sealed fee, and settles confidentially onchain.')),
           row(button('Connect wallet', () => wallet.connect(), true), h('a', { href: '#/dashboard', text: 'Open Dashboard →' }))));
-        if (!id) content.append(panel('Inspect a recorded invoice',
-          note('Look up a public invoice by ID or open an example. No signature needed.'),
+        if (!id) content.append(panel('Inspect a verified invoice',
+          note('Look up any public invoice by ID, or open one with published receipts. No signature needed.'),
           h('ol', {}, evidence.records.map(({ invoiceId, flow, winner }) => h('li', {},
             h('a', { href: `#/live/${invoiceId}`, text: `#${invoiceId} · ${exampleNames[flow]} →` }),
             h('p', { 'data-verdict': winner ? 'funded' : 'refused', text: winner ? 'Funded and repaid' : 'Refused' }))))));
@@ -348,7 +348,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
       }
       else if (address) content.append(selectedRole === 'supplier' ? create() : roleView(selectedRole));
       if (!current() || !address) return;
-      content.append(panel('Your test wallet', row(addrLink(address), button('Disconnect', () => wallet.disconnect())),
+      content.append(panel('Your wallet', row(addrLink(address), button('Disconnect', () => wallet.disconnect())),
         note('Only independent lenders and customers need tokens and operator access. Authorizing lets BlindFill transfer cUSDCMock for 24 hours.'),
         row(button('Decrypt balance', () => run(async () => ({ usd: await chain.readMyBalance() }), true)),
           button('Claim 1M test tokens', () => run(chain.claimUsdc)),

@@ -249,10 +249,10 @@
           <p class="dash-note"><span data-icon="shield"></span>Amounts, fees and balances are encrypted onchain. The public sees addresses, timing and decisions.</p>
 
           <section class="dash-metrics" aria-label="Workspace overview metrics">
-            <dl class="dash-metric"><dt>Recorded invoices</dt><dd id="metric-records"></dd><small>Published BSC testnet records</small></dl>
+            <dl class="dash-metric"><dt>Invoices onchain</dt><dd id="metric-records"></dd><small>Read live from the BlindFill contract</small></dl>
             <dl class="dash-metric"><dt>Funded</dt><dd id="metric-funded"></dd><small>Winning lender settled</small></dl>
             <dl class="dash-metric"><dt>Refused</dt><dd id="metric-refused"></dd><small>Mismatch or an existing pledge</small></dl>
-            <dl class="dash-metric"><dt>Winning fee</dt><dd id="metric-fee"></dd><small>Funded record · share of invoice</small></dl>
+            <dl class="dash-metric"><dt>In progress</dt><dd id="metric-open"></dd><small>Awaiting books, quotes or settlement</small></dl>
           </section>
 
           <section class="dash-claim" id="dashboard-claim" aria-labelledby="claim-title">
@@ -319,8 +319,8 @@
           <section class="dash-ledger" aria-labelledby="dash-ledger-title">
             <div class="dash-ledger-head">
               <div>
-                <h3 id="dash-ledger-title">Recorded invoices</h3>
-                <p>Real BlindFill invoices on BSC testnet. Open one to check it.</p>
+                <h3 id="dash-ledger-title">Latest invoices</h3>
+                <p>Read live from BSC testnet. Open any invoice, or verify the published receipts.</p>
               </div>
               <a class="btn btn-sm" href="#/verify">Verify all</a>
             </div>
@@ -340,7 +340,7 @@
       <div class="rc-hero">
         <p class="eyebrow">BlindFill <span>Proof archive</span></p>
         <h1 class="display display-s" id="receipts-title" tabindex="-1" data-focus>Receipts</h1>
-        <p class="lede">Verify recorded and live demo receipts on BSC testnet without a wallet. To inspect an invoice created with your own wallet, look it up in the <a href="#/live">live desk</a>. Test tokens have no monetary value.</p>
+        <p class="lede">Verify recorded and live-run receipts on BSC testnet without a wallet. To inspect an invoice created with your own wallet, look it up in the <a href="#/live">live desk</a>. Test tokens have no monetary value.</p>
         <span class="courier" id="archive-art"></span>
       </div>
       <div class="rc-toolbar">

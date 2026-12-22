@@ -10,10 +10,10 @@ Vite serves this directory. Run `npm ci` and `npm run dev` from the repository r
 
 ### With one wallet
 
-1. Choose a demo panel. Note the supplier name, reference and amount before **Encrypt & submit**. The suggested maximum fee covers the demo lenders' random fee range for the default invoice.
-2. Review those three values as the demo customer. The form is prefilled in memory for this tab only, not stored or shared with other wallets. **Encrypt customer copy** sends a separate encrypted input. This models both sides; it does not independently authenticate an invoice.
-3. **Publish signed decision**, then **Request three demo quotes & close**. If a signed result isn't ready, wait briefly and retry. **Verify winner & settle** pays the supplier.
-4. To test duplicate funding, keep that invoice open and submit the same details to the other panel. Confirm and publish the second decision. Return to the first invoice by ID, **Repay with demo customer**, then **Verify repayment**.
+1. Click **Use test counterparties** to fill the Customer and Lender wallets. Note the supplier name, reference and amount before **Encrypt & submit**. A maximum fee of 650 cUSDCMock covers the test lenders' random fee range for a 25,000 invoice.
+2. Enter the same three values as the test customer. **Encrypt customer copy** sends a separate encrypted input. This models both sides; it does not independently authenticate an invoice.
+3. **Publish signed decision**, then **Request three test lender quotes & close**. If a signed result isn't ready, wait briefly and retry. **Verify winner & settle** pays the supplier.
+4. To test duplicate funding, keep that invoice open and submit the same details with **Use alternate test lenders**. Confirm and publish the second decision. Return to the first invoice by ID, **Repay from test customer**, then **Verify repayment**.
 
 ### With independent wallets
 

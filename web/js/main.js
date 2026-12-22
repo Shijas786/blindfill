@@ -21,7 +21,7 @@ const deploy = evidence.deployment ?? {};
 const contractRows = [
   ['BlindFill', 'Encrypted invoice matching, duplicate-pledge guard & sealed-bid settlement', deploy.blindFill],
   ['cUSDCMock', 'Zama confidential test token on BSC testnet (no monetary value)', deploy.usd],
-  ['DemoDesk', 'Walkthrough contract driving recorded & live no-wallet runs', deploy.demoDesk],
+  ['DemoDesk', 'Test customer and lender contracts for one-wallet and no-wallet runs', deploy.demoDesk],
 ];
 $('#docs-contracts')?.replaceChildren(
   ...contractRows.map(([name, desc, addr]) => h('article', { class: 'docs-card' },

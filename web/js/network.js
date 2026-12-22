@@ -3,6 +3,13 @@
 export const CHAIN_ID = 97
 export const CHAIN_HEX = '0x61'
 export const EXPLORER_URL = 'https://testnet.bscscan.com'
+/** Public read endpoints in order of preference; reads move to the next one when an endpoint fails. */
+export const RPC_URLS = Object.freeze([
+  'https://bsc-testnet-rpc.publicnode.com',
+  'https://bsc-testnet.bnbchain.org',
+  'https://data-seed-prebsc-1-s1.bnbchain.org:8545',
+  'https://bsc-testnet.drpc.org',
+])
 
 /** wallet_addEthereumChain parameters for BSC testnet; the caller supplies the public RPC it uses. */
 export function bscTestnetParams(rpcUrl, explorerUrl = EXPLORER_URL) {

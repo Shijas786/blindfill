@@ -4,6 +4,7 @@ import { loadAdapter } from './evidence.js';
 import { createVerifyControl, txLink } from './links.js';
 import evidence from '../evidence.json' with { type: 'json' };
 import { shortAddress } from './wallet.js';
+import { readDeskStats, stageGroup } from './stats.js';
 
 const ROLE_DATA = {
   supplier: {
@@ -107,22 +108,37 @@ const task = ([title, detail], index) => h('li', {},
 const faucetLink = (label = 'Get tBNB for gas ↗') =>
   h('a', { href: FAUCET, target: '_blank', rel: 'noopener noreferrer', text: label });
 
-export function initDashboard(wallet, load = loadAdapter) {
+export function initDashboard(wallet, load = loadAdapter, readStats = readDeskStats) {
   const root = $('#dashboard-root');
   if (!root) return;
   const $root = (selector) => $(selector, root);
   const records = evidence.records;
-  const funded = records.filter((record) => record.outcome === 'funded');
-  const refused = records.filter((record) => record.outcome === 'refused');
-  const fundedRecord = funded[0];
-  const feePercent = fundedRecord
-    ? (Number(fundedRecord.demo.fee) / Number(fundedRecord.demo.claimed) * 100).toFixed(2)
-    : '0.00';
+  const recordIds = new Set(records.map((record) => String(record.invoiceId)));
+  let liveInvoices = [];
 
-  $root('#metric-records').textContent = String(records.length);
-  $root('#metric-funded').textContent = String(funded.length);
-  $root('#metric-refused').textContent = String(refused.length);
-  $root('#metric-fee').textContent = `${feePercent}%`;
+  const metricIds = ['#metric-records', '#metric-funded', '#metric-refused', '#metric-open'];
+  function showStats(stats) {
+    const values = stats ? [`${stats.total}`, stats.funded, stats.refused, stats.open] : ['—', '—', '—', '—'];
+    metricIds.forEach((id, i) => {
+      const value = $root(id);
+      value.textContent = String(values[i]);
+      const scope = stats?.partial && i > 0 ? `Among the newest ${stats.invoices.length} invoices` : '';
+      value.title = scope;
+      if (scope) value.setAttribute('aria-label', `${values[i]}. ${scope}`); else value.removeAttribute('aria-label');
+    });
+    $root('#dash-ledger-title').textContent = stats?.partial ? `Latest invoices · counts cover the newest ${stats.invoices.length}` : 'Latest invoices';
+  }
+  async function refreshStats() {
+    try {
+      const stats = await readStats(evidence.deployment.blindFill);
+      showStats(stats);
+      liveInvoices = stats.invoices.filter((v) => !recordIds.has(v.invoiceId)).slice(0, 6);
+      renderRole(currentRole);
+    } catch {
+      showStats(null);
+    }
+  }
+  showStats(null);
 
   let currentRole = 'supplier';
   let chain;
@@ -279,7 +295,19 @@ export function initDashboard(wallet, load = loadAdapter) {
     $root('#next-detail').textContent = data.next[1];
     syncRoleLinks();
     $root('#role-boundary').replaceChildren(...data.boundary.map((line) => h('li', { text: line })));
-    $root('#ledger-rows').replaceChildren(...records.map((record) => {
+    const liveRows = liveInvoices.map((v) => {
+      const group = stageGroup(v.stage);
+      return h('tr', {},
+        h('td', {}, h('a', { href: `#/live/${v.invoiceId}`, text: `#${v.invoiceId}` })),
+        h('td', {}, h('span', {
+          class: 'dash-stage',
+          'data-tone': group === 'funded' ? 'gold' : group === 'refused' ? 'stop' : undefined,
+          text: v.winner ? `${v.stage} · Lender ${v.winner}` : v.stage,
+        })),
+        h('td', { text: group === 'funded' || group === 'refused' ? roleAccess(role, group === 'funded') : group === 'open' ? pendingAccess(role) : 'Public record only; nothing was funded' }),
+        h('td', { class: 'dash-verify-cell' }, h('a', { class: 'desk-btn dash-verify-btn', href: `#/live/${v.invoiceId}`, text: 'Open invoice' })));
+    });
+    $root('#ledger-rows').replaceChildren(...liveRows, ...records.map((record) => {
       const isFunded = record.outcome === 'funded';
       const reason = record.demo.reason === 1 ? 'mismatch' : 'already pledged';
       const result = isFunded ? 'Funded' : `Refused: ${reason}`;
@@ -304,6 +332,13 @@ export function initDashboard(wallet, load = loadAdapter) {
     if (role === 'customer') return isFunded ? 'Own books' : 'Own books and refusal reason';
     if (role === 'lender') return isFunded ? 'Accepted amount, own fee and escrow; winner also reads advance' : 'Public result; no accepted amount';
     return isFunded ? 'Amount, fee and advance after supplier grant' : 'No grant fields on a refused invoice';
+  }
+
+  function pendingAccess(role) {
+    if (role === 'supplier') return 'Own inputs; fee and advance once funded';
+    if (role === 'customer') return 'Own books';
+    if (role === 'lender') return 'Own sealed fee and escrow';
+    return 'Nothing to grant until the invoice is funded';
   }
 
   const roleTabs = $$('[data-role]', root);
@@ -469,6 +504,7 @@ export function initDashboard(wallet, load = loadAdapter) {
 
   return {
     show() {
+      refreshStats();
       const address = wallet.state.address;
       if (!address || busy) return;
       balanceValue = null;

@@ -8,12 +8,12 @@ function demoFigures(record) {
   const fields = [['Invoice claim', 'claimed'], ['Customer books', 'books']];
   if (record.winner) fields.push(['Winning fee', 'fee'], ['Cash to supplier', 'advance']);
   if (!fields.every(([, key]) => /^\d{1,20}$/.test(record.demo?.[key]))) return null;
-  return h('details', {}, h('summary', { text: 'Demo amounts · cUSDCMock' }),
+  return h('details', {}, h('summary', { text: 'Disclosed amounts · cUSDCMock' }),
     h('dl', {}, fields.map(([label, key]) => {
       const amount = BigInt(record.demo[key]);
       return fact(label, `${(amount / 1000000n).toLocaleString('en-US')}.${String(amount % 1000000n).padStart(6, '0')}`);
     })),
-    h('p', { text: 'Disclosed by the demo, not verified by the public proof.' }));
+    h('p', { text: 'Disclosed by the run, not verified by the public proof.' }));
 }
 
 function receipt(record, checks, load) {
@@ -52,7 +52,7 @@ export function initReceipts(wallet, load = loadAdapter) {
     $('#deploy-root').replaceChildren(h('div', { class: 'desk-panel' },
       h('h2', { text: 'BSC testnet · Chain 97' }),
       h('dl', {}, deploy.contracts.map((c) => fact(c.name, h('span', {}, addrLink(c.address), c.tx && ' · ', c.tx && txLink(c.tx, 'Deployment'))))),
-      h('p', { text: 'Verify checks the contract code, parties, events and signed decisions. It cannot verify the demo’s disclosed amounts or refusal reasons: those stay encrypted onchain.' })));
+      h('p', { text: 'Verify checks the contract code, parties, events and signed decisions. It cannot verify the disclosed amounts or refusal reasons: those stay encrypted onchain.' })));
     const cards = (label, records) => [h('h2', { text: label }), h('div', { class: 'desk-grid' }, records.map((r) => receipt(r, checks, load)))];
     $('#evidence-root').replaceChildren(...(latest.length ? cards('Latest live run', latest) : []), ...cards('Recorded run', evidence.records));
     button.textContent = 'Verify all';
