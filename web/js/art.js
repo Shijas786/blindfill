@@ -17,8 +17,6 @@ const icons = {
   check: '<path d="m5 12 5 5L19 7"/>',
   globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
   user: '<circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
-  muted: '<path d="M11 4 6 9H2v6h4l5 5zM16 10l5 5m-5 0 5-5"/>',
-  audio: '<path d="M11 4 6 9H2v6h4l5 5zM15 9q3 3 0 6m3-9q6 6 0 12"/>',
   honest: '<path d="M4 3h12l3 3v4M4 3v18h6M8 8h6m-6 4h2"/><circle cx="16.5" cy="16.5" r="5.5"/><path d="m14.5 16.5 1.5 1.6 2.8-3.2"/>',
   inflated: '<path d="m3 16 6-6 4 4 8-9m-7 0h7v7M3 20h18"/>',
   repledged: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16Q3 16 3 14V5q0-2 2-2h9q2 0 2 2"/>',
