@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { availableActions, initDesk } from '../js/desk.js';
+import { initDashboard } from '../js/dashboard.js';
 import { initReceipts } from '../js/receipts.js';
 import { getDeployment, getEvidence } from '../chain.js';
 
@@ -64,6 +65,11 @@ class FakeEl extends FakeNode {
   focus() { globalThis.document.activeElement = this; }
   scrollIntoView() {}
   matches(compound) {
+    const attr = /^\[([\w-]+)(?:="(\w+)")?\]$/.exec(compound);
+    if (attr) {
+      const value = this.getAttribute(attr[1]);
+      return value != null && (attr[2] == null || value === attr[2]);
+    }
     const m = /^([a-z0-9]+)?((?:[.#][\w-]+)*)$/i.exec(compound);
     if (!m) throw new Error(`unsupported selector ${compound}`);
     if (m[1] && m[1].toUpperCase() !== this.tagName) return false;
@@ -199,6 +205,68 @@ test('receipts link every step and recover from an unavailable verifier', async 
   assert.equal(links().length, 26);
   await verify.onclick();
   assert.match(root.textContent, /6 of 6 verified/);
+  receipts.show();
+  assert.match(root.textContent, /6 of 6 verified/);
+});
+
+test('the dashboard clears a decrypted balance after claiming or returning from the desk and rereads authorization', async () => {
+  const { root, wallet } = setup();
+  document.querySelector = (selector) => root.querySelector(selector);
+  const append = (id, tag = 'div', parent = root) => {
+    const node = new FakeEl(tag);
+    node.setAttribute('id', id);
+    parent.append(node);
+    return node;
+  };
+  const dash = append('dashboard-root');
+  for (const id of ['metric-records', 'metric-funded', 'metric-refused', 'metric-fee', 'dash-wallet', 'dash-gas', 'dash-balance',
+    'dash-balance-note', 'role-section', 'role-panel', 'role-kicker', 'role-title', 'role-summary', 'role-metrics', 'role-tasks',
+    'next-title', 'next-detail', 'role-boundary', 'ledger-rows', 'claim-status']) append(id, 'div', dash);
+  for (const id of ['tab-supplier', 'connect-dashboard', 'claim-test', 'authorize-test', 'decrypt-balance']) append(id, 'button', dash);
+  for (const step of ['claim', 'authorize', 'desk']) {
+    const item = append('step-' + step, 'li', dash);
+    item.setAttribute('data-claim-step', step);
+    append('pill-' + step, 'span', item).className = 'dash-step-state';
+  }
+  let authorized = true;
+  let balance = 1_000_000n;
+  const dashboard = initDashboard(wallet, async () => ({
+    readGasBalance: async () => 10n,
+    hasConfidentialBalance: async () => true,
+    isAuthorized: async () => authorized,
+    readMyBalance: async () => balance,
+    claimUsdc: async () => {
+      balance += 1_000_000_000_000n;
+      return { hash: '0x' + '1'.repeat(64) };
+    },
+  }));
+  const get = (id) => dash.querySelector('#' + id);
+  await tick();
+  assert.equal(get('authorize-test').disabled, true);
+
+  get('decrypt-balance').click();
+  await tick();
+  assert.equal(get('dash-balance').textContent, '1.00 cUSDCMock');
+  get('claim-test').click();
+  await tick();
+  assert.equal(get('dash-balance').textContent, 'Encrypted');
+  assert.match(get('claim-status').textContent, /Confirmed/);
+
+  get('decrypt-balance').click();
+  await tick();
+  assert.equal(get('dash-balance').textContent, '1,000,001.00 cUSDCMock');
+  authorized = false;
+  await dashboard.show();
+  assert.equal(get('dash-balance').textContent, 'Encrypted');
+  assert.equal(get('authorize-test').disabled, false);
+});
+
+test('the lender form warns that an underfunded quote cannot win or be replaced', async () => {
+  const { root, desk } = setup({ readInvoice: async () => v });
+  await desk.showLive('8');
+  assert.ok(find(root, 'Encrypt fee & prefund'));
+  assert.match(root.textContent, /You can quote only once/);
+  assert.match(root.textContent, /Without enough cUSDCMock to cover the full amount, your quote cannot win/);
 });
 
 test('rejecting a signature restores buttons; changing wallet clears private fields', async () => {

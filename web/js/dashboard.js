@@ -128,6 +128,7 @@ export function initDashboard(wallet, load = loadAdapter) {
   let chain;
   let chainPromise;
   let generation = 0;
+  let walletRead = 0;
   let busy = false;
   let pendingAction = null;
   let claimedInTab = false;
@@ -304,7 +305,9 @@ export function initDashboard(wallet, load = loadAdapter) {
   });
 
   async function readWalletState(epoch, address, txHash = null) {
-    const current = currentFor(address, epoch);
+    const read = ++walletRead;
+    const walletCurrent = currentFor(address, epoch);
+    const current = () => read === walletRead && walletCurrent();
     let adapter;
     try {
       adapter = await getChain();
@@ -385,6 +388,7 @@ export function initDashboard(wallet, load = loadAdapter) {
       if (action === 'claim') {
         claimedInTab = true;
         lastDecrypted = null;
+        balanceValue = null;
       }
       txHash = result.hash;
       pendingAction = null;
@@ -433,4 +437,16 @@ export function initDashboard(wallet, load = loadAdapter) {
   renderWallet();
   if (lastAddress) readWalletState(generation, lastAddress);
   else disconnectedStatus();
+
+  return {
+    show() {
+      const address = wallet.state.address;
+      if (!address || busy) return;
+      balanceValue = null;
+      lastDecrypted = null;
+      renderWallet();
+      statusMessage('Reading your wallet on BSC testnet…');
+      return readWalletState(generation, address);
+    },
+  };
 }

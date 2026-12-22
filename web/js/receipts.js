@@ -56,9 +56,12 @@ function receipt(record, checks, load) {
 export function initReceipts(wallet, load = loadAdapter) {
   const desk = initDesk($('#live-root'), wallet);
   let latest = [];
+  let rendered;
   let generation = 0;
   const deploy = normalizeDeployment(evidence.deployment);
   function show() {
+    if (rendered === latest) return;
+    rendered = latest;
     const current = ++generation;
     const checks = [];
     const button = $('#evidence-retry');
