@@ -261,6 +261,52 @@ test('the dashboard clears a decrypted balance after claiming or returning from 
   assert.equal(get('authorize-test').disabled, false);
 });
 
+test('dashboard rows and live desk invoice view verify recorded invoices inline', async () => {
+  let verifiedIds = [];
+  const adapter = {
+    readGasBalance: async () => 10n,
+    hasConfidentialBalance: async () => true,
+    isAuthorized: async () => true,
+    readInvoice: async () => ({ ...v, role: 'observer', stage: 'Repaid' }),
+    verifyEvidence: async (record) => {
+      verifiedIds.push(String(record.invoiceId));
+      return { ok: true, checks: [{ label: 'Zama KMS signatures prove the winning slot', ok: true }] };
+    },
+  };
+  const { root, desk, wallet } = setup(adapter);
+  document.querySelector = (selector) => root.querySelector(selector);
+  const append = (id, tag = 'div', parent = root) => {
+    const node = new FakeEl(tag);
+    node.setAttribute('id', id);
+    parent.append(node);
+    return node;
+  };
+  const dash = append('dashboard-root');
+  for (const id of ['metric-records', 'metric-funded', 'metric-refused', 'metric-fee', 'dash-wallet', 'dash-gas', 'dash-balance',
+    'dash-balance-note', 'role-section', 'role-panel', 'role-kicker', 'role-title', 'role-summary', 'role-metrics', 'role-tasks',
+    'next-title', 'next-detail', 'role-boundary', 'ledger-rows', 'claim-status']) append(id, 'div', dash);
+  for (const id of ['tab-supplier', 'connect-dashboard', 'claim-test', 'authorize-test', 'decrypt-balance']) append(id, 'button', dash);
+  for (const step of ['claim', 'authorize', 'desk']) {
+    const item = append('step-' + step, 'li', dash);
+    item.setAttribute('data-claim-step', step);
+    append('pill-' + step, 'span', item).className = 'dash-step-state';
+  }
+  initDashboard(wallet, async () => adapter);
+  await tick();
+  const dashButtons = dash.querySelectorAll('#ledger-rows button').filter((b) => b.textContent === 'Verify on BSC');
+  assert.equal(dashButtons.length, 3);
+  await dashButtons[0].onclick();
+  assert.deepEqual(verifiedIds, ['1']);
+  assert.match(dash.querySelector('#ledger-rows').textContent, /Verified/);
+
+  await desk.showLive('1');
+  const liveVerify = find(root, 'Verify on BSC');
+  assert.ok(liveVerify);
+  await liveVerify.onclick();
+  assert.deepEqual(verifiedIds, ['1', '1']);
+  assert.match(root.textContent, /All 1 checks passed/);
+});
+
 test('the lender form warns that an underfunded quote cannot win or be replaced', async () => {
   const { root, desk } = setup({ readInvoice: async () => v });
   await desk.showLive('8');

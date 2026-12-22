@@ -63,3 +63,13 @@ test('only testnet explorer links are built', () => {
     for (const [url] of src.matchAll(/https?:\/\/[^\s'"`)]+bscscan\.com/gi)) assert.equal(url, 'https://testnet.bscscan.com', file);
   }
 });
+
+test('top navigation stays product-first and exposes Contract links in header and footer', () => {
+  const nav = html.match(/<nav class="primary-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+  assert.match(nav, /data-route="demo"/);
+  assert.match(nav, /data-route="dashboard"/);
+  assert.match(nav, /data-route="live"/);
+  assert.doesNotMatch(nav, /data-route="receipts"|Receipts/);
+  assert.match(html, /id="header-contract-link"[^>]*href="https:\/\/testnet\.bscscan\.com\/address\/0x[0-9a-fA-F]{40}"/);
+  assert.match(html, /id="footer-contract-link"[^>]*href="https:\/\/testnet\.bscscan\.com\/address\/0x[0-9a-fA-F]{40}"/);
+});

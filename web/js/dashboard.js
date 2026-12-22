@@ -1,7 +1,7 @@
 import { $, $$, h, reduceMotion } from './dom.js';
 import { availableActions, exactAmount, exampleNames, FAUCET } from './desk.js';
 import { loadAdapter } from './evidence.js';
-import { txLink } from './links.js';
+import { createVerifyControl, txLink } from './links.js';
 import evidence from '../evidence.json' with { type: 'json' };
 import { shortAddress } from './wallet.js';
 
@@ -138,6 +138,13 @@ export function initDashboard(wallet, load = loadAdapter) {
   let lastDecrypted = null;
   let gasBalance = null;
   let lastAddress = wallet.state.address;
+  const verifyControls = new Map();
+
+  function verifyControl(record) {
+    const key = String(record.invoiceId);
+    if (!verifyControls.has(key)) verifyControls.set(key, createVerifyControl(record, getChain, { className: 'desk-btn dash-verify-btn' }));
+    return verifyControls.get(key);
+  }
 
   function currentFor(address, epoch) {
     return () => generation === epoch && wallet.state.address === address;
@@ -260,6 +267,7 @@ export function initDashboard(wallet, load = loadAdapter) {
       const isFunded = record.outcome === 'funded';
       const reason = record.demo.reason === 1 ? 'mismatch' : 'already pledged';
       const result = isFunded ? 'Funded' : `Refused: ${reason}`;
+      const proof = verifyControl(record);
       return h('tr', {},
         h('td', {}, h('a', { href: `#/live/${record.invoiceId}`, text: `#${record.invoiceId}` })),
         h('td', {}, h('span', {
@@ -269,7 +277,8 @@ export function initDashboard(wallet, load = loadAdapter) {
           'aria-label': isFunded ? result : `${result} (${exampleNames[record.flow]})`,
           text: result,
         })),
-        h('td', { text: roleAccess(role, isFunded) }));
+        h('td', { text: roleAccess(role, isFunded) }),
+        h('td', { class: 'dash-verify-cell' }, proof.button, proof.verdict));
     }));
     if (focus) selectedTab.focus();
   }

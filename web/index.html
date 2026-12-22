@@ -36,10 +36,10 @@
       <nav class="primary-nav" aria-label="Primary">
         <a href="#/demo" data-route="demo"><span class="num" aria-hidden="true">01</span>Demo</a>
         <a href="#/dashboard" data-route="dashboard"><span class="num" aria-hidden="true">02</span>Dashboard</a>
-        <a href="#/receipts" data-route="receipts"><span class="num" aria-hidden="true">03</span>Receipts</a>
-        <a href="#/live" data-route="live"><span class="num" aria-hidden="true">04</span>Live desk</a>
+        <a href="#/live" data-route="live"><span class="num" aria-hidden="true">03</span>Live desk</a>
       </nav>
       <div class="tools">
+        <a class="gh-link" id="header-contract-link" href="https://testnet.bscscan.com/address/0xE503eE5706e19095FaA03E713637Aa7F701760eA" target="_blank" rel="noopener noreferrer">Contract <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
         <a class="gh-link" href="https://github.com/Shijas786/blindfill" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
         <button class="wallet-btn" id="wallet-btn" type="button" data-state="idle" aria-label="Connect wallet" aria-describedby="wallet-msg"><span data-icon="wallet"></span><span id="wallet-label">Connect<span class="wb-wide"> wallet</span></span></button>
         <p class="wallet-msg" id="wallet-msg" role="status" aria-live="polite" hidden></p>
@@ -108,7 +108,7 @@
             <p>One invoice, three attempts. Pick one to inspect its transactions.</p>
           </div>
           <div class="controls">
-            <a href="#/receipts" class="btn" id="check-receipts">View receipts <span aria-hidden="true">→</span></a>
+            <a href="#/receipts" class="btn" id="check-receipts">Verify all <span aria-hidden="true">→</span></a>
             <button class="btn btn-primary" type="button" data-run="live"><span data-icon="play"></span><span>Run live</span></button>
             <button class="btn" type="button" data-run="replay"><span data-icon="replay"></span>Replay recorded</button>
           </div>
@@ -197,7 +197,7 @@
             </ul>
           </div>
         </div>
-        <p class="facts-links"><a href="https://github.com/Shijas786/blindfill" target="_blank" rel="noopener noreferrer">Read the source on GitHub</a><a id="contract-link" target="_blank" rel="noopener noreferrer" hidden>View the contract on BscScan</a><a href="#/receipts">Check the receipts</a></p>
+        <p class="facts-links"><a href="https://github.com/Shijas786/blindfill" target="_blank" rel="noopener noreferrer">Read the source on GitHub</a><a id="contract-link" target="_blank" rel="noopener noreferrer" hidden>View the contract on BscScan</a><a href="#/receipts">Verify deployment</a></p>
       </section>
     </section>
 
@@ -225,7 +225,7 @@
               <span class="dash-caption">Test tools</span>
               <button class="dash-nav" type="button" data-jump="dashboard-claim">Get test tokens</button>
               <a class="dash-nav" href="#/live">Live desk</a>
-              <a class="dash-nav" href="#/receipts">Receipts</a>
+              <a class="dash-nav" href="#/receipts">Verify deployment</a>
             </div>
           </nav>
           <p class="dash-side-foot">Test tokens only. cUSDCMock has no monetary value.</p>
@@ -316,11 +316,11 @@
                 <h3 id="dash-ledger-title">Recorded invoices</h3>
                 <p>Real BlindFill invoices on BSC testnet. Open one to check it.</p>
               </div>
-              <a class="btn btn-sm" href="#/receipts">Check receipts</a>
+              <a class="btn btn-sm" href="#/receipts">Verify all</a>
             </div>
             <div class="dash-table-wrap">
               <table class="dash-table">
-                <thead><tr><th>Invoice</th><th>Result</th><th>Role access</th></tr></thead>
+                <thead><tr><th>Invoice</th><th>Result</th><th>Role access</th><th>Proof</th></tr></thead>
                 <tbody id="ledger-rows"></tbody>
               </table>
             </div>
@@ -361,7 +361,7 @@
   <footer class="site-foot">
     <p class="foot-brand"><span data-mark></span>BlindFill</p>
     <p>BSC testnet · cUSDCMock test tokens only · No monetary value.</p>
-    <p><a href="https://github.com/Shijas786/blindfill" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a id="geist-license">Geist license</a><a id="fraunces-license">Fraunces license</a></p>
+    <p><a id="footer-contract-link" href="https://testnet.bscscan.com/address/0xE503eE5706e19095FaA03E713637Aa7F701760eA" target="_blank" rel="noopener noreferrer">Contract ↗</a><a href="#/receipts">Verify deployment</a><a href="https://github.com/Shijas786/blindfill" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a id="geist-license">Geist license</a><a id="fraunces-license">Fraunces license</a></p>
   </footer>
 </body>
 </html>

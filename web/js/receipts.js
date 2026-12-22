@@ -1,7 +1,7 @@
 import evidence from '../evidence.json' with { type: 'json' };
 import { $, h } from './dom.js';
-import { loadAdapter, normalizeDeployment, normalizeRecord, normalizeVerification, withTimeout } from './evidence.js';
-import { addrLink, fact, txLink, verdictNodes } from './links.js';
+import { loadAdapter, normalizeDeployment, normalizeRecord } from './evidence.js';
+import { addrLink, createVerifyControl, fact, txLink } from './links.js';
 import { exampleNames, initDesk } from './desk.js';
 
 function demoFigures(record) {
@@ -19,30 +19,8 @@ function demoFigures(record) {
 function receipt(record, checks, load) {
   const r = normalizeRecord(record);
   if (!r.valid) return h('p', { text: r.problems.join('. ') });
-  const verdict = h('div', { 'aria-live': 'polite' });
-  const verify = h('button', { class: 'desk-btn', text: 'Verify on BSC' });
-  async function check() {
-    try {
-      const chain = await load();
-      const result = normalizeVerification(await withTimeout(chain.verifyEvidence(record), 90000, 'Verification'));
-      verdict.replaceChildren(...verdictNodes(result));
-      return result.state;
-    } catch {
-      verdict.textContent = 'Not confirmed. The verifier was unavailable. Try again.';
-      return 'unknown';
-    } finally {
-      verify.disabled = false;
-    }
-  }
-  let pending;
-  verify.onclick = () => {
-    if (verify.disabled) return pending;
-    verify.disabled = true;
-    verdict.textContent = 'Reading receipts and checking Zama signatures…';
-    pending = check();
-    return pending;
-  };
-  checks.push(verify.onclick);
+  const { button: verify, verdict, run } = createVerifyControl(record, load);
+  checks.push(run);
   return h('article', { class: 'desk-panel ev-card', 'data-verdict': r.winner ? 'funded' : 'refused' },
     h('h2', { text: `#${r.invoiceId} · ${exampleNames[r.flow] ?? 'Invoice'}` }),
     h('strong', { text: r.winner ? `Funded by lender ${r.winner} · Repaid` : 'Refused' }),
@@ -92,7 +70,8 @@ export function initReceipts(wallet, load = loadAdapter) {
     show, ...desk,
     setRecords(records) {
       latest = records;
-      if (location.hash.startsWith('#/receipts')) show();
+      desk.setRecords?.(records);
+      if (location.hash.startsWith('#/receipts') || location.hash.startsWith('#/verify')) show();
     },
   };
 }

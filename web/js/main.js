@@ -3,13 +3,19 @@ import { MARK, STEP_ART, icon, ENGRAVING, HANDOFF, ARCHIVE } from './art.js';
 import { initDemo } from './demo.js';
 import { initDashboard } from './dashboard.js';
 import { initReceipts } from './receipts.js';
-import { loadAdapter } from './evidence.js';
+import evidence from '../evidence.json' with { type: 'json' };
+import { explorerAddressUrl, loadAdapter } from './evidence.js';
 import { createWallet, mountWalletButton } from './wallet.js';
 import geistLicense from '../fonts/OFL.txt?url';
 import frauncesLicense from '../fonts/Fraunces-OFL.txt?url';
 
 $('#geist-license').href = geistLicense;
 $('#fraunces-license').href = frauncesLicense;
+const contractHref = explorerAddressUrl(evidence.deployment?.blindFill);
+for (const link of [$('#header-contract-link'), $('#footer-contract-link')]) {
+  if (contractHref) link.href = contractHref;
+  else link.hidden = true;
+}
 for (const slot of $$('[data-mark]')) slot.innerHTML = MARK;
 for (const slot of $$('[data-courier]')) slot.innerHTML = HANDOFF;
 for (const slot of $$('[data-step-art]')) slot.innerHTML = STEP_ART[slot.dataset.stepArt];
@@ -49,7 +55,7 @@ let current = null;
 function resolveRoute() {
   const { hash } = location;
   if (/^#\/dashboard(?:\/|$)/.test(hash)) return 'dashboard';
-  if (/^#\/receipts(?:\/|$)/.test(hash)) return 'receipts';
+  if (/^#\/(?:receipts|verify)(?:\/|$)/.test(hash)) return 'receipts';
   if (/^#\/live(?:\/|$)/.test(hash)) return 'live';
   if (hash === '' || hash === '#' || hash.startsWith('#/')) return 'demo';
   return current ?? 'demo';

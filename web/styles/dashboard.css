@@ -303,6 +303,10 @@
 }
 .dash-stage[data-tone='gold'] { border-color: var(--ink); background: var(--gold); color: var(--ink); }
 .dash-stage[data-tone='stop'] { border-color: var(--stop); background: var(--stop-pale); color: var(--stop); }
+.dash-verify-cell { min-width: 175px; vertical-align: top; }
+.dash-verify-btn { min-height: 34px; padding: 6px 11px; font-size: 12.5px; white-space: nowrap; }
+.dash-verify-cell .verdict { margin-top: 8px; font-size: 12.5px; }
+.dash-verify-cell .checks-details { margin-top: 4px; font-size: 12px; }
 @media (max-width: 1140px) {
   .dash-shell { grid-template-columns: 218px minmax(0, 1fr); }
   .dash-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -348,6 +352,7 @@
   .dash-table tr:last-child { border-bottom: 0; }
   .dash-table td { padding: 0; border: 0; }
   .dash-table td:nth-child(3) { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+  .dash-table td:nth-child(4) { grid-column: 1 / -1; min-width: 0; }
 }
 @media (max-width: 450px) {
   .dash-metrics { grid-template-columns: 1fr 1fr; }

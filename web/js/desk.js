@@ -1,6 +1,6 @@
 import { h } from './dom.js';
 import { loadAdapter } from './evidence.js';
-import { addrLink, fact, txLink } from './links.js';
+import { addrLink, createVerifyControl, fact, txLink } from './links.js';
 import { parseAmount } from './money.js';
 import { isModuleLoadError, RELOAD_MESSAGE } from './network.js';
 import evidence from '../evidence.json' with { type: 'json' };
@@ -78,6 +78,8 @@ export function initDesk(root, wallet, load = loadAdapter) {
   let selected = null;
   let last = null;
   let demoCopy = null;
+  let latestRecords = [];
+  const recordFor = (invoiceId) => [...latestRecords, ...(evidence.records ?? [])].find((r) => String(r.invoiceId) === String(invoiceId)) ?? null;
   const reset = () => {
     last = null;
     demoCopy = null;
@@ -224,12 +226,15 @@ export function initDesk(root, wallet, load = loadAdapter) {
       if (!v) return content.append(panel('Invoice not found', note('Check the ID or wait for your transaction to be indexed.')));
       if (v.stage !== 'Submitted') demoCopy = null;
       const actions = address ? availableActions(v) : [];
+      const record = recordFor(id);
+      const proof = record ? createVerifyControl(record, load) : null;
       content.prepend(panel(`Invoice #${id} · ${v.stage}`,
         note(`Viewing as ${v.role} · ${v.quotes}/3 quotes${v.winner ? ` · Lender ${v.winner} won` : ''}`),
         v.stage === 'Quoting' && note(`Deadline: ${new Date(v.quoteDeadline * 1000).toLocaleString()}`),
         h('dl', {}, fact('Supplier', addrLink(v.supplier)), fact('Customer', addrLink(v.customer)),
           v.lenders.map((a, i) => fact(`Lender ${i + 1}${v.quotedAt[i] ? ' · quoted' : ''}`, addrLink(a)))),
-        row(button('Refresh', () => showLive(id)), v.role !== 'observer' && button('Decrypt my fields', () => run(() => chain.readMyView(id), true))),
+        row(button('Refresh', () => showLive(id)), v.role !== 'observer' && button('Decrypt my fields', () => run(() => chain.readMyView(id), true)), proof?.button),
+        proof?.verdict,
         actions.map((key) => action(v, key))));
     }
 
@@ -275,6 +280,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
 
   return {
     showLive,
+    setRecords(records) { latestRecords = Array.isArray(records) ? records : []; },
     hideLive() { visible = false; generation++; demoCopy = null; last = null; root.replaceChildren(); },
     revealLive() { root.scrollIntoView(); },
   };
