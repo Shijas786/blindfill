@@ -250,7 +250,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
             h('li', {}, '1. Submit a fictional invoice to demo panel A.'),
             h('li', {}, '2. Check the customer copy, then request three sealed fees.'),
             h('li', {}, '3. Settle the cheapest eligible offer, repay and release the pledge.')),
-          row(button('Connect wallet', () => wallet.connect(), true), h('a', { href: '#/demo', text: 'Run without a wallet →' }))));
+          row(button('Connect wallet', () => wallet.connect(), true), h('a', { href: '#/', text: 'Try the walkthrough →' }))));
         if (!id) content.append(panel('Inspect a recorded invoice',
           note('Look up a public invoice by ID or open an example. No signature needed.'),
           h('ol', {}, evidence.records.map(({ invoiceId, flow, winner }) => h('li', {},

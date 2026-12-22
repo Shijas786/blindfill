@@ -1,10 +1,11 @@
-import { $, $$ } from './dom.js';
+import { $, $$, h, reduceMotion } from './dom.js';
 import { MARK, STEP_ART, icon, ENGRAVING, HANDOFF, ARCHIVE } from './art.js';
 import { initDemo } from './demo.js';
 import { initDashboard } from './dashboard.js';
 import { initReceipts } from './receipts.js';
 import evidence from '../evidence.json' with { type: 'json' };
-import { explorerAddressUrl, loadAdapter } from './evidence.js';
+import { explorerAddressUrl, loadAdapter, shortHex } from './evidence.js';
+import { addrLink } from './links.js';
 import { createWallet, mountWalletButton } from './wallet.js';
 import geistLicense from '../fonts/OFL.txt?url';
 import frauncesLicense from '../fonts/Fraunces-OFL.txt?url';
@@ -12,10 +13,30 @@ import frauncesLicense from '../fonts/Fraunces-OFL.txt?url';
 $('#geist-license').href = geistLicense;
 $('#fraunces-license').href = frauncesLicense;
 const contractHref = explorerAddressUrl(evidence.deployment?.blindFill);
-for (const link of [$('#header-contract-link'), $('#footer-contract-link')]) {
+for (const link of [$('#header-contract-link'), $('#sidebar-contract-link'), $('#footer-contract-link')]) {
   if (contractHref) link.href = contractHref;
   else link.hidden = true;
 }
+$('#hero-walkthrough')?.addEventListener('click', () => {
+  $('#how-it-works').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+  $('#how-title').focus({ preventScroll: true });
+});
+const deploy = evidence.deployment ?? {};
+const contractRows = [
+  ['BlindFill', 'Encrypted invoice matching, duplicate-pledge guard & sealed-bid settlement', deploy.blindFill],
+  ['cUSDCMock', 'Zama confidential test token on BSC testnet (no monetary value)', deploy.token],
+  ['DemoDesk', 'Walkthrough contract driving recorded & live no-wallet runs', deploy.demoDesk],
+];
+$('#docs-contracts')?.replaceChildren(
+  ...contractRows.map(([name, desc, addr]) => h('article', { class: 'docs-card' },
+    h('h3', { text: name }),
+    h('p', { text: desc }),
+    addrLink(addr, name))),
+  h('article', { class: 'docs-card' },
+    h('h3', { text: 'Runtime bytecode hash' }),
+    h('p', { text: 'Pinned keccak256 hash verified live against BSC testnet RPC.' }),
+    h('code', { class: 'docs-code', text: deploy.runtimeHash ? shortHex(deploy.runtimeHash, 14, 10) : '—' })),
+);
 for (const slot of $$('[data-mark]')) slot.innerHTML = MARK;
 for (const slot of $$('[data-courier]')) slot.innerHTML = HANDOFF;
 for (const slot of $$('[data-step-art]')) slot.innerHTML = STEP_ART[slot.dataset.stepArt];
@@ -46,8 +67,9 @@ wallet.restore();
 
 const TITLES = {
   demo: 'BlindFill: early cash for invoices, at the lowest sealed fee',
-  dashboard: 'BlindFill dashboard',
-  receipts: 'Receipts | BlindFill',
+  dashboard: 'Dashboard | BlindFill',
+  docs: 'Docs | BlindFill',
+  receipts: 'Verify deployment | BlindFill',
   live: 'Live desk | BlindFill',
 };
 let current = null;
@@ -55,6 +77,7 @@ let current = null;
 function resolveRoute() {
   const { hash } = location;
   if (/^#\/dashboard(?:\/|$)/.test(hash)) return 'dashboard';
+  if (/^#\/docs(?:\/|$)/.test(hash)) return 'docs';
   if (/^#\/(?:receipts|verify)(?:\/|$)/.test(hash)) return 'receipts';
   if (/^#\/live(?:\/|$)/.test(hash)) return 'live';
   if (hash === '' || hash === '#' || hash.startsWith('#/')) return 'demo';
@@ -87,7 +110,6 @@ function route({ focus = false } = {}) {
   }
 }
 
-if (!location.hash) history.replaceState(null, '', '#/demo');
 window.addEventListener('hashchange', () => {
   wallet.closeModal?.();
   route({ focus: true });
