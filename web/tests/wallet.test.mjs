@@ -292,11 +292,17 @@ test('account changes rebind without a prompt', async () => {
   const kit = fakeKit({ address: A });
   const { wallet, chain } = setup({ kit });
   await wallet.connect();
+  const updates = [];
+  wallet.subscribe(state => updates.push(state.address));
+  kit.setAccount(A);
+  await tick(10);
+  assert.deepEqual(updates, [], 'an unchanged binding must not reset the live desk');
   chain.accountsChanged();
   kit.setAccount(B);
   await tick(10);
   assert.equal(wallet.state.address, B);
   assert.equal(chain.address, B);
+  assert.equal(updates.at(-1), B);
   assert.equal(kit.opens, 0);
   assert.ok(chain.calls.every((c) => c.opts.requestAccounts === false));
 });
