@@ -21,6 +21,7 @@
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles/main.css">
   <link rel="stylesheet" href="./styles/desk.css">
+  <link rel="stylesheet" href="./styles/dashboard.css">
   <script type="module" src="./js/main.js"></script>
 </head>
 <body data-view="demo">
@@ -34,8 +35,9 @@
       </a>
       <nav class="primary-nav" aria-label="Primary">
         <a href="#/demo" data-route="demo"><span class="num" aria-hidden="true">01</span>Demo</a>
-        <a href="#/receipts" data-route="receipts"><span class="num" aria-hidden="true">02</span>Receipts</a>
-        <a href="#/live" data-route="live"><span class="num" aria-hidden="true">03</span>Live desk</a>
+        <a href="#/dashboard" data-route="dashboard"><span class="num" aria-hidden="true">02</span>Dashboard</a>
+        <a href="#/receipts" data-route="receipts"><span class="num" aria-hidden="true">03</span>Receipts</a>
+        <a href="#/live" data-route="live"><span class="num" aria-hidden="true">04</span>Live desk</a>
       </nav>
       <div class="tools">
         <a class="gh-link" href="https://github.com/Shijas786/blindfill" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span><span class="sr-only"> (opens in a new tab)</span></a>
@@ -197,6 +199,130 @@
         </div>
         <p class="facts-links"><a href="https://github.com/Shijas786/blindfill" target="_blank" rel="noopener noreferrer">Read the source on GitHub</a><a id="contract-link" target="_blank" rel="noopener noreferrer" hidden>View the contract on BscScan</a><a href="#/receipts">Check the receipts</a></p>
       </section>
+    </section>
+
+    <!-- ============================== DASHBOARD MOCKUP ============================== -->
+    <section class="view view-dashboard" id="view-dashboard" data-view="dashboard" aria-labelledby="dashboard-title" hidden>
+      <div class="rc-hero dash-hero">
+        <p class="eyebrow">BlindFill <span>Workspace concept</span></p>
+        <h1 class="display display-s" id="dashboard-title" tabindex="-1" data-focus>Role <em>desks</em></h1>
+        <p class="lede">A static product mockup for the workspace each party sees after connecting: supplier, customer, lender and auditor, plus a guided test-token claim flow.</p>
+        <span class="courier" data-courier></span>
+      </div>
+
+      <div class="dash-shell" id="dashboard-root">
+        <aside class="dash-side" aria-label="Workspace mockup navigation">
+          <div class="dash-side-head"><span data-mark></span><div><strong>BlindFill workspace</strong><small>Static mockup</small></div></div>
+          <nav aria-label="Role dashboards">
+            <div class="dash-nav-group">
+              <span class="dash-caption">Desk</span>
+              <a class="dash-nav" href="#/dashboard" aria-current="page">Overview <span class="dash-nav-note">Now</span></a>
+              <button class="dash-nav" type="button" data-role-link="supplier">Supplier</button>
+              <button class="dash-nav" type="button" data-role-link="customer">Customer</button>
+              <button class="dash-nav" type="button" data-role-link="lender">Lender</button>
+              <button class="dash-nav" type="button" data-role-link="auditor">Auditor</button>
+            </div>
+            <div class="dash-nav-group">
+              <span class="dash-caption">Test tools</span>
+              <button class="dash-nav" type="button" data-jump="dashboard-claim">Get test tokens</button>
+              <a class="dash-nav" href="#/live">Live desk</a>
+              <a class="dash-nav" href="#/receipts">Receipts</a>
+            </div>
+          </nav>
+          <p class="dash-side-foot">Winner-inspired workspace pattern, redrawn in BlindFill’s light plum and gold paper-ledger system. No live data, no deployment.</p>
+        </aside>
+
+        <div class="dash-main">
+          <div class="dash-title">
+            <div>
+              <span class="dash-kicker">Workspace mockup</span>
+              <h2>Funding overview</h2>
+              <p>One command surface for invoice financing: what needs action, what is encrypted and what happens next for the selected role.</p>
+            </div>
+            <span class="dash-source">Design preview</span>
+          </div>
+
+          <p class="dash-note"><span data-icon="shield"></span>Static mockup only. Real claims, encryption and transactions stay in the Live desk until this direction is approved.</p>
+
+          <section class="dash-metrics" aria-label="Workspace overview metrics">
+            <dl class="dash-metric"><dt>Open invoice files</dt><dd>3</dd><small>Across supplier and customer books</small></dl>
+            <dl class="dash-metric"><dt>Sealed quotes</dt><dd>6</dd><small>Fees never shown to competitors</small></dl>
+            <dl class="dash-metric"><dt>Escrow position</dt><dd>Locked</dd><small>Amounts stay encrypted onchain</small></dl>
+            <dl class="dash-metric"><dt>Pledge health</dt><dd>92%</dd><small>One repayment confirmation due</small></dl>
+          </section>
+
+          <section class="dash-claim" id="dashboard-claim" aria-labelledby="claim-title">
+            <div>
+              <span class="dash-kicker">Test token claim flow</span>
+              <h3 id="claim-title">Claim, authorize, <em>then act</em></h3>
+              <p>The VeilPay-inspired onboarding pattern adapted for BlindFill: first get cUSDCMock, then authorize the desk, then land in the right role workspace.</p>
+              <ol class="dash-claim-steps">
+                <li data-claim-step="claim"><b>01</b><div><strong>Claim 1M test tokens</strong><span>cUSDCMock on BSC testnet, no monetary value.</span></div></li>
+                <li data-claim-step="authorize"><b>02</b><div><strong>Authorize the desk for 24h</strong><span>Needed only for customer repayment and lender escrow actions.</span></div></li>
+                <li data-claim-step="desk"><b>03</b><div><strong>Open your role desk</strong><span>The workspace routes each wallet to the actions it can actually perform.</span></div></li>
+              </ol>
+            </div>
+            <div class="dash-claim-action">
+              <div class="dash-token"><div><span>Mock balance</span><strong>1,000,000</strong><small>cUSDCMock test tokens</small></div><span>BSC testnet</span></div>
+              <div class="dash-claim-buttons">
+                <button class="btn btn-primary" id="claim-test" type="button">Claim 1M test tokens</button>
+                <button class="btn" id="authorize-test" type="button">Authorize for 24h</button>
+              </div>
+              <p class="dash-mock-status" id="claim-status" aria-live="polite">Interactive mock state only. No transaction is sent from this page.</p>
+            </div>
+          </section>
+
+          <section aria-label="Role workspace preview">
+            <div class="dash-rolebar" role="tablist" aria-label="Choose a role dashboard">
+              <button class="dash-role-tab" id="tab-supplier" type="button" role="tab" data-role="supplier" aria-selected="true">Supplier</button>
+              <button class="dash-role-tab" id="tab-customer" type="button" role="tab" data-role="customer" aria-selected="false">Customer</button>
+              <button class="dash-role-tab" id="tab-lender" type="button" role="tab" data-role="lender" aria-selected="false">Lender</button>
+              <button class="dash-role-tab" id="tab-auditor" type="button" role="tab" data-role="auditor" aria-selected="false">Auditor</button>
+            </div>
+
+            <div class="dash-rolegrid">
+              <article class="dash-card" role="tabpanel" aria-live="polite">
+                <header>
+                  <span class="dash-kicker" id="role-kicker">Supplier desk</span>
+                  <h3 id="role-title">Invoice funding command</h3>
+                  <p id="role-summary"></p>
+                </header>
+                <dl class="dash-role-metrics" id="role-metrics"></dl>
+                <ol class="dash-task-list" id="role-tasks"></ol>
+              </article>
+
+              <aside class="dash-card">
+                <div class="dash-next-action">
+                  <span>Next action</span>
+                  <strong id="next-title"></strong>
+                  <p id="next-detail"></p>
+                  <a class="btn btn-primary btn-sm" href="#/live">Open live desk</a>
+                </div>
+                <div class="dash-boundary">
+                  <h4>Privacy boundary</h4>
+                  <ul id="role-boundary"></ul>
+                </div>
+              </aside>
+            </div>
+          </section>
+
+          <section class="dash-ledger-mock" aria-labelledby="dash-ledger-title">
+            <div class="dash-ledger-head">
+              <div>
+                <h3 id="dash-ledger-title">Role ledger</h3>
+                <p>Example files and checkpoints redrawn as dashboard rows.</p>
+              </div>
+              <a class="btn btn-sm" href="#/receipts">Check receipts</a>
+            </div>
+            <div class="dash-table-wrap">
+              <table class="dash-table">
+                <thead><tr><th>Invoice</th><th>State</th><th>Next checkpoint</th></tr></thead>
+                <tbody id="ledger-rows"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
     </section>
 
     <!-- ============================== RECEIPTS ============================== -->

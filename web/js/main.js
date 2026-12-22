@@ -1,6 +1,7 @@
 import { $, $$ } from './dom.js';
 import { MARK, STEP_ART, icon, ENGRAVING, HANDOFF, ARCHIVE } from './art.js';
 import { initDemo } from './demo.js';
+import { initDashboard } from './dashboard.js';
 import { initReceipts } from './receipts.js';
 import { loadAdapter } from './evidence.js';
 import { createWallet, mountWalletButton } from './wallet.js';
@@ -24,6 +25,7 @@ const wallet = createWallet({
 });
 const receipts = initReceipts(wallet);
 initDemo({ onRecords: (records) => receipts.setRecords(records) });
+initDashboard();
 mountWalletButton(wallet, {
   button: $('#wallet-btn'),
   label: $('#wallet-label'),
@@ -38,6 +40,7 @@ wallet.restore();
 
 const TITLES = {
   demo: 'BlindFill: early cash for invoices, at the lowest sealed fee',
+  dashboard: 'Dashboard mockup | BlindFill',
   receipts: 'Receipts | BlindFill',
   live: 'Live desk | BlindFill',
 };
@@ -45,6 +48,7 @@ let current = null;
 
 function resolveRoute() {
   const { hash } = location;
+  if (/^#\/dashboard(?:\/|$)/.test(hash)) return 'dashboard';
   if (/^#\/receipts(?:\/|$)/.test(hash)) return 'receipts';
   if (/^#\/live(?:\/|$)/.test(hash)) return 'live';
   if (hash === '' || hash === '#' || hash.startsWith('#/')) return 'demo';
