@@ -317,7 +317,10 @@ export function initDesk(root, wallet, load = loadAdapter) {
       if (!current()) return;
       content.replaceChildren();
       if (!address) {
-        content.append(panel('Connect a wallet to act onchain',
+        if (!id && selectedRole !== 'supplier') {
+          content.append(roleView(selectedRole));
+        }
+        content.append(panel(selectedRole === 'supplier' ? 'Supplier desk · Connect a wallet to submit an invoice' : 'Connect a wallet to sign transactions',
           h('p', {}, 'Use a BSC testnet wallet with tBNB for gas (', h('a', { href: FAUCET, target: '_blank', rel: 'noopener noreferrer', text: 'get some free ↗' }), '). Choose your role above — Supplier submits invoices, Customer confirms or repays, Lender posts sealed fees, Auditor decrypts granted invoices.'),
           h('ol', {},
             h('li', {}, '1. Connect your wallet and claim cUSDCMock test tokens in Dashboard if you are quoting or repaying.'),
