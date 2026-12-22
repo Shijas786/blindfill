@@ -124,7 +124,22 @@ export function initDesk(root, wallet, load = loadAdapter) {
         if (result.invoiceId) location.hash = `#/live/${result.invoiceId}`;
         else await showLive(id);
       } catch (error) {
-        onStatus(chain.errorMessage(error));
+        if (current() && chain.canRenewAccess?.(error)) {
+          message.replaceChildren('MetaMask needs permission to use this account on BSC testnet. ',
+            button('Renew wallet access', async () => {
+              if (!current() || busy) return;
+              busy = true;
+              onStatus('Approve account access in MetaMask. No transaction will be sent.');
+              try {
+                await chain.renewAccess(current);
+                onStatus('Access renewed. Review your details and try the action again.');
+              } catch (e) {
+                onStatus(chain.errorMessage(e));
+              } finally {
+                busy = false;
+              }
+            }));
+        } else onStatus(chain.errorMessage(error));
       } finally {
         busy = false;
         controls.forEach((node) => { node.disabled = false; });

@@ -218,6 +218,27 @@ test('a stale rejection cannot disable controls or replace feedback on the next 
   assert.equal(find(root, 'Refresh').disabled, false);
 });
 
+test('renewing wallet access preserves the desk and leaves retry to the user', async () => {
+  let attempts = 0;
+  let renewals = 0;
+  const { root, desk } = setup({
+    publishDecision: async () => { attempts++; throw new Error('could not coalesce error'); },
+    canRenewAccess: () => true,
+    renewAccess: async current => { assert.ok(current()); renewals++; },
+  });
+  await desk.showLive('8');
+  const submit = find(root, 'Publish signed decision');
+  submit.click();
+  await tick();
+  assert.doesNotMatch(root.textContent, /coalesce/);
+  find(root, 'Renew wallet access').click();
+  await tick();
+  assert.match(root.textContent, /Access renewed/);
+  assert.equal(renewals, 1);
+  assert.equal(attempts, 1);
+  assert.equal(find(root, 'Publish signed decision'), submit);
+});
+
 test('one-wallet copy is scoped to this invoice, tab and account, and never to independent customers', async (t) => {
   t.mock.method(globalThis, 'FormData', function () {
     return Object.entries({ panel: '0', amount: '25000', maxFee: '650', number: 'INV-830', supplierName: 'Test supplier' });

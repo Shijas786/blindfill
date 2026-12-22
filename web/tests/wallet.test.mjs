@@ -60,11 +60,12 @@ function fakeChain(kit) {
   return chain;
 }
 
-function setup({ projectId = 'test-project', kit = fakeKit(), injected } = {}) {
+function setup({ projectId = 'test-project', kit = fakeKit(), injected, storage } = {}) {
   const chain = fakeChain(kit);
   const loads = { modal: 0, chain: 0, created: [] };
   const wallet = createWallet({
     projectId,
+    storage,
     loadChain: async () => { loads.chain++; return chain; },
     loadModal: async () => {
       loads.modal++;
@@ -78,6 +79,120 @@ function setup({ projectId = 'test-project', kit = fakeKit(), injected } = {}) {
 test('shortAddress keeps the head and tail', () => {
   assert.equal(shortAddress(A), '0x1111\u20261111');
   assert.equal(shortAddress(null), '');
+});
+
+test('ethers RPC errors explain how to recover without showing raw payloads', async () => {
+  const { errorMessage } = await import('../chain.js');
+  const wrapped = code => ({ shortMessage: 'could not coalesce error', info: { error: { data: { originalError: { code } } } } });
+  assert.match(errorMessage(wrapped('4100')), /reconnect on BSC testnet/);
+  assert.match(errorMessage(wrapped(4001)), /rejected/);
+  assert.match(errorMessage(wrapped(-32002)), /already open/);
+  assert.match(errorMessage(wrapped(-32603)), /Check the activity/);
+  assert.match(errorMessage('could not coalesce error'), /Check the activity/);
+  const { wallet, kit } = setup();
+  kit.ready = async () => { throw wrapped(4100); };
+  await wallet.connect();
+  assert.match(wallet.state.message, /reconnect on BSC testnet/);
+});
+
+test('a MetaMask 4100 survives ethers wrapping and renewal never resends a transaction', async (t) => {
+  const chain = await import('../chain.js');
+  t.after(() => chain.disconnectWallet());
+  const provider = liveWallet([A], {
+    eth_sendTransaction() { throw Object.assign(new Error('Unauthorized'), { code: 4100 }); },
+  });
+  provider.isMetaMask = true;
+  const request = provider.request;
+  let renewals = 0;
+  provider.request = async args => {
+    if (args.method !== 'wallet_requestPermissions') return request(args);
+    assert.deepEqual(args.params, [{ eth_accounts: {} }]);
+    renewals++;
+    return [];
+  };
+  await chain.connectWallet(provider, { requestAccounts: false, address: A });
+  await assert.rejects(chain.authorize(), e => chain.canRenewAccess(e) && /reconnect/.test(e.message));
+  await assert.rejects(chain.renewAccess(() => false), /view changed/);
+  assert.equal(renewals, 0);
+  await chain.renewAccess(() => true);
+  assert.equal(renewals, 1);
+  assert.equal(provider.counts.eth_sendTransaction, 1);
+});
+
+function tab() {
+  const store = new Map();
+  return () => ({ setItem: store.set.bind(store), getItem: store.get.bind(store), removeItem: store.delete.bind(store) });
+}
+
+test('reload restores a Reown session without opening the modal, but not after Disconnect', async () => {
+  const storage = tab();
+  const reload = (chainId = 97) => setup({ storage, kit: fakeKit({ address: A, chainId }) });
+  const first = reload();
+  await first.wallet.restore();
+  assert.equal(first.loads.modal, 0);
+  await first.wallet.connect();
+  const offNetwork = reload(56);
+  await offNetwork.wallet.restore();
+  assert.equal(offNetwork.kit.switches, 0);
+  assert.equal(offNetwork.chain.calls.length, 0);
+  const second = reload();
+  assert.equal(await second.wallet.restore(), A);
+  assert.equal(second.kit.opens, 0);
+  assert.deepEqual(second.chain.calls[0].opts, { requestAccounts: false, address: A, switchNetwork: false });
+  second.kit.disconnect = async () => { throw new Error('failed'); };
+  await second.wallet.disconnect();
+  const third = reload();
+  await third.wallet.restore();
+  assert.equal(third.loads.modal, 0);
+  assert.equal(third.wallet.state.address, null);
+});
+
+test('Connect repairs an off-network restore even when Reown already reports chain 97', async t => {
+  const chain = await import('../chain.js');
+  t.after(() => chain.disconnectWallet());
+  const kit = fakeKit({ address: A });
+  const provider = kit.provider = liveWallet([A]);
+  const request = provider.request;
+  provider.request = async args => {
+    if (args.method !== 'wallet_switchEthereumChain') return request(args);
+    provider.methods.push(args.method);
+    provider.chainId = args.params[0].chainId;
+    provider.emit('chainChanged', provider.chainId);
+    return null;
+  };
+  const storage = tab();
+  const reload = () => createWallet({
+    projectId: 'test', loadChain: async () => ({ ...chain, onWalletChange: undefined }), storage,
+    loadModal: async () => ({ createModal: () => kit, network: { id: 97 } }),
+  });
+  assert.equal(await reload().connect(), A);
+  chain.disconnectWallet();
+  provider.chainId = '0x1';
+  const wallet = reload();
+  assert.equal(await wallet.restore(), null);
+  assert.equal(provider.chainId, '0x1');
+  assert.equal(await wallet.connect(), A);
+  assert.equal(provider.chainId, '0x61');
+  assert.equal(provider.methods.filter(m => m === 'wallet_switchEthereumChain').length, 1);
+  assert.ok(!provider.methods.includes('eth_requestAccounts'));
+});
+
+test('an injected wallet restores only with a valid grant and BSC testnet', async t => {
+  const chain = await import('../chain.js');
+  t.after(() => chain.disconnectWallet());
+  const provider = liveWallet([A]);
+  const storage = tab();
+  const reload = () => createWallet({ storage, loadChain: async () => chain, injected: () => provider });
+  assert.equal(await reload().connect(), A);
+  for (const [accounts, chainId, result] of [[[A], '0x1', null], [[], '0x61', null], [[A], '0x61', A]]) {
+    chain.disconnectWallet();
+    provider.methods.length = 0;
+    provider.chainId = chainId;
+    provider.accounts = accounts;
+    assert.equal(await reload().restore(), result);
+    assert.equal(chain.connectedAddress(), result);
+    assert.ok(provider.methods.every(m => ['eth_accounts', 'eth_chainId'].includes(m)));
+  }
 });
 
 test('nothing loads until connect is pressed', async () => {
@@ -102,7 +217,7 @@ test('connect opens the modal once and binds with eth_accounts', async () => {
   assert.deepEqual(loads.created, ['test-project']);
   assert.equal(chain.calls.length, 1);
   assert.equal(chain.calls[0].provider, kit.provider);
-  assert.deepEqual(chain.calls[0].opts, { requestAccounts: false, address: A });
+  assert.deepEqual(chain.calls[0].opts, { requestAccounts: false, address: A, switchNetwork: true });
   assert.equal(wallet.state.status, 'connected');
   assert.equal(wallet.state.address, A);
 });
@@ -162,7 +277,7 @@ test('a restored Reown session binds on click without opening the modal', async 
   const { wallet, chain } = setup({ kit });
   assert.equal(await wallet.connect(), A);
   assert.equal(kit.opens, 0);
-  assert.deepEqual(chain.calls[0].opts, { requestAccounts: false, address: A });
+  assert.deepEqual(chain.calls[0].opts, { requestAccounts: false, address: A, switchNetwork: true });
 });
 
 test('a restored session on another chain is switched to 97 first', async () => {

@@ -17,7 +17,10 @@ import {
 import { ZamaSDK, bscTestnet } from '@zama-fhe/sdk'
 import { createConfig } from '@zama-fhe/sdk/ethers'
 import evidence from './evidence.json' with { type: 'json' }
-import { StaleViewError, StaleWalletError, accountsMatch, ensureBscTestnet, guardProvider, safePredicate } from './js/network.js'
+import {
+  StaleViewError, StaleWalletError, accountsMatch, ensureBscTestnet, guardProvider, safePredicate,
+  isUnauthorized, requestAccountAccess, walletErrorMessage, walletErrors,
+} from './js/network.js'
 
 export const CHAIN_ID = 97
 /** Public read endpoints in order of preference; reads move to the next one when an endpoint fails. */
@@ -338,16 +341,14 @@ const STALE_CODES = new Set(['STALE_WALLET', 'STALE_VIEW'])
  * wallet request.
  */
 function staleCause(error) {
-  for (let e = error; e; e = e.cause) {
-    for (const x of [e, e.error, e.info?.error]) if (STALE_CODES.has(x?.code)) return x
-  }
+  for (const e of walletErrors(error)) if (STALE_CODES.has(e.code)) return e
   return null
 }
 
 export function errorMessage(error) {
   const stale = staleCause(error)
   if (stale) return stale.message || new StaleWalletError().message
-  for (let e = error; e; e = e.cause) {
+  for (const e of walletErrors(error)) {
     const data = e.data ?? e.info?.error?.data ?? e.error?.data
     if (typeof data === 'string' && data.length >= 10) {
       for (const iface of [blindFillInterface, cusdcInterface]) {
@@ -358,8 +359,9 @@ export function errorMessage(error) {
       }
     }
     if (e.revert?.name) return FRIENDLY[e.revert.name] ?? e.revert.name
-    if (e.code === 'ACTION_REJECTED' || e.code === 4001) return 'Request rejected in the wallet.'
   }
+  const walletMessage = walletErrorMessage(error)
+  if (walletMessage) return walletMessage
   const text = String(error?.shortMessage || error?.reason || error?.message || 'Request failed')
   return text.slice(0, 240)
 }
@@ -649,7 +651,7 @@ function watch(ethereum, bind) {
  * `address` pins the account to sign with; it must be one of the provider's accounts. Any previous
  * session is dropped first, so a failed or superseded bind never leaves an old signer behind.
  */
-export async function connectWallet(ethereum = globalThis.window?.ethereum, { requestAccounts = true, address } = {}) {
+export async function connectWallet(ethereum = globalThis.window?.ethereum, { requestAccounts = true, switchNetwork = requestAccounts, address } = {}) {
   if (!ethereum) throw new Error('No injected wallet found.')
   const generation = ++session.generation
   dropSession()
@@ -674,7 +676,10 @@ export async function connectWallet(ethereum = globalThis.window?.ethereum, { re
     }
     selected = getAddress(selected)
     bind.selected = selected
-    await ensureBscTestnet(ethereum, { rpcUrl: RPC_URLS[0], explorerUrl: EXPLORER })
+    if (switchNetwork) await ensureBscTestnet(ethereum, { rpcUrl: RPC_URLS[0], explorerUrl: EXPLORER })
+    else if (Number(await ethereum.request({ method: 'eth_chainId' })) !== CHAIN_ID) {
+      throw new Error('Switch your wallet to BSC testnet (97), then reconnect.')
+    }
     checkpoint()
     const guarded = guardProvider(ethereum, {
       address: selected,
@@ -728,6 +733,19 @@ export function connectedAddress() {
   return session.active?.address ?? null
 }
 
+export function canRenewAccess(error) {
+  return Boolean(session.active?.ethereum.isMetaMask && isUnauthorized(error))
+}
+
+/** Renew only account access. The user must initiate a new transaction separately. */
+export async function renewAccess(viewCurrent) {
+  const s = requireSession()
+  await assertLive(s)
+  if (!viewCurrent()) throw new StaleViewError()
+  await requestAccountAccess(s.ethereum)
+  await assertLive(s)
+}
+
 export function contracts(runner) {
   const d = requireDeployment()
   return {
@@ -778,6 +796,7 @@ export async function send(promise, onStatus) {
     // Callers tell a refused stale request apart from a real failure by its code.
     const stale = staleCause(error)
     if (stale) out.code = stale.code
+    else if (!tx && isUnauthorized(error)) out.code = 4100
     throw out
   }
 }

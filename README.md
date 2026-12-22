@@ -121,7 +121,7 @@ npm run dev
 
 [BlindFill on Sourcify](https://repo.sourcify.dev/97/0xE503eE5706e19095FaA03E713637Aa7F701760eA/) · [DemoDesk](https://repo.sourcify.dev/97/0x138645EF4E898A3894115a4feA47cE079D4608Ca/) · [Official cUSDCMock](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) · [Deployment and all receipts](web/evidence.json)
 
-Current results: 32 Foundry tests (28 for BlindFill, 4 for DemoDesk) and 130 Node tests covering the wallet, proof checks, the demo server, rate limits and the UI.
+Current results: 32 Foundry tests (28 for BlindFill, 4 for DemoDesk) and 139 Node tests covering the wallet, proof checks, the demo server, rate limits and the UI.
 
 See the [web guide](web/README.md) for one-wallet and independent-wallet instructions. Public reads use multiple RPC endpoints. Override the command-line RPC with `BSC_TESTNET_RPC`.
 

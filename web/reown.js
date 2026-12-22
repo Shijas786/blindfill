@@ -1,11 +1,11 @@
-// Reown AppKit setup, loaded only when someone presses Connect wallet.
+// Reown AppKit setup, loaded on Connect or to restore a previous connection.
 import { createAppKit } from '@reown/appkit'
 import { EthersAdapter } from '@reown/appkit-adapter-ethers'
 import { bscTestnet } from '@reown/appkit/networks'
-import { OptionsController } from '@reown/appkit-controllers'
+import { CoreHelperUtil, OptionsController } from '@reown/appkit-controllers'
 // The npm implementation, not Node's builtin or Vite's browser-external stub.
 import { Buffer } from 'buffer/index.js'
-import { CHAIN_ID, ensureBscTestnet as ensureChain } from './js/network.js'
+import { CHAIN_ID, ensureBscTestnet as ensureChain, isUnauthorized } from './js/network.js'
 
 export const network = bscTestnet
 
@@ -22,12 +22,48 @@ const PREFLIGHT_TYPES = new Set(['INJECTED', 'ANNOUNCED'])
  * injected or EIP-6963 wallet first; WalletConnect and other connectors go straight to the stock path.
  */
 export class BscTestnetEthersAdapter extends EthersAdapter {
+  // AppKit 1.8 calls eth_requestAccounts during both reads, even on reload.
+  async syncConnection(params) {
+    const connector = this.connectors.find(c => c.id === params.id)
+    if (!PREFLIGHT_TYPES.has(connector?.type)) return super.syncConnection(params)
+    const { id, type, provider } = connector
+    const [account] = await provider.request({ method: 'eth_accounts' })
+    if (!account) return undefined
+    const chainId = Number(await provider.request({ method: 'eth_chainId' }))
+    this.listenProviderEvents(id, provider)
+    return { address: this.toChecksummedAddress(account), chainId, provider, type, id }
+  }
+
+  async getAccounts(params) {
+    const connector = this.connectors.find(c => c.id === params.id)
+    if (!PREFLIGHT_TYPES.has(connector?.type)) return super.getAccounts(params)
+    const accounts = await connector.provider.request({ method: 'eth_accounts' })
+    const chainId = Number(await connector.provider.request({ method: 'eth_chainId' }))
+    return {
+      accounts: accounts.map(address => CoreHelperUtil.createAccount({
+        caipAddress: `eip155:${chainId}:${address}`, type: 'eoa',
+      })),
+    }
+  }
+
   async connect(params) {
     const connector = this.connectors.find((c) => String(c.id).toLowerCase() === String(params?.id).toLowerCase())
     const provider = connector?.provider
     if (Number(params?.chainId) === CHAIN_ID && PREFLIGHT_TYPES.has(connector?.type) && provider?.request) {
-      await provider.request({ method: 'eth_requestAccounts' })
-      await ensureBscTestnet(provider)
+      // MetaMask scopes permissions to the networks present at account approval.
+      // Add the chain first; the stock connect requests accounts on the target chain.
+      if (provider.isMetaMask) {
+        try {
+          await ensureBscTestnet(provider)
+        } catch (error) {
+          if (!isUnauthorized(error)) throw error
+          await provider.request({ method: 'eth_requestAccounts' })
+          await ensureBscTestnet(provider)
+        }
+      } else {
+        await provider.request({ method: 'eth_requestAccounts' })
+        await ensureBscTestnet(provider)
+      }
     }
     return super.connect(params)
   }

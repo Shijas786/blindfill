@@ -78,6 +78,50 @@ test('a wallet already on 97 is not asked to switch or add during preflight', as
   assert.deepEqual(wallet.calls, ['eth_chainId']);
 });
 
+test('restoring injected accounts never asks for access or switches chains, even when locked', async () => {
+  const provider = fakeWallet({ chainId: 97 });
+  const id = 'io.metamask';
+  const adapter = adapterWith({ id, type: 'ANNOUNCED', provider });
+  assert.equal((await adapter.syncConnection({ id })).address, A);
+  assert.equal((await adapter.getAccounts({ id })).accounts[0].address, A);
+  assert.ok(provider.calls.every(m => ['eth_accounts', 'eth_chainId'].includes(m)));
+  provider.request = async ({ method }) => { assert.equal(method, 'eth_accounts'); return []; };
+  assert.equal(await adapter.syncConnection({ id }), undefined);
+});
+
+test('MetaMask grants the first account on chain 97, not before the network exists', async () => {
+  const wallet = fakeWallet({ addSwitches: true });
+  wallet.isMetaMask = true;
+  const request = wallet.request;
+  wallet.request = async (args) => {
+    if (args.method === 'eth_accounts') return [];
+    if (args.method === 'eth_requestAccounts') assert.equal(wallet.chainId, 97);
+    return request(args);
+  };
+  const adapter = adapterWith({ id: 'io.metamask', type: 'ANNOUNCED', provider: wallet });
+  assert.equal((await adapter.connect({ id: 'io.metamask', chainId: 97 })).address, A);
+  assert.equal(wallet.calls.filter(m => m === 'eth_requestAccounts').length, 1);
+});
+
+test('MetaMask refreshes a pre-existing grant only after adding and switching networks', async () => {
+  const wallet = fakeWallet();
+  wallet.isMetaMask = true;
+  const request = wallet.request;
+  let grants = 0;
+  wallet.request = async (args) => {
+    if (args.method === 'wallet_requestPermissions') {
+      assert.equal(wallet.chainId, 97);
+      assert.deepEqual(args.params, [{ eth_accounts: {} }]);
+      grants++;
+      return [];
+    }
+    return request(args);
+  };
+  await ensureBscTestnet(wallet);
+  await ensureBscTestnet(wallet);
+  assert.equal(grants, 1);
+});
+
 test('a known chain is switched to without adding', async () => {
   const wallet = fakeWallet({ known: [1, 97] });
   await ensureBscTestnet(wallet);

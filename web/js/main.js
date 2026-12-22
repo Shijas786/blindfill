@@ -34,6 +34,8 @@ mountWalletButton(wallet, {
   },
 });
 
+wallet.restore();
+
 const TITLES = {
   demo: 'BlindFill: early cash for invoices, at the lowest sealed fee',
   receipts: 'Receipts | BlindFill',
