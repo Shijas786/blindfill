@@ -8,6 +8,10 @@ import { getDeployment, getEvidence } from '../chain.js';
 
 class FakeNode {
   parentNode = null;
+  remove() {
+    if (this.parentNode) this.parentNode.childNodes = this.parentNode.childNodes.filter((n) => n !== this);
+    this.parentNode = null;
+  }
   get isConnected() {
     let n = this;
     while (n.parentNode) n = n.parentNode;
@@ -129,6 +133,22 @@ function setup(adapter) {
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const find = (root, text) => root.querySelectorAll('button').find((b) => b.textContent === text);
+
+test('the public desk shows a pending lookup until the requested record arrives', async () => {
+  let resolve;
+  const { root, desk, wallet } = setup({ readInvoice: () => new Promise((done) => { resolve = done; }) });
+  wallet.state.address = null;
+  await desk.showLive();
+  assert.match(root.textContent, /#2 · Tenfold claim/);
+  const load = desk.showLive('1');
+  await tick();
+  assert.match(root.textContent, /Reading the public record/);
+  resolve({ ...v, role: 'observer', stage: 'Repaid' });
+  await load;
+  assert.doesNotMatch(root.textContent, /Reading the public record/);
+  assert.match(root.textContent, /Invoice #1 · Repaid/);
+  assert.equal(find(root, 'Decrypt my fields'), undefined);
+});
 
 test('receipts link every step and recover from an unavailable verifier', async (t) => {
   const { root, wallet } = setup();

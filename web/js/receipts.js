@@ -2,9 +2,7 @@ import evidence from '../evidence.json' with { type: 'json' };
 import { $, h } from './dom.js';
 import { loadAdapter, normalizeDeployment, normalizeRecord, normalizeVerification, withTimeout } from './evidence.js';
 import { addrLink, fact, txLink, verdictNodes } from './links.js';
-import { initDesk } from './desk.js';
-
-const names = { honest: 'Matching invoice', inflated: 'Tenfold claim', repledged: 'Second pledge' };
+import { exampleNames, initDesk } from './desk.js';
 
 function demoFigures(record) {
   const fields = [['Invoice claim', 'claimed'], ['Customer books', 'books']];
@@ -46,7 +44,7 @@ function receipt(record, checks, load) {
   };
   checks.push(verify.onclick);
   return h('article', { class: 'desk-panel' },
-    h('h2', { text: `#${r.invoiceId} · ${names[r.flow] ?? 'Invoice'}` }),
+    h('h2', { text: `#${r.invoiceId} · ${exampleNames[r.flow] ?? 'Invoice'}` }),
     h('strong', { text: r.winner ? `Funded by lender ${r.winner} · Repaid` : 'Refused' }),
     demoFigures(record),
     h('dl', {}, fact('Supplier', addrLink(r.supplier)), fact('Customer', addrLink(r.customer)),

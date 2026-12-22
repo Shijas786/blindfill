@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { AbiCoder, Interface, ZeroAddress, ZeroHash, getAddress, id as hashText, keccak256, toBeHex, zeroPadValue } from 'ethers';
-import { BLINDFILL_ABI, KMS_VERIFIER, getDeployment, getEvidence, readInvoice, verifyEvidence } from '../chain.js';
+import { BLINDFILL_ABI, KMS_VERIFIER, getDeployment, getEvidence, readInvoice, verifyEvidence, viewEntries } from '../chain.js';
 import { normalizeVerification } from '../js/evidence.js';
 
 const deployment = getDeployment();
@@ -15,6 +15,26 @@ const kms = new Interface(['function verifyDecryptionEIP712KMSSignatures(bytes32
 const coder = AbiCoder.defaultAbiCoder();
 const RESULT = hashText('winner-slot-handle');
 const PROOF = '0xbeef';
+
+test('auditor grants add private fields to customer and lender views without duplicate keys', () => {
+  const supplier = getAddress('0x0000000000000000000000000000000000000001');
+  const customer = getAddress('0x0000000000000000000000000000000000000002');
+  const lender = getAddress('0x0000000000000000000000000000000000000003');
+  const observer = getAddress('0x0000000000000000000000000000000000000004');
+  const v = {
+    supplier, customer, lenders: [lender], winner: 2, check: hashText('decision'), reason: hashText('reason'),
+    amount: hashText('amount'), fee: hashText('fee'), advance: hashText('advance'),
+    quote: { fee: hashText('my-fee'), funded: hashText('escrowed'), refund: hashText('returned') },
+  };
+  const keys = (view) => view.map(([key]) => key);
+  assert.deepEqual(keys(viewEntries(v, { address: customer, slot: 0, accepted: false, auditor: true })), ['reason', 'amount', 'fee', 'advance']);
+  const lenderEntries = viewEntries(v, { address: lender, slot: 1, accepted: false, auditor: true });
+  assert.deepEqual(keys(lenderEntries), ['amount', 'myFee', 'escrowed', 'returned', 'fee', 'advance']);
+  assert.equal(lenderEntries.find(([key]) => key === 'amount')[1], v.amount);
+  assert.equal(lenderEntries.find(([key]) => key === 'advance')[1], v.advance);
+  assert.deepEqual(keys(viewEntries(v, { address: customer, slot: 0, accepted: false, auditor: false })), ['reason']);
+  assert.deepEqual(keys(viewEntries(v, { address: observer, slot: 0, accepted: false, auditor: true })), ['amount', 'fee', 'advance']);
+});
 
 /** Runtime code of the local build with the token immutables filled in, as deployed. */
 function runtimeCode() {

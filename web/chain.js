@@ -1013,6 +1013,35 @@ export async function decryptHandles(sdk, contractAddress, entries) {
   return Object.fromEntries(live.map(([key, handle]) => [key, BigInt(clear[handle])]))
 }
 
+export function viewEntries(v, { address, slot, accepted, auditor }) {
+  const supplier = sameAddress(v.supplier, address)
+  const decided = v.check !== ZeroHash
+  let entries
+  if (supplier) {
+    const won = Number(v.winner) > 0
+    return [['amount', v.amount], ['limit', v.limit], ['reason', decided && v.reason], ['fee', won && v.fee], ['advance', won && v.advance]]
+  } else if (sameAddress(v.customer, address)) {
+    entries = [['reason', decided && v.reason]]
+  } else if (slot) {
+    const q = v.quote ?? {}
+    entries = [['amount', accepted && v.amount], ['myFee', q.fee], ['escrowed', q.funded], ['returned', q.refund], ['advance', Number(v.winner) === slot && v.advance]]
+  } else {
+    entries = []
+  }
+  if (auditor && !supplier) {
+    for (const [key, handle] of [['amount', v.amount], ['fee', v.fee], ['advance', v.advance]]) {
+      const index = entries.findIndex(([entryKey]) => entryKey === key)
+      if (index < 0) {
+        const advanceIndex = key === 'fee' ? entries.findIndex(([entryKey]) => entryKey === 'advance') : -1
+        entries.splice(advanceIndex < 0 ? entries.length : advanceIndex, 0, [key, handle])
+      } else if (!entries[index][1]) {
+        entries[index] = [key, handle]
+      }
+    }
+  }
+  return entries
+}
+
 /** What the connected wallet alone may read on one invoice, in token units. */
 export async function readMyView(id) {
   const s = requireSession()
@@ -1020,24 +1049,19 @@ export async function readMyView(id) {
   const v = await fill.invoice(BigInt(id))
   const won = Number(v.winner) > 0
   const slot = v.lenders.findIndex((a) => sameAddress(a, s.address)) + 1
-  const decided = v.check !== ZeroHash
   let role = 'observer'
-  let entries = []
   if (sameAddress(v.supplier, s.address)) {
     role = 'supplier'
-    entries = [['amount', v.amount], ['limit', v.limit], ['reason', decided && v.reason], ['fee', won && v.fee], ['advance', won && v.advance]]
   } else if (sameAddress(v.customer, s.address)) {
     role = 'customer'
-    entries = [['reason', decided && v.reason]]
   } else if (slot) {
     role = 'lender'
-    const q = await fill.quoteOf(BigInt(id), slot)
-    const accepted = !['Submitted', 'Checking', 'Refused'].includes(STAGES[Number(v.stage)]) && Number(v.quoteDeadline) > 0
-    entries = [['amount', accepted && v.amount], ['myFee', q.fee], ['escrowed', q.funded], ['returned', q.refund], ['advance', Number(v.winner) === slot && v.advance]]
-  } else if (won && (await fill.isAuditor(BigInt(id), s.address))) {
-    role = 'auditor'
-    entries = [['amount', v.amount], ['fee', v.fee], ['advance', v.advance]]
   }
+  const quote = role === 'lender' ? await fill.quoteOf(BigInt(id), slot) : undefined
+  const accepted = !['Submitted', 'Checking', 'Refused'].includes(STAGES[Number(v.stage)]) && Number(v.quoteDeadline) > 0
+  const auditor = won && !sameAddress(v.supplier, s.address) && await fill.isAuditor(BigInt(id), s.address)
+  if (role === 'observer' && auditor) role = 'auditor'
+  const entries = viewEntries({ ...v, quote }, { address: s.address, slot, accepted, auditor })
   const values = await privateRead(s, () => decryptHandles(s.sdk, d.blindFill, entries))
   return { role, ...values }
 }

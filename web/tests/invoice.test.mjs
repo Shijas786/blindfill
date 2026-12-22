@@ -22,6 +22,8 @@ test('matching is stable across punctuation and case but scoped to customer and 
 
 test('six-decimal accounting and format reject malformed user amounts', () => {
   for (const s of ['1,2', '1e3', '1.234', '-10', '0']) assert.equal(parseAmount(s).ok, false);
+  assert.deepEqual(parseAmount('0', { allowZero: true }), { ok: true, units: 0n, error: null });
+  for (const s of ['-1', '1e3']) assert.equal(parseAmount(s, { allowZero: true }).ok, false);
   assert.equal(parseAmount('25,000.10').units, 25000100000n);
   assert.equal(formatUsd(25000109999n), '$25,000.11');
   assert.equal(formatUsd(300367172n), '$300.37');

@@ -4,6 +4,8 @@ import { addrLink, fact, txLink } from './links.js';
 import { parseAmount } from './money.js';
 import evidence from '../evidence.json' with { type: 'json' };
 
+export const exampleNames = { honest: 'Matching invoice', inflated: 'Tenfold claim', repledged: 'Second pledge' };
+
 const panel = (title, ...children) => h('section', { class: 'desk-panel' }, h('h2', { text: title }), ...children);
 const row = (...children) => h('div', { class: 'desk-row' }, ...children);
 const note = (text) => h('p', { text });
@@ -11,8 +13,8 @@ const button = (text, onclick, primary = false) => h('button', { class: `desk-bt
 const field = (label, name, value = '', placeholder = '') =>
   h('label', {}, label, h('input', { name, value, placeholder, required: true, autocomplete: 'off', maxlength: 120 }));
 
-function units(value) {
-  const result = parseAmount(value);
+function units(value, options) {
+  const result = parseAmount(value, options);
   if (!result.ok) throw new Error(result.error);
   return result.units;
 }
@@ -154,7 +156,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
           field('Maximum fee · cUSDCMock', 'maxFee', '650')],
           async (data, opts) => {
             const amount = units(data.amount);
-            const maxFee = units(data.maxFee);
+            const maxFee = units(data.maxFee, { allowZero: true });
             if (maxFee >= amount) throw new Error('Use a fee below the invoice amount.');
             const custom = data.panel === 'custom';
             if (!custom && amount > 1000000n * chain.UNIT) throw new Error('Demo invoices are limited to 1,000,000 cUSDCMock.');
@@ -175,7 +177,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
             (data, opts) => chain.confirmInvoice(id, { ...data, amount: units(data.amount), demo: v.demoCustomer }, opts));
         case 'quote':
           return form('Encrypt fee & prefund', [note('Decrypt the amount first. Quoting locks the full amount until settlement or expiry.'), field('Fee · cUSDCMock', 'fee')],
-            (data, opts) => chain.quoteFee(id, units(data.fee), opts));
+            (data, opts) => chain.quoteFee(id, units(data.fee, { allowZero: true }), opts));
         case 'audit':
           return form('Grant permanent access', [note('The auditor can decrypt this invoice’s amount, winning fee and advance. This cannot be undone.'), field('Auditor wallet', 'auditor', '', '0x…')],
             (data, opts) => chain.addAuditor(id, data.auditor, opts));
@@ -220,10 +222,15 @@ export function initDesk(root, wallet, load = loadAdapter) {
         if (!id) content.append(panel('Inspect a recorded invoice',
           note('Look up a public invoice by ID or open an example. No signature needed.'),
           h('ol', {}, evidence.records.map(({ invoiceId, flow, winner }) => h('li', {},
-            h('a', { href: `#/live/${invoiceId}`, text: `#${invoiceId} · ${flow} →` }),
+            h('a', { href: `#/live/${invoiceId}`, text: `#${invoiceId} · ${exampleNames[flow]} →` }),
             note(winner ? 'Funded and repaid' : 'Refused'))))));
       }
-      if (id) await inspect();
+      if (id) {
+        const pending = panel(`Invoice #${id}`, note('Reading the public record from BSC testnet…'));
+        content.prepend(pending);
+        await inspect();
+        pending.remove();
+      }
       else if (address) content.append(create());
       if (!current() || !address) return;
       content.append(panel('Your test wallet', row(addrLink(address), button('Disconnect', () => wallet.disconnect())),
