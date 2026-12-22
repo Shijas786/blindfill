@@ -1,8 +1,9 @@
 // Wallet connection for the header and the live desk. One controller owns the Reown AppKit modal (or the
 // injected-wallet fallback) and binds whichever account it yields to the chain adapter.
-const CHAIN_ID = 97;
+import { CHAIN_ID, walletErrorMessage } from './network.js';
 const SETTLE_MS = 8000;
 const CLOSE_GRACE_MS = 400;
+const SESSION_KEY = 'blindfill:connected';
 
 const same = (a, b) => Boolean(a && b) && String(a).toLowerCase() === String(b).toLowerCase();
 
@@ -17,8 +18,10 @@ export function shortAddress(address) {
  * @param {() => Promise<{ createModal(projectId: string): object, network: object }>} [options.loadModal]
  * @param {() => object | undefined} [options.injected] the injected EIP-1193 provider, if any
  */
-export function createWallet({ projectId = '', loadChain, loadModal, injected = () => globalThis.window?.ethereum } = {}) {
+export function createWallet({ projectId = '', loadChain, loadModal, injected = () => globalThis.window?.ethereum,
+  storage = () => globalThis.window?.sessionStorage } = {}) {
   const id = typeof projectId === 'string' ? projectId.trim() : '';
+  const mode = id ? 'reown' : 'injected';
   const listeners = new Set();
   let state = { status: 'idle', address: null, message: '' };
   let chain = null;
@@ -40,12 +43,17 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
 
   function set(patch) {
     state = { ...state, ...patch };
+    if (state.status === 'connected' && state.address && !suppressed) {
+      try { storage()?.setItem(SESSION_KEY, mode); } catch {}
+    }
     for (const fn of listeners) {
       try { fn(state); } catch {}
     }
   }
 
   const describe = (error) => {
+    const walletMessage = walletErrorMessage(error);
+    if (walletMessage) return walletMessage;
     try {
       if (typeof chain?.errorMessage === 'function') return chain.errorMessage(error);
     } catch {}
@@ -258,10 +266,14 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
     });
   }
 
-  async function connectReown() {
+  async function connectReown(silent) {
     const { k, network } = await getKit();
     await k.ready?.();
     await settled(k);
+    if (silent) {
+      await enqueue(reconcile);
+      return state.address;
+    }
     if (!kitAccount(k).isConnected) {
       const connected = await openAndWait(k);
       if (!connected) {
@@ -274,35 +286,46 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
     return state.address;
   }
 
-  async function connectInjected() {
+  async function connectInjected(silent) {
     const ethereum = injected();
     if (!ethereum) {
       throw new Error('No browser wallet found, and WalletConnect is not configured in this build. Install or enable an EVM wallet.');
     }
     const c = await getChain();
-    const res = await enqueue(() => c.connectWallet(ethereum));
+    const res = await enqueue(() => c.connectWallet(ethereum, silent ? { requestAccounts: false } : undefined));
+    if (suppressed) {
+      unbind(c);
+      return null;
+    }
     set({ status: 'connected', address: res.address, message: '' });
     return res.address;
   }
 
-  function connect() {
+  function start(silent) {
     pending ??= (async () => {
       suppressed = false;
       closedByRoute = false;
       set({ status: 'connecting', message: '' });
       try {
-        const address = id ? await connectReown() : await connectInjected();
+        const address = id ? await connectReown(silent) : await connectInjected(silent);
         if (!address && state.status === 'connecting') set({ status: 'idle' });
         return address ?? null;
       } catch (error) {
         const live = chain?.connectedAddress?.() ?? null;
-        set({ status: live ? 'connected' : 'idle', address: live, message: describe(error) });
+        set({ status: live ? 'connected' : 'idle', address: live, message: silent ? '' : describe(error) });
         return null;
       }
     })().finally(() => {
       pending = null;
     });
     return pending;
+  }
+
+  function restore() {
+    if (suppressed || pending || state.address) return;
+    try {
+      if (storage()?.getItem(SESSION_KEY) === mode) return start(true);
+    } catch {}
   }
 
   /**
@@ -312,6 +335,7 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
   async function disconnect() {
     disconnecting = true;
     suppressed = true;
+    try { storage()?.removeItem(SESSION_KEY); } catch {}
     bound = null;
     set({ status: 'idle', address: null, message: '' });
     let message = '';
@@ -341,7 +365,8 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
   }
 
   return {
-    connect,
+    connect: () => start(false),
+    restore,
     disconnect,
     /** Closes the Reown modal if it is open; safe any time, including before the kit loads. */
     closeModal() {

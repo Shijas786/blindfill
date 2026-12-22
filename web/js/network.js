@@ -15,21 +15,38 @@ export function bscTestnetParams(rpcUrl, explorerUrl = EXPLORER_URL) {
   }
 }
 
-// Wallets and provider wrappers report "unknown chain" at different depths.
-export function isUnknownChain(error) {
+// Ethers and browser wallets nest the original RPC error at different depths.
+export function* walletErrors(error) {
   const seen = new Set()
   const stack = [error]
   while (stack.length) {
     const e = stack.pop()
     if (!e || typeof e !== 'object' || seen.has(e)) continue
     seen.add(e)
-    if (Number(e.code) === 4902) return true
-    stack.push(e.data?.originalError, e.data, e.error, e.cause, e.info?.error)
+    yield e
+    stack.push(e.originalError, e.data, e.error, e.cause, e.info?.error)
   }
-  return false
+}
+
+export const isUnknownChain = (error) => [...walletErrors(error)].some(e => Number(e.code) === 4902)
+export const isUnauthorized = (error) => [...walletErrors(error)].some(e => Number(e.code) === 4100)
+
+export function walletErrorMessage(error) {
+  const errors = [...walletErrors(error)]
+  if (errors.some(e => e.code === 'ACTION_REJECTED' || Number(e.code) === 4001)) return 'Request rejected in the wallet.'
+  if (isUnauthorized(error)) return 'Your wallet hasn’t allowed BlindFill to use this account on BSC testnet. Disconnect BlindFill in your wallet, then reconnect on BSC testnet (97).'
+  if (errors.some(e => Number(e.code) === -32002)) return 'A wallet request is already open. Check your wallet to finish it.'
+  if (errors.some(e => e.code === 'INSUFFICIENT_FUNDS' || /insufficient funds/i.test(e.message))) return 'Not enough tBNB for gas. Get free test BNB and try again.'
+  if ((typeof error === 'string' && /could not coalesce/i.test(error)) ||
+      errors.some(e => [e.message, e.shortMessage, e.reason].some(s => /could not coalesce/i.test(s)))) {
+    return 'The wallet could not complete the request. Check the activity in your wallet before trying again.'
+  }
 }
 
 const chainOf = async (provider) => Number(await provider.request({ method: 'eth_chainId' }))
+
+export const requestAccountAccess = (provider) =>
+  provider.request({ method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] })
 
 /**
  * Puts an EIP-1193 provider on BSC testnet (97): switch, and on an unknown-chain error (4902 at any
@@ -39,15 +56,22 @@ export async function ensureBscTestnet(provider, { rpcUrl, explorerUrl } = {}) {
   if (!rpcUrl) throw new Error('ensureBscTestnet needs the BSC testnet RPC URL.')
   if ((await chainOf(provider)) === CHAIN_ID) return
   const switchChain = () => provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: CHAIN_HEX }] })
+  let added = false
   try {
     await switchChain()
   } catch (error) {
     if (!isUnknownChain(error)) throw error
     await provider.request({ method: 'wallet_addEthereumChain', params: [bscTestnetParams(rpcUrl, explorerUrl)] })
+    added = true
     // Some wallets add the network without switching to it.
     if ((await chainOf(provider)) !== CHAIN_ID) await switchChain()
   }
   if ((await chainOf(provider)) !== CHAIN_ID) throw new Error('Switch the wallet to BSC testnet (97).')
+  // MetaMask can still expose accounts authorized before the network existed, but reject sends.
+  if (added && provider.isMetaMask && (await provider.request({ method: 'eth_accounts' })).length) {
+    await requestAccountAccess(provider)
+    if ((await chainOf(provider)) !== CHAIN_ID) throw new Error('Switch the wallet to BSC testnet (97).')
+  }
 }
 
 const lower = (a) => (typeof a === 'string' ? a.toLowerCase() : null)
