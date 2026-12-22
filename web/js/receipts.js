@@ -43,7 +43,7 @@ function receipt(record, checks, load) {
     return pending;
   };
   checks.push(verify.onclick);
-  return h('article', { class: 'desk-panel' },
+  return h('article', { class: 'desk-panel ev-card', 'data-verdict': r.winner ? 'funded' : 'refused' },
     h('h2', { text: `#${r.invoiceId} · ${exampleNames[r.flow] ?? 'Invoice'}` }),
     h('strong', { text: r.winner ? `Funded by lender ${r.winner} · Repaid` : 'Refused' }),
     demoFigures(record),

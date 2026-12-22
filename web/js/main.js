@@ -1,15 +1,21 @@
 import { $, $$ } from './dom.js';
-import { MARK, STEP_ART, icon, ENGRAVING } from './art.js';
+import { MARK, STEP_ART, icon, ENGRAVING, COURIER, ARCHIVE } from './art.js';
 import { initDemo } from './demo.js';
 import { initReceipts } from './receipts.js';
 import { loadAdapter } from './evidence.js';
 import { createWallet, mountWalletButton } from './wallet.js';
+import geistLicense from '../fonts/OFL.txt?url';
+import frauncesLicense from '../fonts/Fraunces-OFL.txt?url';
 
+$('#geist-license').href = geistLicense;
+$('#fraunces-license').href = frauncesLicense;
 for (const slot of $$('[data-mark]')) slot.innerHTML = MARK;
+for (const slot of $$('[data-courier]')) slot.innerHTML = COURIER;
 for (const slot of $$('[data-step-art]')) slot.innerHTML = STEP_ART[slot.dataset.stepArt];
 
 for (const slot of $$('[data-icon]')) slot.innerHTML = icon(slot.dataset.icon);
 $('#engraving').innerHTML = ENGRAVING;
+$('#archive-art').innerHTML = ARCHIVE;
 
 const wallet = createWallet({
   projectId: import.meta.env.VITE_REOWN_PROJECT_ID ?? '',

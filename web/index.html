@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BlindFill: early cash for invoices, at the lowest sealed fee</title>
   <meta name="description" content="Suppliers get invoice cash early from the lender with the lowest sealed fee. The same invoice cannot be funded twice at once within BlindFill. Built with Zama FHE on BSC testnet.">
-  <meta name="theme-color" content="#fafafa">
+  <meta name="theme-color" content="#f3edf7">
   <link rel="canonical" href="https://blindfill-invoices.vercel.app/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="BlindFill">
@@ -30,7 +30,7 @@
     <div class="masthead-in">
       <a class="brand" href="#/demo" aria-label="BlindFill home">
         <span data-mark></span>
-        <span class="wordmark" aria-hidden="true">Blind<span class="slit"></span><span class="fill">Fill</span></span>
+        <span class="wordmark" aria-hidden="true">Blind<span class="fill">Fill</span></span>
       </a>
       <nav class="primary-nav" aria-label="Primary">
         <a href="#/demo" data-route="demo"><span class="num" aria-hidden="true">01</span>Demo</a>
@@ -51,9 +51,9 @@
       <div class="hero">
         <div class="hero-in">
           <div class="hero-copy">
-            <p class="eyebrow"><span class="tag"><i></i>BSC testnet</span><span>Powered by Zama FHE</span></p>
-            <h1 class="display" id="demo-title" tabindex="-1" data-focus>Get paid early.<br><span>Keep bids private.</span></h1>
-            <p class="lede">Suppliers get cash for unpaid invoices. Three lenders bid in secret and the <strong>lowest eligible fee wins.</strong> BlindFill blocks a second loan on the same invoice while the pledge is open.</p>
+            <p class="eyebrow"><span class="tag"><i></i>BSC testnet</span><span>Zama FHE</span></p>
+            <h1 class="display" id="demo-title" tabindex="-1" data-focus>Paid early.<br><em>Bids sealed.</em><span class="courier" data-courier></span></h1>
+            <p class="lede">Get cash for an unpaid invoice. Three lenders bid in private and the <strong>lowest eligible fee wins.</strong> BlindFill blocks a second loan while the invoice is pledged.</p>
             <div class="hero-cta">
               <button class="btn btn-primary btn-lg" type="button" data-run="live"><span data-icon="play"></span><span>Run live</span></button>
               <button class="btn btn-lg" type="button" data-run="replay"><span data-icon="replay"></span>Replay recorded</button>
@@ -66,17 +66,18 @@
               <button type="button" class="backer next" data-turn="1" tabindex="-1" aria-label="Next attempt"><span data-mark></span><b></b></button>
               <article class="invoice" aria-live="polite" aria-atomic="true">
                 <div class="invoice-face">
-                  <div class="invoice-head"><span>Invoice</span><b id="number"></b><span class="paid" id="sample-outcome"></span></div>
+                  <div class="invoice-head"><span data-mark></span>Invoice <b id="number"></b></div>
+                  <span class="paid" id="sample-outcome"></span>
+                  <small id="business"></small>
+                  <dl class="invoice-fields" id="invoice-fields"></dl>
                   <div class="banknote">
                     <div id="engraving" aria-hidden="true"></div>
                     <span id="cash-label"></span>
                     <strong id="cash"></strong>
-                    <small id="business"></small>
                   </div>
-                  <dl class="invoice-fields" id="invoice-fields"></dl>
                   <div class="tear"></div>
                   <div class="invoice-foot">
-                    <span data-mark></span><b id="attempt"></b>
+                    <span data-icon="file"></span><b id="attempt"></b>
                     <span id="hash-bars" aria-hidden="true"></span>
                   </div>
                 </div>
@@ -92,7 +93,7 @@
                 <button type="button" data-sample="public" aria-pressed="false"><span data-icon="globe"></span>Public</button>
                 <button type="button" data-sample="supplier" aria-pressed="true"><span data-icon="user"></span>Supplier</button>
               </div>
-              <small>Recorded examples · Test tokens with no monetary value</small>
+              <small>Recorded demo · Test tokens with no monetary value</small>
             </figcaption>
           </figure>
         </div>
@@ -101,8 +102,8 @@
       <section class="stage" id="stage" aria-labelledby="stage-title">
         <div class="stage-head">
           <div>
-            <h2 id="stage-title" tabindex="-1">Funding demo</h2>
-            <p>One invoice, three attempts. Select a case to inspect its transactions.</p>
+            <h2 id="stage-title" tabindex="-1">The funding <em>ledger</em></h2>
+            <p>One invoice, three attempts. Pick one to inspect its transactions.</p>
           </div>
           <div class="controls">
             <a href="#/receipts" class="btn" id="check-receipts">View receipts <span aria-hidden="true">→</span></a>
@@ -187,7 +188,7 @@
             <h3>Staged for this demo</h3>
             <ul>
               <li>The demo wallet volunteers the example inputs, amounts and refusal reasons so you can compare views.</li>
-              <li>The supplier’s wallet controls the demo customer. The lenders are contracts, not independent companies.</li>
+              <li>The demo customer and lenders are contracts, not independent companies. The supplier controls the customer’s inputs.</li>
               <li>Payments use Zama’s cUSDCMock test token. It has no monetary value.</li>
             </ul>
           </div>
@@ -199,12 +200,14 @@
     <!-- ============================== RECEIPTS ============================== -->
     <section class="view view-receipts" id="view-receipts" data-view="receipts" aria-labelledby="receipts-title" hidden>
       <div class="rc-hero">
+        <p class="eyebrow">BlindFill <span>Proof archive</span></p>
         <h1 class="display display-s" id="receipts-title" tabindex="-1" data-focus>Receipts</h1>
-        <p class="lede">Check each invoice against BSC testnet. You don’t need a wallet. Amounts stay encrypted, and test tokens have no value.</p>
+        <p class="lede">Check the decisions against BSC testnet without a wallet. Amounts stay encrypted. Test tokens have no monetary value.</p>
+        <span class="courier" id="archive-art"></span>
       </div>
       <div class="rc-toolbar">
         <p class="adapter-status" id="adapter-status" role="status" data-state="idle"><i aria-hidden="true"></i><span>Not loaded yet</span></p>
-        <button class="btn btn-sm" id="evidence-retry" type="button">Refresh</button>
+        <button class="btn btn-primary" id="evidence-retry" type="button">Refresh</button>
       </div>
       <div id="deploy-root"></div>
       <h2 class="sr-only" id="evidence-title">Invoices</h2>
@@ -214,8 +217,10 @@
     <!-- ============================== LIVE DESK ============================== -->
     <section class="view view-live" id="view-live" data-view="live" aria-labelledby="live-view-title" hidden>
       <div class="rc-hero">
-        <h1 class="display display-s" id="live-view-title" tabindex="-1" data-focus>Live desk</h1>
-        <p class="lede">Use your own wallet on BSC testnet. Use only cUSDCMock test tokens. They have no monetary value.</p>
+        <p class="eyebrow">BlindFill <span>BSC testnet</span></p>
+        <h1 class="display display-s" id="live-view-title" tabindex="-1" data-focus>Live <em>desk</em></h1>
+        <p class="lede">Look up an invoice or connect your own wallet. Use only cUSDCMock test tokens. They have no monetary value.</p>
+        <span class="courier" data-courier></span>
       </div>
       <div id="live-root"></div>
     </section>
@@ -224,7 +229,7 @@
   <footer class="site-foot">
     <p class="foot-brand"><span data-mark></span>BlindFill</p>
     <p>BSC testnet · cUSDCMock test tokens only · No monetary value.</p>
-    <p><a href="https://github.com/Shijas786/blindfill" target="_blank" rel="noopener noreferrer">GitHub</a><a href="./fonts/OFL.txt">Geist font license</a></p>
+    <p><a href="https://github.com/Shijas786/blindfill" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a id="geist-license">Geist license</a><a id="fraunces-license">Fraunces license</a></p>
   </footer>
 </body>
 </html>

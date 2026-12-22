@@ -223,7 +223,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
           note('Look up a public invoice by ID or open an example. No signature needed.'),
           h('ol', {}, evidence.records.map(({ invoiceId, flow, winner }) => h('li', {},
             h('a', { href: `#/live/${invoiceId}`, text: `#${invoiceId} · ${exampleNames[flow]} →` }),
-            note(winner ? 'Funded and repaid' : 'Refused'))))));
+            h('p', { 'data-verdict': winner ? 'funded' : 'refused', text: winner ? 'Funded and repaid' : 'Refused' }))))));
       }
       if (id) {
         const pending = panel(`Invoice #${id}`, note('Reading the public record from BSC testnet…'));

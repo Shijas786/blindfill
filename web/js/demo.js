@@ -1,5 +1,5 @@
 import evidence from '../evidence.json' with { type: 'json' };
-import { icon, hashBars } from './art.js';
+import { icon, hashBars, stamp } from './art.js';
 import { $, $$, h, reduceMotion, wait } from './dom.js';
 import { fallbackMessage, runLive } from './demo-api.js';
 import { FLOWS, STEPS, TOTAL_STEPS, initialState, recordsToEvents, reduce, visible } from './demo-state.js';
@@ -110,11 +110,11 @@ export function initDemo({ onRecords } = {}) {
     if (!d || !flow.verdict) return CASES[name][1];
     if (name === 'honest') {
       if (flow.fee == null) return '';
-      return `Shared by the demo wallet: lender ${flow.winner} charged ${formatUsd(flow.fee)}, or ${formatShare(flow.fee, d.claimed)}. The supplier received ${formatUsd(flow.advance)}.`;
+      return `The supplier received the invoice amount less a ${formatShare(flow.fee, d.claimed)} fee.`;
     }
     if (flow.verdict !== 'refused' || !flow.reason) return '';
     return Number(flow.reason) === 1
-      ? `Shared by the demo wallet: the supplier asked for ${formatUsd(d.claimed)}, but the customer’s books say ${formatUsd(d.books)}. The public sees only “Refused”.`
+      ? 'The supplier requested ten times the amount in the customer’s books. The public sees only “Refused”.'
       : 'Shared by the demo wallet: this invoice was already pledged to a lender. The public sees only “Refused”.';
   }
 
@@ -149,6 +149,7 @@ export function initDemo({ onRecords } = {}) {
       setText(verdict, VERDICT[flow.verdict] ?? (state.active?.flow === f ? 'Checking' : 'Waiting'));
     }
     const flow = state.flows[selected];
+    $('#case-panel').dataset.verdict = flow.verdict ?? 'waiting';
     const record = records.find((r) => r.flow === selected && String(r.invoiceId) === flow.invoiceId);
     setText($('#step-title'), CASES[selected][0] + (flow.invoiceId ? ` · #${flow.invoiceId}` : ''));
     renderSteps(flow);
@@ -311,7 +312,7 @@ export function initDemo({ onRecords } = {}) {
   });
   for (const input of $$('input[name="role"]')) {
     if (input.checked) role = input.value;
-    input.addEventListener('change', () => { role = input.value; render(); });
+    input.addEventListener('change', () => { role = input.value; cue('unseal'); render(); });
   }
 
   const contractUrl = explorerAddressUrl(evidence.deployment?.blindFill, evidence.chainId);
@@ -319,6 +320,33 @@ export function initDemo({ onRecords } = {}) {
 
   render();
   initSample(recorded);
+}
+
+function renderDecision({ demo, outcome, winner }, reveal) {
+  const funded = outcome === 'funded';
+  const { number, claimed, fee, advance, supplierName, reason, maxFee } = demo;
+  const field = (el, value) => {
+    el.classList.toggle('concealed', !reveal);
+    el.textContent = reveal ? value : 'Sealed';
+  };
+  $('#cash-label').textContent = funded ? 'Cash to supplier' : 'Amount requested';
+  field($('#number'), number);
+  field($('#business'), supplierName);
+  field($('#cash'), formatUsd(funded ? advance : claimed));
+  const rows = funded ? [
+    ['Invoice amount', formatUsd(claimed)],
+    [reveal ? `Winning fee · ${formatShare(fee, claimed)}` : 'Winning fee', formatUsd(fee)],
+    ['Winner', `Lender ${winner}`, true],
+  ] : [
+    ['Fee limit', formatUsd(maxFee)], ['Refusal reason', Number(reason) === 1 ? 'Invoice mismatch' : REASON[reason]],
+    ['Winner', 'None', true],
+  ];
+  $('#invoice-fields').replaceChildren(...rows.map(([label, value, open]) => {
+    const dd = h('dd');
+    if (open) dd.textContent = value;
+    else field(dd, value);
+    return h('div', {}, h('dt', { text: label }), dd);
+  }));
 }
 
 function initSample(records) {
@@ -330,46 +358,26 @@ function initSample(records) {
   let view = 'supplier';
   let index = 0;
   const offset = n => (index + n + deck.length) % deck.length;
-  function preview() {
+  function preview(press = true) {
     const reveal = view === 'supplier';
-    const { demo, flow, outcome, winner, invoiceId, txs } = deck[index];
-    const funded = outcome === 'funded';
-    const { number, claimed, fee, advance, supplierName, reason, maxFee } = demo;
-    const field = (el, value) => {
-      el.classList.toggle('concealed', !reveal);
-      el.textContent = reveal ? value : 'Sealed';
-    };
+    const { flow, outcome, txs } = deck[index];
     for (const b of controls) b.setAttribute('aria-pressed', String(b.dataset.sample === view));
     for (const b of $$('.backer')) {
       const back = deck[offset(Number(b.dataset.turn))];
-      $('b', b).textContent = `Attempt ${back.invoiceId}`;
+      $('b', b).textContent = `File № ${back.invoiceId}`;
     }
     $('#sample-index').textContent = `${index + 1} / ${deck.length}`;
-    $('#cash-label').textContent = funded ? 'Cash to supplier' : 'Amount requested';
-    $('#sample-outcome').innerHTML = funded ? `${icon('check')}Funded & repaid` : `${icon('cross')}Refused`;
-    $('#attempt').textContent = reveal ? CASES[flow][0] : `Attempt ${invoiceId}`;
+    if (press) $('#sample-outcome').innerHTML = stamp(outcome === 'funded');
+    $('#attempt').textContent = reveal ? CASES[flow][0] : 'Public record';
     $('#hash-bars').innerHTML = hashBars(txs.submit);
-    field($('#number'), number);
-    field($('#business'), supplierName);
-    field($('#cash'), formatUsd(funded ? advance : claimed));
-    const rows = funded ? [
-      ['Invoice amount', formatUsd(claimed)], ['Winning fee', formatUsd(fee)], ['Winner', `Lender ${winner}`, true],
-    ] : [
-      ['Fee limit', formatUsd(maxFee)], ['Refusal reason', Number(reason) === 1 ? 'Invoice mismatch' : REASON[reason]],
-    ];
-    $('#invoice-fields').replaceChildren(...rows.map(([label, value, open]) => {
-      const dd = h('dd');
-      if (open) dd.textContent = value;
-      else field(dd, value);
-      return h('div', {}, h('dt', { text: label }), dd);
-    }));
+    renderDecision(deck[index], reveal);
     box.dataset.view = view;
     box.dataset.outcome = outcome;
   }
   function turn(dir) {
     index = offset(dir);
     preview();
-    cue('tick');
+    cue('turn');
     if (!reduceMotion()) invoice.animate([
       { transform: `translate(${dir * 15}%, -5%) rotate(${dir * 10}deg)`, opacity: .35 },
       { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
@@ -378,9 +386,10 @@ function initSample(records) {
   preview();
   for (const b of $$('[data-turn]')) b.addEventListener('click', () => turn(Number(b.dataset.turn)));
   for (const b of controls) b.addEventListener('click', () => {
+    if (view === b.dataset.sample) return;
     view = b.dataset.sample;
-    preview();
-    cue('tick');
+    preview(false);
+    cue(view === 'public' ? 'seal' : 'unseal');
   });
   let start;
   invoice.addEventListener('touchstart', e => { start = e.touches[0]; }, { passive: true });
