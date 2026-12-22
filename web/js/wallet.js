@@ -178,7 +178,10 @@ export function createWallet({ projectId = '', loadChain, loadModal, injected = 
       throw error;
     }
     if (same(c.connectedAddress(), address) && bound?.provider === provider) {
-      set({ status: 'connected', address: c.connectedAddress(), message: '' });
+      // A background AppKit refresh must not clear the invoice form or a recovery prompt.
+      if (state.status !== 'connected' || !same(state.address, address)) {
+        set({ status: 'connected', address: c.connectedAddress(), message: '' });
+      }
       return;
     }
     // Subscribers (the live desk) must see the old binding end even when the next one has the same
