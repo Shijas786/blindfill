@@ -72,8 +72,18 @@ test('top navigation stays product-first and exposes Docs and Contract links', (
   assert.match(html, /href="#\/docs" data-route="docs"/);
   assert.match(html, /id="view-docs"/);
   assert.match(html, /id="docs-contracts"/);
-  assert.ok(html.indexOf('id="how-it-works"') < html.indexOf('id="stage"'), 'How it works precedes interactive walkthrough');
   assert.match(html, /id="header-contract-link"[^>]*href="https:\/\/testnet\.bscscan\.com\/address\/0x[0-9a-fA-F]{40}"/);
   assert.match(html, /id="footer-contract-link"[^>]*href="https:\/\/testnet\.bscscan\.com\/address\/0x[0-9a-fA-F]{40}"/);
   assert.doesNotMatch(html, /Recorded demo · Test tokens with no monetary value/);
+});
+
+test('the homepage leads with the no-wallet replay before the explainer', () => {
+  const cta = html.match(/<div class="hero-cta">([\s\S]*?)<\/div>/)?.[1] ?? '';
+  assert.match(cta, /<button class="btn btn-primary btn-lg"[^>]*data-run="replay"[^>]*>.*Try demo — no wallet<\/button>\s*<a class="btn btn-lg" href="#\/dashboard">Open Dashboard/);
+  assert.ok(html.indexOf('id="stage"') < html.indexOf('id="how-it-works"'), 'Interactive walkthrough precedes How it works');
+  const sample = html.match(/<figure id="sample"[^>]*>([\s\S]*?)<\/figure>/)?.[1] ?? '';
+  assert.match(sample, /data-sample="public"[^>]*>.*Public<\/button>/);
+  assert.match(sample, /data-sample="supplier"[^>]*>.*Supplier<\/button>/);
+  assert.match(sample, /<a id="sample-invoice-link" hidden>View invoice<\/a>/);
+  assert.doesNotMatch(sample, />\s*Recorded\b/);
 });

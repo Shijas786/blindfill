@@ -207,6 +207,7 @@ em { font-style: italic; font-weight: 525; color: var(--accent); }
 @keyframes unveil { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 figcaption { flex-wrap: wrap; gap: 12px 0; width: 81%; justify-content: space-between; margin: 5.4cqw auto 0; font-size: 13px; color: var(--muted); }
 figcaption small { width: 100%; text-align: center; font-size: 12px; }
+.sample figcaption > a { width: 100%; text-align: center; font-weight: 560; }
 .pager { gap: 9px; font: 550 13px var(--mono); color: var(--ink); }
 .pager button { border: 1px solid var(--ink); width: 36px; height: 36px; justify-content: center; border-radius: 50%; background: var(--sheet); }
 .pager button:hover { border-color: var(--accent); color: var(--accent); }

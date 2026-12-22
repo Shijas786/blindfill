@@ -352,24 +352,28 @@ function renderDecision({ demo, outcome, winner }, reveal) {
   }));
 }
 
-function initSample(records) {
+export function initSample(records) {
   const box = $('#sample');
   const deck = FLOWS.map(flow => records.find(r => r.flow === flow)).filter(r => r?.demo);
   if (!deck.length) { box.hidden = true; return; }
   const invoice = $('.invoice', box);
+  const link = $('#sample-invoice-link', box);
   const controls = $$('[data-sample]');
   let view = 'supplier';
   let index = 0;
   const offset = n => (index + n + deck.length) % deck.length;
   function preview(press = true) {
     const reveal = view === 'supplier';
-    const { flow, outcome, txs } = deck[index];
+    const { flow, invoiceId, outcome, txs } = deck[index];
     for (const b of controls) b.setAttribute('aria-pressed', String(b.dataset.sample === view));
     for (const b of $$('.backer')) {
       const back = deck[offset(Number(b.dataset.turn))];
       $('b', b).textContent = `File № ${back.invoiceId}`;
     }
     $('#sample-index').textContent = `${index + 1} / ${deck.length}`;
+    link.hidden = !/^[1-9]\d{0,17}$/.test(invoiceId);
+    if (link.hidden) link.removeAttribute('href');
+    else link.setAttribute('href', `#/live/${invoiceId}`);
     if (press) $('#sample-outcome').innerHTML = stamp(outcome === 'funded');
     $('#attempt').textContent = reveal ? CASES[flow][0] : 'Public record';
     $('#hash-bars').innerHTML = hashBars(txs.submit);
