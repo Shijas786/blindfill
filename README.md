@@ -22,6 +22,12 @@ Only **after** both refusals did the customer repay the winning lender. [Proof o
 
 The demo customer and lenders are [contracts](src/DemoDesk.sol), not independent businesses. The supplier controls the demo customer's inputs. The demo lenders wrap a fixed public amount of test tokens and compute fees using encrypted random rates. The demo deliberately publishes its invented inputs and the supplier's decrypted results. **Verify on BSC** checks the deployment, parties, ordered receipts, events and Zama KMS signatures for public outcomes. It cannot independently certify those private figures or the reasons for refusal.
 
+### Try your own invoice
+
+Open the [Live desk](https://blindfill-invoices.vercel.app/#/live) with a test wallet and [free tBNB for gas](https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/). Use made-up details. With a demo panel you only need one wallet. With separate wallets, each lender and the repaying customer can claim and authorize cUSDCMock in the desk. [Step-by-step instructions](web/README.md#try-it)
+
+Compare [invoice #10](https://blindfill-invoices.vercel.app/#/live/10) (one wallet and demo contracts) with [invoice #11](https://blindfill-invoices.vercel.app/#/live/11) (separate test wallets for the supplier, customer and three lenders). You can inspect the public outcome of either without connecting.
+
 ## Why encrypt the registry?
 
 A public invoice hash is a lookup key. Someone who knows the customer, supplier name and reference can compute it and look for a match. BlindFill encrypts the fingerprint **before** submission and uses FHE equality on ciphertexts. It never publishes a deterministic fingerprint for outsiders to search.
