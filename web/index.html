@@ -115,7 +115,10 @@
         <div class="runbar" id="runbar" data-mode="replay">
           <span class="mode" id="run-mode">Recorded</span>
           <p id="run-status" role="status" aria-live="polite"></p>
-          <button class="link-btn" id="skip" type="button" hidden>Skip to end</button>
+          <div class="playback" id="playback" hidden>
+            <button class="link-btn" id="pause" type="button">Pause</button>
+            <button class="link-btn" id="skip" type="button">Skip to end</button>
+          </div>
           <span class="run-count" id="run-count"></span>
           <span class="run-track" aria-hidden="true"><i id="run-fill"></i></span>
         </div>

@@ -1,6 +1,7 @@
 import evidence from '../evidence.json' with { type: 'json' };
 import { icon, hashBars, stamp } from './art.js';
-import { $, $$, h, reduceMotion, wait } from './dom.js';
+import { $, $$, h, reduceMotion } from './dom.js';
+import { createReplay } from './replay.js';
 import { fallbackMessage, runLive } from './demo-api.js';
 import { FLOWS, STEPS, TOTAL_STEPS, initialState, recordsToEvents, reduce, visible } from './demo-state.js';
 import { explorerAddressUrl } from './evidence.js';
@@ -22,6 +23,14 @@ const STEP_TEXT = {
   release: ['Pledge released', 'Repayment is proven'],
 };
 const VERDICT = { accepted: 'Accepted', funded: 'Funded', repaid: 'Funded and repaid', refused: 'Refused' };
+const REPLAY_RESULT = {
+  submit: 'The supplier sent an encrypted invoice.',
+  confirm: 'The customer sent its own encrypted copy.',
+  close: 'Three lenders locked funds and submitted sealed fees.',
+  settle: 'Supplier paid. The other lenders got their funds back.',
+  repay: 'The customer repaid the winning lender.',
+  release: 'Repayment verified. The pledge was released.',
+};
 const ROLE = {
   supplier: ['Supplier', 'The supplier reads its own request, and the fee and cash once it is paid.'],
   customer: ['Customer', 'The customer reads its own copy and the reason for a refusal. It can’t see the lender’s fee.'],
@@ -46,6 +55,9 @@ const setText = (el, text) => { if (el.textContent !== text) el.textContent = te
 export function initDemo({ onRecords } = {}) {
   const recorded = Array.isArray(evidence.records) ? evidence.records : [];
   const replayEvents = recordsToEvents(recorded);
+  const replayDone = 'Repaid and released. Every step links to its transaction.';
+  const playback = createReplay(replayEvents, apply, () => finish(replayDone));
+  let current = null;
   let state = replayEvents.reduce(reduce, initialState());
   let records = recorded;
   let selected = 'honest';
@@ -119,7 +131,8 @@ export function initDemo({ onRecords } = {}) {
 
   let stepKey = '';
   function renderSteps(flow) {
-    const key = selected + JSON.stringify(flow.steps);
+    const activeStep = current?.flow === selected ? current.step : null;
+    const key = selected + activeStep + JSON.stringify(flow.steps);
     if (key === stepKey) return;
     stepKey = key;
     $('#steps').style.setProperty('--count', STEPS[selected].length);
@@ -127,7 +140,7 @@ export function initDemo({ onRecords } = {}) {
       const s = flow.steps[id];
       const [title, detail] = STEP_TEXT[id];
       const status = s?.state === 'done' ? 'Done' : s?.state === 'running' ? 'In progress' : 'Waiting';
-      return h('li', { 'data-state': s?.state ?? 'waiting' },
+      return h('li', { 'data-state': s?.state ?? 'waiting', 'aria-current': id === activeStep ? 'step' : null },
         h('span', { class: 'step-bar', 'aria-hidden': 'true' }),
         h('strong', { text: title }), h('span', { class: 'step-detail', text: detail }),
         s?.tx ? txLink(s.tx, `${title}, transaction`) : h('span', { class: 'step-wait', text: status }));
@@ -171,17 +184,25 @@ export function initDemo({ onRecords } = {}) {
 
     $('#runbar').dataset.mode = mode;
     $('#runbar').dataset.running = String(running);
-    setText($('#run-mode'), mode === 'live' ? 'Live' : 'Recorded');
+    setText($('#run-mode'), mode === 'live' ? 'Live' : playback.paused ? 'Paused' : 'Recorded');
     $('#run-fill').style.transform = `scaleX(${state.done / TOTAL_STEPS})`;
     if (running && mode === 'live') renderClock();
     else setText($('#run-count'), `${state.done} of ${TOTAL_STEPS} steps`);
     if (running) {
       const a = state.active;
       if (a) setText($('#run-status'), `${CASES[a.flow][0]}: ${STEP_TEXT[a.step][0].toLowerCase()}`);
+      else if (current) {
+        const result = current.step === 'decide'
+          ? current.accepted ? 'Invoice accepted. Lenders can bid.' : `Refused: ${REASON[current.reason] ?? 'invoice not eligible'}.`
+          : REPLAY_RESULT[current.step];
+        setText($('#run-status'), result);
+      }
       else if (state.done) setText($('#run-status'), `Step ${state.done} complete. Waiting for the next transaction…`);
       else if (!state.done) setText($('#run-status'), mode === 'live' ? 'Starting on BSC testnet' : 'Starting the recorded run');
     } else setText($('#run-status'), doneText);
-    $('#skip').hidden = !(running && mode === 'replay');
+    $('#playback').hidden = !(running && mode === 'replay');
+    $('#stage').classList.toggle('paused', playback.paused);
+    setText($('#pause'), playback.paused ? 'Resume' : 'Pause');
     for (const b of $$('[data-run="live"]')) {
       const busy = running && mode === 'live';
       b.disabled = busy;
@@ -192,12 +213,15 @@ export function initDemo({ onRecords } = {}) {
 
   // ------------------------------------------------------------ runs
   function apply(event) {
+    if (mode === 'replay') current = event;
     state = reduce(state, event);
     if (follow && state.flows[event.flow]) selected = event.flow;
     render();
   }
 
   function begin(nextMode, notice = '') {
+    playback.stop();
+    current = null;
     token += 1;
     $('#stage').classList.add('started');
     mode = nextMode;
@@ -216,20 +240,17 @@ export function initDemo({ onRecords } = {}) {
   }
 
   function finish(text) {
+    playback.stop();
+    current = null;
     running = false;
     doneText = text;
     clearInterval(clock);
     render();
   }
 
-  async function replay(notice) {
-    const mine = begin('replay', notice);
-    for (const event of replayEvents) {
-      await wait(event.state === 'start' ? 320 : event.step === 'decide' ? 1250 : 720);
-      if (mine !== token) return;
-      apply(event);
-    }
-    finish('Recorded run finished. Every step links to its transaction.');
+  function replay(notice) {
+    begin('replay', notice);
+    playback.start();
   }
 
   async function live() {
@@ -277,11 +298,19 @@ export function initDemo({ onRecords } = {}) {
       else replay();
     });
   }
+  $('#pause').addEventListener('click', () => {
+    playback.toggle();
+    if (!playback.paused) {
+      follow = true;
+      selected = current.flow;
+    }
+    render();
+  });
   $('#skip').addEventListener('click', () => {
     token += 1;
     state = replayEvents.reduce(reduce, initialState());
     if (follow) selected = 'honest';
-    finish('Recorded run finished. Every step links to its transaction.');
+    finish(replayDone);
     $('#stage-title').focus({ preventScroll: true });
   });
   for (const input of $$('input[name="role"]')) {

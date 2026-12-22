@@ -240,6 +240,10 @@ h3 { font: 590 26px/1.2 var(--serif); letter-spacing: -.035em; }
 .case[aria-pressed=true] .case-arrow { transform: rotate(90deg); color: var(--accent); }
 .runbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 13px; position: relative; background: var(--sheet); border: var(--panel); border-bottom: 0; padding: 15px 24px; border-radius: var(--r) var(--r) 0 0; color: var(--muted); font-size: 14px; }
 .runbar p { flex: 1 1 15em; }
+.playback { display: flex; align-items: center; gap: 8px; }
+.playback button { min-height: 40px; }
+#pause { min-width: 76px; border: 1px solid var(--accent); border-radius: var(--r); background: var(--tint); text-decoration: none; }
+#pause:hover { background: var(--accent); color: var(--sheet); }
 .link-btn { border: 0; padding: 4px; color: var(--accent); background: none; text-decoration: underline; text-underline-offset: 3px; font-size: 13px; font-weight: 550; }
 .mode,.run-count { font: 520 12px/1.4 var(--mono); }
 .mode { background: var(--surface); border-radius: var(--r); color: var(--ink); padding: 5px 9px; }
@@ -259,6 +263,9 @@ h3 { font: 590 26px/1.2 var(--serif); letter-spacing: -.035em; }
 .step-bar { height: 5px; border-radius: 2px; background: var(--surface); margin-bottom: 6px; }
 [data-state=done] > .step-bar,[data-state=running] > .step-bar { background: var(--accent); }
 [data-state=running] > .step-bar { animation: pulse 1.2s infinite; }
+.steps [aria-current=step] { background: var(--tint); box-shadow: 0 0 0 5px var(--tint); border-radius: var(--r); }
+.steps [aria-current=step] strong { color: var(--accent-deep); }
+.paused :is(.step-bar,.case-icon) { animation-play-state: paused; }
 @keyframes pulse { 50% { opacity: .35; } }
 
 /* Disclosure comparison */
@@ -391,6 +398,9 @@ h3 { font: 590 26px/1.2 var(--serif); letter-spacing: -.035em; }
   .controls .btn { padding-inline: 10px; flex: 1 0 auto; font-size: 13px; gap: 5px; }
   .runbar { padding: 12px; font-size: 13px; gap: 6px 10px; }
   .runbar p { flex: 1 1 100%; order: 3; }
+  .runbar[data-mode=replay][data-running=true] p { min-height: 3em; }
+  .playback { order: 4; flex: 1 1 100%; justify-content: space-between; }
+  .playback button { min-height: 44px; }
   .run-count { margin-left: auto; }
   .notice { padding: 12px; }
   .steps-head h3 { font-size: 17px; }
