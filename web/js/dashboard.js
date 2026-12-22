@@ -134,7 +134,7 @@ export function initDashboard(wallet, load = loadAdapter) {
   let authorized = null;
   let holdsTokens = false;
   let balanceValue = null;
-  let balanceWasPositive = false;
+  let lastDecrypted = null;
   let gasBalance = null;
   let lastAddress = wallet.state.address;
 
@@ -190,7 +190,7 @@ export function initDashboard(wallet, load = loadAdapter) {
 
   function updateChecklist() {
     const connected = Boolean(wallet.state.address);
-    const claimDone = claimedInTab || balanceWasPositive || holdsTokens;
+    const claimDone = claimedInTab || (lastDecrypted != null ? lastDecrypted > 0n : holdsTokens);
     const states = {
       claim: !connected ? 'Needs wallet' : pendingAction === 'claim' ? 'Pending' : claimDone ? 'Done' : 'Next',
       authorize: !connected ? 'Needs wallet' : pendingAction === 'authorize' ? 'Pending' : authorized ? 'Done' : claimDone ? 'Next' : 'Waiting',
@@ -371,8 +371,8 @@ export function initDashboard(wallet, load = loadAdapter) {
       if (action === 'decrypt') {
         const value = await adapter.readMyBalance();
         if (!current()) return;
-        balanceValue = BigInt(value);
-        balanceWasPositive ||= balanceValue > 0n;
+        lastDecrypted = BigInt(value);
+        balanceValue = lastDecrypted;
         renderWallet();
         statusMessage('Balance decrypted for this tab.');
         return;
@@ -382,7 +382,10 @@ export function initDashboard(wallet, load = loadAdapter) {
         onStatus,
       });
       if (!current()) return;
-      if (action === 'claim') claimedInTab = true;
+      if (action === 'claim') {
+        claimedInTab = true;
+        lastDecrypted = null;
+      }
       txHash = result.hash;
       pendingAction = null;
       renderWallet();
@@ -412,8 +415,8 @@ export function initDashboard(wallet, load = loadAdapter) {
       claimedInTab = false;
       authorized = null;
       holdsTokens = false;
+      lastDecrypted = null;
       balanceValue = null;
-      balanceWasPositive = false;
       gasBalance = null;
       renderWallet();
       if (state.address) {
