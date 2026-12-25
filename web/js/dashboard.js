@@ -132,7 +132,7 @@ export function initDashboard(wallet, load = loadAdapter, readStats = readDeskSt
     try {
       const stats = await readStats(evidence.deployment.blindFill);
       showStats(stats);
-      liveInvoices = stats.invoices.toSorted((a, b) => Number(b.invoiceId) - Number(a.invoiceId)).slice(0, 6);
+      liveInvoices = [...stats.invoices].sort((a, b) => Number(b.invoiceId) - Number(a.invoiceId)).slice(0, 6);
       ledgerStatus = 'No invoices on this contract yet.';
     } catch {
       showStats(null);
