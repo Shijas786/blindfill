@@ -464,7 +464,9 @@ h3 { font: 590 26px/1.2 var(--serif); letter-spacing: -.035em; }
   .pager button { width: 32px; height: 32px; }
   figcaption small { font-size: 10px; }
 }
-@media (max-width: 540px) { .tools .gh-link[target] { display: none; } }
+@media (max-width: 540px) {
+  .tools .gh-link[target], .view-dashboard .courier, .view-docs .courier { display: none; }
+}
 @media (max-width: 450px) {
   .wb-wide { display: none; }
   .gh-link { font-size: 13px; }
