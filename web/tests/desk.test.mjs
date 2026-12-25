@@ -1,13 +1,10 @@
-// Offline regression tests for the live desk and published examples in receipts.js.
+// Offline regression tests for the live desk and dashboard.
 // A tiny DOM double plus chain/wallet doubles; no network, wallet, browser or dependencies.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { availableActions, initDesk } from '../js/desk.js';
 import { initDashboard } from '../js/dashboard.js';
-import { initReceipts } from '../js/receipts.js';
-import { initSample } from '../js/demo.js';
-import { getDeployment, getEvidence } from '../chain.js';
-import evidence from '../evidence.json' with { type: 'json' };
+import { getDeployment } from '../chain.js';
 
 // Dashboard totals come from public RPC; keep these tests offline.
 globalThis.fetch = async () => { throw new Error('offline'); };
@@ -117,6 +114,7 @@ test('role, deadline and previous quotes determine whether a fee can be submitte
   assert.deepEqual(availableActions({ ...v, slot: 0, role: 'observer' }), []);
   assert.deepEqual(availableActions({ ...v, chainTime: 20 }), ['closeQuotes']);
   assert.deepEqual(availableActions({ ...v, testLenders: true }), ['quoteWithTestLenders']);
+  assert.deepEqual(availableActions({ ...v, testLenders: true, quotes: 1, quotedAt: [1, 0, 0] }), ['quoteWithTestLenders']);
 });
 
 test('confirmation, waiver, repayment, audit and expiry are scoped to stage and role', () => {
@@ -142,54 +140,6 @@ function setup(adapter) {
   return { root, desk, wallet };
 }
 
-test('the hero invoice link follows the current preview and omits unusable targets', async (t) => {
-  const { root } = setup();
-  document.querySelector = (selector) => root.querySelector(selector);
-  document.querySelectorAll = (selector) => root.querySelectorAll(selector);
-  document.createElement = (tag) => Object.assign(new FakeEl(tag), { classList: { toggle() {} } });
-  const originalMatchMedia = globalThis.matchMedia;
-  globalThis.matchMedia = () => ({ matches: true });
-  t.after(() => {
-    if (originalMatchMedia) globalThis.matchMedia = originalMatchMedia;
-    else delete globalThis.matchMedia;
-  });
-  const sample = new FakeEl('figure');
-  sample.setAttribute('id', 'sample');
-  const invoice = new FakeEl('article');
-  invoice.className = 'invoice';
-  const link = new FakeEl('a');
-  link.setAttribute('id', 'sample-invoice-link');
-  link.hidden = true;
-  const next = new FakeEl('button');
-  next.setAttribute('data-turn', '1');
-  next.dataset.turn = '1';
-  sample.append(invoice, link, next);
-  for (const id of ['cash-label', 'number', 'business', 'cash', 'invoice-fields', 'sample-index', 'sample-outcome', 'attempt', 'hash-bars']) {
-    const el = document.createElement('span');
-    el.setAttribute('id', id);
-    sample.append(el);
-  }
-  root.append(sample);
-  initSample([]);
-  assert.equal(sample.hidden, true);
-  assert.equal(link.getAttribute('href'), null);
-  sample.hidden = false;
-
-  const [honest, inflated, repledged] = await getEvidence();
-  initSample([honest, inflated, { ...repledged, invoiceId: 'invalid' }]);
-  assert.equal(link.hidden, false);
-  assert.equal(link.getAttribute('href'), `#/live/${honest.invoiceId}`);
-  next.click();
-  assert.equal(link.getAttribute('href'), `#/live/${inflated.invoiceId}`);
-  next.click();
-  assert.equal(link.hidden, true);
-  assert.equal(link.getAttribute('href'), null);
-});
-
-const records = evidence.records;
-const byFlow = Object.fromEntries(records.map((r) => [r.flow, r]));
-const stepCount = (r) => Object.keys(r.txs).length;
-const fmtAmount = (wei) => { const a = BigInt(wei); return `${(a / 1000000n).toLocaleString('en-US')}.${String(a % 1000000n).padStart(6, '0')}`; };
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const find = (root, text) => root.querySelectorAll('button').find((b) => b.textContent === text);
@@ -199,14 +149,15 @@ test('the public desk shows a pending lookup until the requested record arrives'
   const { root, desk, wallet } = setup({ readInvoice: () => new Promise((done) => { resolve = done; }) });
   wallet.state.address = null;
   await desk.showLive();
-  assert.match(root.textContent, new RegExp(`#${byFlow.inflated.invoiceId} · Tenfold claim`));
-  const load = desk.showLive(String(byFlow.honest.invoiceId));
+  assert.match(root.textContent, /Onchain invoice ID/);
+  const load = desk.showLive('42');
   await tick();
   assert.match(root.textContent, /Reading the public record/);
   resolve({ ...v, role: 'observer', stage: 'Repaid' });
   await load;
   assert.doesNotMatch(root.textContent, /Reading the public record/);
-  assert.match(root.textContent, new RegExp(`Invoice #${byFlow.honest.invoiceId} · Repaid`));
+  assert.match(root.textContent, /Invoice #42 · Repaid/);
+  assert.ok(root.querySelectorAll('a').some((a) => a.getAttribute('href') === `https://testnet.bscscan.com/address/${getDeployment().blindFill}#events`));
   assert.equal(find(root, 'Decrypt my fields'), undefined);
 });
 
@@ -226,42 +177,6 @@ test('a missing chain bundle offers a manual reload instead of retrying an obsol
   assert.equal(reloads, 1);
 });
 
-test('receipts link every step and recover from an unavailable verifier', async (t) => {
-  const { root, wallet } = setup();
-  document.querySelector = (selector) => root.querySelector(selector);
-  for (const id of ['live-root', 'deploy-root', 'evidence-root', 'adapter-status', 'evidence-retry']) {
-    const node = new FakeEl(id === 'evidence-retry' ? 'button' : 'div');
-    node.setAttribute('id', id);
-    root.append(node);
-  }
-  document.querySelector('#adapter-status').append(new FakeEl('span'));
-  const location = globalThis.location;
-  globalThis.location = { hash: '#/receipts' };
-  t.after(() => { globalThis.location = location; });
-  let available = false;
-  const receipts = initReceipts(wallet, async () => ({ verifyEvidence: async () => {
-    if (!available) throw new Error('Unavailable');
-    return { ok: true, checks: [{ label: 'Receipt', ok: true }] };
-  } }));
-  receipts.show();
-  const links = () => root.querySelectorAll('#evidence-root a').map((a) => a.getAttribute('href'))
-    .filter((url) => url.startsWith('https://testnet.bscscan.com/tx/'));
-  assert.equal(new Set(links()).size, records.reduce((n, r) => n + stepCount(r), 0));
-  assert.match(root.textContent, new RegExp(fmtAmount(byFlow.honest.demo.fee).replace('.', '\\.')));
-  const verify = find(root, 'Verify all');
-  const pending = verify.onclick();
-  assert.equal(verify.disabled, true);
-  await pending;
-  assert.equal(verify.disabled, false);
-  assert.match(root.textContent, /0 of 3 verified/);
-  available = true;
-  receipts.setRecords(await getEvidence());
-  assert.equal(links().length, records.reduce((n, r) => n + stepCount(r), 0) * 2);
-  await verify.onclick();
-  assert.match(root.textContent, /6 of 6 verified/);
-  receipts.show();
-  assert.match(root.textContent, /6 of 6 verified/);
-});
 
 test('the dashboard clears a decrypted balance after claiming or returning from the desk and rereads authorization', async () => {
   const { root, wallet } = setup();
@@ -315,19 +230,13 @@ test('the dashboard clears a decrypted balance after claiming or returning from 
   assert.equal(get('authorize-test').disabled, false);
 });
 
-test('dashboard rows and live desk invoice view verify recorded invoices inline', async () => {
-  let verifiedIds = [];
+test('the dashboard shows newest invoices and updates role labels when wallets change', async () => {
   const adapter = {
     readGasBalance: async () => 10n,
     hasConfidentialBalance: async () => true,
     isAuthorized: async () => true,
-    readInvoice: async () => ({ ...v, role: 'observer', stage: 'Repaid' }),
-    verifyEvidence: async (record) => {
-      verifiedIds.push(String(record.invoiceId));
-      return { ok: true, checks: [{ label: 'Zama KMS signatures prove the winning slot', ok: true }] };
-    },
   };
-  const { root, desk, wallet } = setup(adapter);
+  const { root, wallet } = setup(adapter);
   document.querySelector = (selector) => root.querySelector(selector);
   const append = (id, tag = 'div', parent = root) => {
     const node = new FakeEl(tag);
@@ -345,20 +254,26 @@ test('dashboard rows and live desk invoice view verify recorded invoices inline'
     item.setAttribute('data-claim-step', step);
     append('pill-' + step, 'span', item).className = 'dash-step-state';
   }
-  initDashboard(wallet, async () => adapter);
+  let invoices = [{ ...v, invoiceId: '42' }, { ...v, invoiceId: '105', stage: 'Repaid', winner: 2 }];
+  const dashboard = initDashboard(wallet, async () => adapter, async () => {
+    if (!invoices) throw new Error('offline');
+    return { invoices, total: invoices.length, funded: 1, open: 1, refused: 0 };
+  });
+  await dashboard.show();
+  const ledger = dash.querySelector('#ledger-rows');
+  assert.deepEqual(ledger.querySelectorAll('tr').map((r) => r.firstChild.textContent), ['#105', '#42']);
+  assert.equal(ledger.querySelector('a').getAttribute('href'), '#/live/105');
+  assert.match(ledger.textContent, /Repaid · Lender 2Supplier/);
+  wallet.state.address = v.lenders[1];
+  wallet.changed(wallet.state);
   await tick();
-  const dashButtons = dash.querySelectorAll('#ledger-rows button').filter((b) => b.textContent === 'Verify on BSC');
-  assert.equal(dashButtons.length, 3);
-  await dashButtons[0].onclick();
-  assert.deepEqual(verifiedIds, [String(byFlow.honest.invoiceId)]);
-  assert.match(dash.querySelector('#ledger-rows').textContent, /Verified/);
-
-  await desk.showLive(String(byFlow.honest.invoiceId));
-  const liveVerify = find(root, 'Verify on BSC');
-  assert.ok(liveVerify);
-  await liveVerify.onclick();
-  assert.deepEqual(verifiedIds, [String(byFlow.honest.invoiceId), String(byFlow.honest.invoiceId)]);
-  assert.match(root.textContent, /All 1 checks passed/);
+  assert.equal(ledger.querySelector('tr').children[2].textContent, 'Lender 2');
+  invoices = [];
+  await dashboard.show();
+  assert.match(ledger.textContent, /No invoices/);
+  invoices = null;
+  await dashboard.show();
+  assert.match(ledger.textContent, /Could not load recent invoices/);
 });
 
 test('the lender form warns that an underfunded quote cannot win or be replaced', async () => {
@@ -423,80 +338,94 @@ test('renewing wallet access preserves the desk and leaves retry to the user', a
   assert.equal(find(root, 'Publish signed decision'), submit);
 });
 
-test('one-wallet copy is scoped to this invoice, tab and account, and never to independent customers', async (t) => {
-  t.mock.method(globalThis, 'FormData', function () {
-    return Object.entries({
-      customer: v.customer,
-      lender1: v.lenders[0],
-      lender2: v.lenders[1],
-      lender3: v.lenders[2],
-      amount: '25000',
-      maxFee: '650',
-      number: 'INV-830',
-      supplierName: 'Test supplier',
-    });
+test('repayment distinguishes the mined transaction from the signed result', async () => {
+  const hash = '0x' + 'ab'.repeat(32);
+  let stage = 'Funded';
+  const { root, desk } = setup({
+    readInvoice: async () => ({ ...v, stage, role: 'customer', slot: 0, winner: 1 }),
+    repayInvoice: async (id, options) => {
+      assert.equal(id, '42');
+      assert.equal(options.legacyCustomer, undefined);
+      stage = 'Repaying';
+      return { hash };
+    },
+    finishRepayment: async () => {
+      stage = 'Repaid';
+      return { hash };
+    },
   });
-  const location = globalThis.location;
-  globalThis.location = { hash: '#/live' };
-  t.after(() => { globalThis.location = location; });
-  let independent = false;
-  const { root, desk, wallet } = setup({
-    UNIT: 1_000_000n,
-    testParties: () => ({ customer: v.customer, panels: [v.lenders] }),
-    submitInvoice: async () => ({ invoiceId: '7', hash: '0x' + 'ab'.repeat(32) }),
-    readInvoice: async () => ({ ...v, stage: 'Submitted', testCustomer: !independent, role: independent ? 'customer' : 'supplier' }),
-  });
-  const reference = () => root.querySelectorAll('input').find((i) => i.getAttribute('name') === 'number').getAttribute('value');
-  const submit = async () => {
-    await desk.showLive();
-    const form = root.querySelector('.desk-panel form');
-    form.dispatchEvent({ type: 'submit', currentTarget: form });
-    await tick();
-    assert.equal(globalThis.location.hash, '#/live/7');
-    await desk.showLive('7');
-  };
-  await submit();
-  assert.equal(reference(), 'INV-830');
-  wallet.changed();
+  await desk.showLive('42');
+  find(root, 'Send repayment').click();
   await tick();
-  assert.equal(reference(), '');
-  await submit();
-  await desk.showLive('8');
-  assert.equal(reference(), '');
-  assert.doesNotMatch(root.textContent, /Confirmed ·/);
-  await submit();
-  desk.hideLive();
-  await desk.showLive('7');
-  assert.equal(reference(), '');
-  independent = true;
-  await submit();
-  assert.equal(reference(), '');
+  assert.match(root.textContent, /Transaction mined/);
+  assert.match(root.textContent, /pledge is still active/);
+  assert.ok(root.querySelectorAll('a').some((a) => a.getAttribute('href') === `https://testnet.bscscan.com/tx/${hash}`));
+  find(root, 'Publish signed repayment result').click();
+  await tick();
+  assert.match(root.textContent, /confirmed payment and released the pledge/);
+  assert.equal(find(root, 'Publish signed repayment result'), undefined);
 });
 
-test('live desk renders Supplier, Customer, Lender and Auditor role views with direct wallet inputs and one-click test fill', async () => {
-  const altLenders = [
-    '0x00000000000000000000000000000000000000a1',
-    '0x00000000000000000000000000000000000000a2',
-    '0x00000000000000000000000000000000000000a3',
-  ];
+test('existing invoices keep their legacy customer and lender actions', async () => {
+  let stage = 'Submitted';
   const { root, desk } = setup({
-    testParties: () => ({ customer: v.customer, panels: [v.lenders, altLenders] }),
+    readInvoice: async () => ({ ...v, stage, role: 'supplier', testCustomer: true, testLenders: true, quotes: 1, quotedAt: [1, 0, 0] }),
   });
+  await desk.showLive('42');
+  assert.match(root.textContent, /Enter its customer copy using the supplier wallet/);
+  stage = 'Quoting';
+  await desk.showLive('42');
+  assert.ok(find(root, 'Request next legacy lender quote'));
+  stage = 'Funded';
+  await desk.showLive('42');
+  assert.ok(find(root, 'Send repayment from legacy customer'));
+});
+
+test('submission opens the new onchain ID and shows the mined transaction there only', async (t) => {
+  const hash = '0x' + 'ab'.repeat(32);
+  const previous = globalThis.location;
+  globalThis.location = { hash: '#/live' };
+  t.after(() => { globalThis.location = previous; });
+  t.mock.method(globalThis, 'FormData', function () {
+    return Object.entries({
+      customer: v.customer, lender1: v.lenders[0], lender2: v.lenders[1], lender3: v.lenders[2],
+      amount: '25000', maxFee: '650', number: 'INV-830', supplierName: 'Test supplier',
+    });
+  });
+  const { root, desk } = setup({
+    submitInvoice: async (invoice) => {
+      assert.equal(invoice.customer, v.customer);
+      assert.deepEqual(invoice.lenders, v.lenders);
+      assert.equal(invoice.amount, 25_000_000_000n);
+      assert.equal(invoice.maxFee, 650_000_000n);
+      return { hash, invoiceId: '42' };
+    },
+    readInvoice: async (id) => id === '42' ? { ...v, stage: 'Submitted' } : null,
+  });
+  await desk.showLive();
+  const form = root.querySelector('.desk-panel form');
+  form.dispatchEvent({ type: 'submit', currentTarget: form });
+  await tick();
+  assert.equal(location.hash, '#/live/42');
+  await desk.showLive('42');
+  assert.ok(root.querySelectorAll('a').some((a) => a.getAttribute('href') === `https://testnet.bscscan.com/tx/${hash}`));
+  await desk.showLive('43');
+  assert.match(root.textContent, /Invoice not found/);
+  assert.doesNotMatch(root.textContent, /Transaction mined/);
+});
+
+test('live desk renders all four roles with empty wallet fields for a new invoice', async () => {
+  const { root, desk } = setup();
   await desk.showLive(null, { role: 'supplier' });
   const tabs = root.querySelectorAll('.desk-role-tab').map((t) => t.textContent);
   assert.deepEqual(tabs, ['Supplier', 'Customer', 'Lender', 'Auditor']);
   assert.match(root.textContent, /Fund an invoice · Supplier/);
   assert.match(root.textContent, /Customer wallet/);
   assert.match(root.textContent, /Invite lender 1/);
-  assert.match(root.textContent, /Use test counterparties/);
-  assert.doesNotMatch(root.textContent, /Test panel|Counterparty set|Single-wallet sandbox/i);
-  const fillBtn = find(root, 'Use test counterparties');
-  fillBtn.click();
+  assert.doesNotMatch(root.textContent, /Use test counterparties|Test panel|Counterparty set|Single-wallet sandbox/i);
   const fieldVal = (name) => root.querySelectorAll('input').find((i) => i.getAttribute('name') === name).value;
-  assert.equal(fieldVal('customer'), v.customer);
-  assert.equal(fieldVal('lender1'), v.lenders[0]);
-  fillBtn.click();
-  assert.equal(fieldVal('lender1'), altLenders[0]);
+  assert.equal(fieldVal('customer'), '');
+  assert.equal(fieldVal('lender1'), '');
   await desk.showLive(null, { role: 'customer' });
   assert.match(root.textContent, /Customer desk/);
   await desk.showLive(null, { role: 'lender' });

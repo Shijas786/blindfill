@@ -32,10 +32,19 @@ async function batch(url, calls, fetcher) {
 
 const call = (to, data) => ({ method: 'eth_call', params: [{ to, data }, 'latest'] });
 const word = (hex, i) => hex.slice(2 + i * 64, 66 + i * 64);
+const addressWord = (hex, i) => `0x${word(hex, i).slice(-40)}`;
+
+export function invoiceWalletRole(invoice, address) {
+  if (!address) return 'Connect to see your role';
+  const matches = (party) => party.toLowerCase() === address.toLowerCase();
+  if (matches(invoice.supplier)) return 'Supplier';
+  if (matches(invoice.customer)) return 'Customer';
+  const slot = invoice.lenders.findIndex(matches) + 1;
+  return slot ? `Lender ${slot}` : 'Open to check auditor access';
+}
 
 /**
- * Reads how many invoices the contract holds and the public stage of the newest ones.
- * Resolves to { total, funded, refused, open, partial, invoices: [{ invoiceId, stage, winner }] }, newest first.
+ * Reads how many invoices the contract holds and the public stage and parties of the newest ones.
  */
 export async function readDeskStats(contract, { rpc = RPC_URLS, fetcher = (...a) => fetch(...a) } = {}) {
   let failure;
@@ -50,11 +59,17 @@ export async function readDeskStats(contract, { rpc = RPC_URLS, fetcher = (...a)
       for (let i = 0; i < ids.length; i += 50) {
         const chunk = ids.slice(i, i + 50);
         const raw = await batch(url, chunk.map((id) => call(contract, INVOICE + id.toString(16).padStart(64, '0'))), fetcher);
-        raw.forEach((hex, j) => invoices.push({
-          invoiceId: String(chunk[j]),
-          stage: STAGE_NAMES[Number.parseInt(word(hex, 2), 16)] ?? 'None',
-          winner: Number.parseInt(word(hex, 4), 16) || 0,
-        }));
+        raw.forEach((hex, j) => {
+          if (!/^0x[0-9a-f]{1600}$/i.test(hex)) throw new Error('Unexpected invoice response');
+          invoices.push({
+            invoiceId: String(chunk[j]),
+            supplier: addressWord(hex, 0),
+            customer: addressWord(hex, 1),
+            stage: STAGE_NAMES[Number.parseInt(word(hex, 2), 16)] ?? 'None',
+            winner: Number.parseInt(word(hex, 4), 16) || 0,
+            lenders: [9, 10, 11].map((slot) => addressWord(hex, slot)),
+          });
+        });
       }
       const tally = { funded: 0, refused: 0, open: 0, closed: 0 };
       for (const v of invoices) tally[stageGroup(v.stage)]++;

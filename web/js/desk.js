@@ -1,11 +1,9 @@
 import { h } from './dom.js';
 import { loadAdapter } from './evidence.js';
-import { addrLink, createVerifyControl, fact, txLink } from './links.js';
+import { addrLink, contractEventsLink, fact, txLink } from './links.js';
 import { parseAmount } from './money.js';
 import { isModuleLoadError, RELOAD_MESSAGE } from './network.js';
 import evidence from '../evidence.json' with { type: 'json' };
-
-export const exampleNames = { honest: 'Matching invoice', inflated: 'Tenfold claim', repledged: 'Second pledge' };
 
 export const FAUCET = 'https://www.bnbchain.org/en/testnet-faucet';
 
@@ -34,7 +32,7 @@ export function availableActions(v) {
   if (v.stage === 'Checking') list.push('publishDecision');
   if (v.stage === 'Quoting') {
     if (v.quotes === 3 || v.chainTime >= v.quoteDeadline) list.push('closeQuotes');
-    else if (v.testLenders && !v.quotes) list.push('quoteWithTestLenders');
+    else if (v.testLenders) list.push('quoteWithTestLenders');
     else if (v.slot && !v.quotedAt[v.slot - 1]) list.push('quote');
   }
   if (v.stage === 'Closed') list.push('settleInvoice');
@@ -49,11 +47,11 @@ export function availableActions(v) {
 }
 
 const labels = {
-  quoteWithTestLenders: 'Request three test lender quotes & close',
+  quoteWithTestLenders: 'Request legacy lender quotes & close',
   publishDecision: 'Publish signed decision',
   closeQuotes: 'Close quotes',
   settleInvoice: 'Verify winner & settle',
-  finishRepayment: 'Verify repayment',
+  finishRepayment: 'Publish signed repayment result',
   releasePledge: 'Waive repayment & release',
   expireInvoice: 'Expire & refund',
 };
@@ -87,7 +85,7 @@ const ROLE_VIEWS = {
     steps: [
       '1. Enter the onchain invoice ID shared by your supplier.',
       '2. Encrypt the matching supplier name, reference, and amount from your books.',
-      '3. Once funded, authorize BlindFill for 24h and repay the face value to release the pledge.',
+      '3. Once funded, authorize BlindFill for 24h and send repayment. Then publish the signed repayment result to release the pledge if payment cleared.',
     ],
   },
   lender: {
@@ -118,12 +116,8 @@ export function initDesk(root, wallet, load = loadAdapter) {
   let selected = null;
   let selectedRole = 'supplier';
   let last = null;
-  let customerCopy = null;
-  let latestRecords = [];
-  const recordFor = (invoiceId) => [...latestRecords, ...(evidence.records ?? [])].find((r) => String(r.invoiceId) === String(invoiceId)) ?? null;
   const reset = () => {
     last = null;
-    customerCopy = null;
     if (visible) showLive(selected, { role: selectedRole });
   };
   wallet.subscribe(reset);
@@ -132,7 +126,6 @@ export function initDesk(root, wallet, load = loadAdapter) {
     visible = true;
     selected = id;
     if (role && DESK_ROLES.some(([key]) => key === role)) selectedRole = role;
-    if (customerCopy?.id !== id) customerCopy = null;
     const epoch = ++generation;
     const address = wallet.state.address;
     const current = () => visible && generation === epoch && wallet.state.address === address;
@@ -159,10 +152,10 @@ export function initDesk(root, wallet, load = loadAdapter) {
       if (!/^[1-9]\d{0,17}$/.test(next)) return void (message.textContent = 'Enter a positive numeric invoice ID.');
       if (id === next) showLive(next);
       else location.hash = `#/live/${next}`;
-    } }, field('Onchain invoice ID', 'invoice', id ?? '', '1'), h('button', { class: 'desk-btn', text: 'Look up' }),
+    } }, field('Onchain invoice ID', 'invoice', id ?? ''), h('button', { class: 'desk-btn', text: 'Look up' }),
     id && h('a', { href: `#/live/${selectedRole}`, text: 'Back to role desk →' }));
     root.replaceChildren(roleBar, lookup, message, content);
-    if (last?.id === id) message.append('Confirmed · ', txLink(last.hash));
+    if (last?.id === id) message.append('Transaction mined · ', txLink(last.hash));
     last = null;
     let chain;
     let busy = false;
@@ -215,51 +208,26 @@ export function initDesk(root, wallet, load = loadAdapter) {
       run((opts) => send(data, opts));
     } }, fields, h('button', { class: 'desk-btn solid', text: title }));
 
-    function invoiceFields(values) {
-      return [field('Supplier legal name', 'supplierName', values?.supplierName, 'Name on the invoice'),
-        field('Invoice reference', 'number', values?.number, 'INV-2041'),
-        field('Amount · cUSDCMock', 'amount', values?.amount, '25000')];
+    function invoiceFields() {
+      return [field('Supplier legal name', 'supplierName', '', 'Name on the invoice'),
+        field('Invoice reference', 'number', '', 'Reference on the invoice'),
+        field('Amount · cUSDCMock', 'amount')];
     }
 
     function create() {
-      const demo = chain.testParties();
-      const customerInput = field('Customer wallet', 'customer', '', '0x…');
-      const lenderInputs = [1, 2, 3].map((i) => field(`Invite lender ${i}`, `lender${i}`, '', '0x…'));
-      let panelIndex = 0;
-      const fillButton = h('button', {
-        class: 'desk-btn',
-        type: 'button',
-        onclick() {
-          const panelAddresses = demo.panels[panelIndex] ?? demo.panels[0] ?? [];
-          customerInput.querySelector('input').value = demo.customer;
-          lenderInputs.forEach((wrap, i) => { wrap.querySelector('input').value = panelAddresses[i] ?? ''; });
-          panelIndex = (panelIndex + 1) % Math.max(1, demo.panels.length);
-          fillButton.textContent = panelIndex === 1 ? 'Use alternate test lenders' : 'Use test counterparties';
-        },
-        text: 'Use test counterparties',
-      });
-      const helper = row(
-        note('Enter your customer and three lender wallet addresses, or'),
-        fillButton,
-      );
       return panel('Fund an invoice · Supplier',
-        note('Your browser encrypts the reference, amount and fee limit. Addresses stay public. Quotes are open for 15 minutes.'),
-        form('Encrypt & submit', [helper, customerInput, ...lenderInputs,
+        note('Enter distinct wallet addresses for your customer and three lenders. Your browser encrypts the invoice fingerprint, amount and fee limit. Addresses stay public. Once accepted, quotes are open for 15 minutes.'),
+        form('Encrypt & submit', [field('Customer wallet', 'customer', '', '0x…'),
+          ...[1, 2, 3].map((i) => field(`Invite lender ${i}`, `lender${i}`, '', '0x…')),
           ...invoiceFields(),
-          field('Maximum fee · cUSDCMock', 'maxFee', '', '650')],
+          field('Maximum fee · cUSDCMock', 'maxFee')],
           async (data, opts) => {
             const amount = units(data.amount);
             const maxFee = units(data.maxFee, { allowZero: true });
             if (maxFee >= amount) throw new Error('Use a fee below the invoice amount.');
             const customer = String(data.customer ?? '').trim();
             const lenders = [data.lender1, data.lender2, data.lender3].map((a) => String(a ?? '').trim());
-            const usingTestCustomer = customer.toLowerCase() === demo.customer.toLowerCase();
-            if (usingTestCustomer && amount > 1000000n * chain.UNIT) throw new Error('Test counterparty invoices are limited to 1,000,000 cUSDCMock.');
-            const result = await chain.submitInvoice({ ...data, amount, maxFee, customer, lenders }, opts);
-            if (current() && usingTestCustomer) {
-              customerCopy = { id: result.invoiceId, supplierName: data.supplierName, number: data.number, amount: data.amount };
-            }
-            return result;
+            return chain.submitInvoice({ ...data, amount, maxFee, customer, lenders }, opts);
           }));
     }
 
@@ -270,20 +238,18 @@ export function initDesk(root, wallet, load = loadAdapter) {
         const next = jump.elements.invoice.value.trim();
         if (!/^[1-9]\d{0,17}$/.test(next)) return void (message.textContent = 'Enter a positive numeric invoice ID.');
         location.hash = `#/live/${next}`;
-      } }, field('Invoice ID', 'invoice', '', 'e.g. 11'), h('button', { class: 'desk-btn solid', text: cfg.cta }));
+      } }, field('Invoice ID', 'invoice'), h('button', { class: 'desk-btn solid', text: cfg.cta }));
       return panel(cfg.title,
         note(cfg.lead),
         h('ol', {}, cfg.steps.map((step) => h('li', {}, step))),
-        jump,
-        row(h('a', { href: '#/live/1', text: 'Inspect invoice #1 (funded & audited) →' }),
-          h('a', { href: '#/live/11', text: 'Inspect invoice #11 (separate wallets) →' })));
+        jump);
     }
 
     function action(v, key) {
       switch (key) {
         case 'confirm':
-          return form('Encrypt customer copy', [note(v.testCustomer ? 'This customer is a test counterparty, so your wallet enters its books. A different amount or reference is refused as a mismatch.' : 'Use your own books. Never copy an unverified claim.'), ...invoiceFields(v.testCustomer && customerCopy)],
-            (data, opts) => chain.confirmInvoice(id, { ...data, amount: units(data.amount), demo: v.testCustomer }, opts));
+          return form('Encrypt customer copy', [note(v.testCustomer ? 'This historical invoice uses a legacy customer contract. Enter its customer copy using the supplier wallet.' : 'Use your own books. Never copy an unverified claim.'), ...invoiceFields()],
+            (data, opts) => chain.confirmInvoice(id, { ...data, amount: units(data.amount), legacyCustomer: v.testCustomer }, opts));
         case 'quote':
           return form('Encrypt fee & prefund', [note('Decrypt the invoice amount and check your balance first. You can quote only once. Without enough cUSDCMock to cover the full amount, your quote cannot win. Funded quotes lock the amount until settlement or expiry.'), field('Fee · cUSDCMock', 'fee')],
             (data, opts) => chain.quoteFee(id, units(data.fee, { allowZero: true }), opts));
@@ -291,9 +257,9 @@ export function initDesk(root, wallet, load = loadAdapter) {
           return form('Grant permanent access', [note('The auditor can decrypt this invoice’s amount, winning fee and advance. This cannot be undone.'), field('Auditor wallet', 'auditor', '', '0x…')],
             (data, opts) => chain.addAuditor(id, data.auditor, opts));
         case 'repay':
-          return button(v.testCustomer ? 'Repay from test customer' : 'Repay in full', () => run((opts) => chain.repayInvoice(id, { demo: v.testCustomer }, opts)), true);
+          return button(v.testCustomer ? 'Send repayment from legacy customer' : 'Send repayment', () => run((opts) => chain.repayInvoice(id, { legacyCustomer: v.testCustomer }, opts)), true);
         default:
-          return button(labels[key], () => {
+          return button(key === 'quoteWithTestLenders' && v.quotes ? 'Request next legacy lender quote' : labels[key], () => {
             if (key === 'releasePledge' && !confirm('Release this pledge without proof of payment? Repayment through BlindFill will no longer be possible.')) return;
             run((opts) => chain[key](id, opts));
           }, true);
@@ -304,17 +270,15 @@ export function initDesk(root, wallet, load = loadAdapter) {
       const v = await chain.readInvoice(id);
       if (!current()) return;
       if (!v) return content.append(panel('Invoice not found', note('Check the ID or wait for your transaction to be indexed.')));
-      if (v.stage !== 'Submitted') customerCopy = null;
       const actions = address ? availableActions(v) : [];
-      const record = recordFor(id);
-      const proof = record ? createVerifyControl(record, load) : null;
       content.prepend(panel(`Invoice #${id} · ${v.stage}`,
         note(`Viewing as ${v.role} · ${v.quotes}/3 quotes${v.winner ? ` · Lender ${v.winner} won` : ''}`),
         v.stage === 'Quoting' && note(`Deadline: ${new Date(v.quoteDeadline * 1000).toLocaleString()}`),
+        v.stage === 'Repaying' && note('The repayment transaction was mined, but the pledge is still active. Publish the signed repayment result. The pledge is released only if payment cleared.'),
+        v.stage === 'Repaid' && note('The signed repayment result confirmed payment and released the pledge.'),
         h('dl', {}, fact('Supplier', addrLink(v.supplier)), fact('Customer', addrLink(v.customer)),
           v.lenders.map((a, i) => fact(`Lender ${i + 1}${v.quotedAt[i] ? ' · quoted' : ''}`, addrLink(a)))),
-        row(button('Refresh', () => showLive(id)), v.role !== 'observer' && button('Decrypt my fields', () => run(() => chain.readMyView(id), true)), proof?.button),
-        proof?.verdict,
+        row(button('Refresh', () => showLive(id)), v.role !== 'observer' && button('Decrypt my fields', () => run(() => chain.readMyView(id), true)), contractEventsLink(evidence.deployment.blindFill)),
         actions.map((key) => action(v, key))));
     }
 
@@ -334,11 +298,6 @@ export function initDesk(root, wallet, load = loadAdapter) {
             h('li', {}, '2. As Supplier, encrypt and submit an invoice; as Customer, Lender, or Auditor, open an invoice ID.'),
             h('li', {}, '3. BlindFill matches books, selects the lowest sealed fee, and settles confidentially onchain.')),
           row(button('Connect wallet', () => wallet.connect(), true), h('a', { href: '#/dashboard', text: 'Open Dashboard →' }))));
-        if (!id) content.append(panel('Inspect a verified invoice',
-          note('Look up any public invoice by ID, or open one with published receipts. No signature needed.'),
-          h('ol', {}, evidence.records.map(({ invoiceId, flow, winner }) => h('li', {},
-            h('a', { href: `#/live/${invoiceId}`, text: `#${invoiceId} · ${exampleNames[flow]} →` }),
-            h('p', { 'data-verdict': winner ? 'funded' : 'refused', text: winner ? 'Funded and repaid' : 'Refused' }))))));
       }
       if (id) {
         const pending = panel(`Invoice #${id}`, note('Reading the public record from BSC testnet…'));
@@ -352,7 +311,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
         note('Only independent lenders and customers need tokens and operator access. Authorizing lets BlindFill transfer cUSDCMock for 24 hours.'),
         row(button('Decrypt balance', () => run(async () => ({ usd: await chain.readMyBalance() }), true)),
           button('Claim 1M test tokens', () => run(chain.claimUsdc)),
-          button('Authorize for 24h', () => run(chain.authorize)),
+          button('Authorize BlindFill for 24h', () => run(chain.authorize)),
           button('Revoke', () => run(chain.revoke)))));
     } catch (error) {
       if (!current()) return;
@@ -363,8 +322,7 @@ export function initDesk(root, wallet, load = loadAdapter) {
 
   return {
     showLive,
-    setRecords(records) { latestRecords = Array.isArray(records) ? records : []; },
-    hideLive() { visible = false; generation++; customerCopy = null; last = null; root.replaceChildren(); },
+    hideLive() { visible = false; generation++; last = null; root.replaceChildren(); },
     revealLive() { root.scrollIntoView(); },
   };
 }

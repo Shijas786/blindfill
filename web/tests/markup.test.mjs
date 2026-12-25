@@ -22,7 +22,7 @@ test('every label[for] points at an id', () => {
 test('dashboard view contains no retired preview copy', () => {
   const dashboard = html
     .split('<!-- ============================== DASHBOARD ============================== -->')[1]
-    .split('<!-- ============================== RECEIPTS ============================== -->')[0];
+    .split('<!-- ============================== LIVE DESK ============================== -->')[0];
   const dashboardJs = readFileSync(new URL('js/dashboard.js', root), 'utf8');
   assert.match(dashboard, /id="view-dashboard"/);
   for (const source of [dashboard, dashboardJs]) assert.doesNotMatch(source, /mockup|veilpay|design preview|static/i);
@@ -31,30 +31,31 @@ test('dashboard view contains no retired preview copy', () => {
 test('dashboard role tabs control the labelled panel', () => {
   const dashboard = html
     .split('<!-- ============================== DASHBOARD ============================== -->')[1]
-    .split('<!-- ============================== RECEIPTS ============================== -->')[0];
+    .split('<!-- ============================== LIVE DESK ============================== -->')[0];
   const tabs = [...dashboard.matchAll(/<button\b[^>]*\brole="tab"[^>]*>/g)].map(([tab]) => tab);
   assert.equal(tabs.length, 4);
   for (const tab of tabs) assert.match(tab, /\baria-controls="role-panel"/);
   assert.match(dashboard, /id="role-panel" role="tabpanel" aria-labelledby="tab-supplier" tabindex="0"/);
 });
 
-test('the invoice desk styles and social preview ship with the demo', () => {
+test('the invoice desk styles and social preview ship with the app', () => {
   assert.match(html, /href="\.\/styles\/desk\.css"/);
   assert.match(html, /property="og:image" content="https:\/\/blindfill-invoices\.vercel\.app\/share\.png"/);
   const png = readFileSync(new URL('public/share.png', root));
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
 });
 
-test('demo, live desk and receipts share the invoice story', () => {
+test('dashboard, live desk and docs identify BlindFill and the network', () => {
   assert.match(html, /Zama/i);
   assert.match(html, /BSC testnet/i);
   assert.match(html, /github\.com\/Shijas786\/blindfill/i);
-  for (const id of ['live-root', 'deploy-root', 'evidence-root']) assert.ok(ids.has(id));
+  for (const id of ['live-root', 'dashboard-root', 'docs-contracts']) assert.ok(ids.has(id));
   for (const src of [html, ...js.map(([, src]) => src)]) assert.doesNotMatch(src, /\b(EURC|RFQ|Practice|dealer)\b/i);
   for (const doc of ['README.md', '../README.md']) {
     const content = readFileSync(new URL(doc, root), 'utf8');
     assert.match(content, /no monetary value/i);
     assert.match(content, /cUSDCMock/);
+    assert.doesNotMatch(content, /\bdemo\b|sandbox|simulation|mockup|Run live|Replay recorded/i);
   }
 });
 
@@ -77,13 +78,21 @@ test('top navigation stays product-first and exposes Docs and Contract links', (
   assert.doesNotMatch(html, /Recorded demo · Test tokens with no monetary value/);
 });
 
-test('the homepage leads with the no-wallet replay before the explainer', () => {
+test('the homepage leads with wallet connection and lookup, without scripted controls', () => {
+  assert.match(html, /<body data-view="dashboard">/);
+  assert.match(html, /<section[^>]+id="view-dashboard"[^>]+aria-labelledby="dashboard-title">/);
   const cta = html.match(/<div class="hero-cta">([\s\S]*?)<\/div>/)?.[1] ?? '';
-  assert.match(cta, /<button class="btn btn-primary btn-lg"[^>]*data-run="replay"[^>]*>.*Try demo — no wallet<\/button>\s*<a class="btn btn-lg" href="#\/dashboard">Open Dashboard/);
-  assert.ok(html.indexOf('id="stage"') < html.indexOf('id="how-it-works"'), 'Interactive walkthrough precedes How it works');
-  const sample = html.match(/<figure id="sample"[^>]*>([\s\S]*?)<\/figure>/)?.[1] ?? '';
-  assert.match(sample, /data-sample="public"[^>]*>.*Public<\/button>/);
-  assert.match(sample, /data-sample="supplier"[^>]*>.*Supplier<\/button>/);
-  assert.match(sample, /<a id="sample-invoice-link" hidden>View invoice<\/a>/);
-  assert.doesNotMatch(sample, />\s*Recorded\b/);
+  assert.match(cta, /<button class="btn btn-primary" id="connect-dashboard"[^>]*>Connect wallet<\/button>\s*<a class="btn" href="#\/live">Open Live desk/);
+  for (const source of [html, ...js.map(([, src]) => src)]) {
+    assert.doesNotMatch(source, /Try demo|Run live|Replay recorded|Use test counterparties|sandbox|simulation|mockup|Brightside Furniture|Tenfold claim|Second pledge|#\/live\/(?:1|11)['"]/i);
+  }
+});
+
+test('Docs separates the invoice fingerprint, amount, fee limit and refusal rights', () => {
+  const table = html.match(/<h2 id="docs-privacy-title">[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/)?.[1];
+  assert.ok(table);
+  assert.match(table, /<td>Invoice fingerprint[^<]*<\/td><td>[^<]*not stored onchain<\/td><td>Supplier only;[^<]*Lenders and auditors cannot read the invoice number/);
+  assert.match(table, /<td>Invoice amount<\/td><td>[^<]*<\/td><td>Supplier, invited lenders after acceptance, optional auditor after funding/);
+  assert.match(table, /<td>Supplier’s fee limit<\/td><td>[^<]*<\/td><td>Supplier only<\/td>/);
+  assert.match(table, /<td>Refusal reason[^<]*<\/td><td>[^<]*<\/td><td>Supplier and customer; the public sees only “Refused”/);
 });

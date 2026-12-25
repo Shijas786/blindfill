@@ -100,6 +100,8 @@ export const TEST_CUSTOMER_ABI = [
   'function repay(uint256 id)',
 ]
 
+export const TEST_LENDER_ABI = ['function quote(uint256 id)']
+
 const KMS_ABI = [
   'function verifyDecryptionEIP712KMSSignatures(bytes32[] handles, bytes decryptedResult, bytes decryptionProof) returns (bool)',
 ]
@@ -996,12 +998,6 @@ export async function readGasBalance() {
   }
 }
 
-/** Test parties one wallet can run a whole invoice against, or null when none are deployed. */
-export function testParties() {
-  const d = evidence.deployment
-  return d?.testCustomer ? { customer: d.testCustomer, panels: structuredClone(d.testLenders) } : null
-}
-
 /** Supplier: encrypt one invoice in this browser and submit it. */
 export async function submitInvoice({ customer, lenders, supplierName, number, amount, maxFee, windowSeconds = 900 }, options) {
   const to = getAddress(customer)
@@ -1019,23 +1015,23 @@ export async function submitInvoice({ customer, lenders, supplierName, number, a
 }
 
 /**
- * Customer: confirm from its own books. With `demo`, the supplier's wallet writes the test customer's
- * books, which is only possible because that customer is a test contract.
+ * Customer: confirm from its own books. For an existing invoice with a legacy customer contract, the
+ * supplier's wallet enters the customer copy instead.
  */
-export const confirmInvoice = (id, { supplierName, number, amount, demo = false }, options) =>
+export const confirmInvoice = (id, { supplierName, number, amount, legacyCustomer = false }, options) =>
   invoiceWrite(options, async ({ fill, testCustomer, d, s, op, onStatus }) => {
     onStatus?.('Encrypting the customer’s copy in this browser')
     let target = testCustomer
-    let books = demo ? d.testCustomer : s.address
-    if (demo) {
+    let books = legacyCustomer ? d.testCustomer : s.address
+    if (legacyCustomer) {
       books = (await fill.invoice(BigInt(id))).customer
       op.check()
       if (!sameAddress(books, d.testCustomer)) target = new Contract(books, TEST_CUSTOMER_ABI, testCustomer.runner)
     }
     const fingerprint = invoiceFingerprint({ customer: books, supplierName, number })
-    const args = await encryptConfirmation(s.sdk, demo ? books : d.blindFill, s.address, { fingerprint, amount })
+    const args = await encryptConfirmation(s.sdk, legacyCustomer ? books : d.blindFill, s.address, { fingerprint, amount })
     op.check()
-    return (demo ? target : fill).confirm(BigInt(id), ...args)
+    return (legacyCustomer ? target : fill).confirm(BigInt(id), ...args)
   })
 
 /** Anyone: publish whether the invoice was accepted (1) or refused (0). */
@@ -1057,11 +1053,16 @@ export const quoteFee = (id, fee, options) =>
     return c.fill.quote(BigInt(id), ...args)
   })
 
-/** The invited test lenders quote and bidding closes, in one transaction. */
+/** Complete quotes for invoices submitted with legacy lender contracts. */
 export const quoteWithTestLenders = (id, options) =>
   invoiceWrite(options, async ({ fill, desk, d, op }) => {
     const v = await fill.invoice(BigInt(id))
     op.check()
+    const waiting = v.lenders.filter((_, i) => v.quotedAt[i] === 0n)
+    if (!waiting.length) return fill.close(BigInt(id))
+    if (waiting.length < v.lenders.length) {
+      return new Contract(waiting[0], TEST_LENDER_ABI, desk.runner).quote(BigInt(id))
+    }
     const current = new Set(d.testLenders.flat().map((a) => a.toLowerCase()))
     const target = v.lenders.every((a) => current.has(a.toLowerCase()))
       ? desk
@@ -1073,9 +1074,9 @@ export const closeQuotes = (id, options) => invoiceWrite(options, ({ fill }) => 
 /** Anyone: publish the winning slot, pay the supplier and refund the other lenders. */
 export const settleInvoice = (id, options) => publish(id, options, 'Closed', 'result', 'settle')
 
-export const repayInvoice = (id, { demo = false } = {}, options) =>
+export const repayInvoice = (id, { legacyCustomer = false } = {}, options) =>
   invoiceWrite(options, async (c) => {
-    if (demo) {
+    if (legacyCustomer) {
       const books = (await c.fill.invoice(BigInt(id))).customer
       c.op.check()
       const target = sameAddress(books, c.d.testCustomer) ? c.testCustomer : new Contract(books, TEST_CUSTOMER_ABI, c.testCustomer.runner)
