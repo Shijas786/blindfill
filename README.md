@@ -6,6 +6,19 @@
 
 Built with Zama FHE on BNB Smart Chain testnet (97). All amounts use Zama's six-decimal **cUSDCMock**. Use fictitious invoices only.
 
+## Check two real invoices, no wallet needed
+
+Both ran on BSC testnet with a separate wallet for the customer. Open one and press **Verify this invoice**. The page finds each step onchain and rechecks the Zama KMS signatures on every published result.
+
+![Invoice 35 verified against BSC testnet](docs/screenshots/invoice-35.png)
+
+| Invoice | What happened | Receipts |
+| --- | --- | --- |
+| [35: funded and repaid](https://blindfill-invoices.vercel.app/#/live/35) | The two copies matched. Lender 2 won and paid the supplier, then the customer repaid and the pledge was released. | [accepted](https://testnet.bscscan.com/tx/0x5f8eb91a73dc9c2b2bc7823b527bf3597dc1e58934f798f9e10d622f8344f48a) · [settled](https://testnet.bscscan.com/tx/0xfa45e4b29458bd1462e64bf719ac853451b2fff29d07267ef1fbd5e9a42693f0) · [repaid](https://testnet.bscscan.com/tx/0x8d757c8909294a714c9e0f68a62423656cddff77596aafac2eac4a6b2d4f7adb) · [released](https://testnet.bscscan.com/tx/0x2955f7a5294ea472194fe32200de60f2f3ede4702195fa7cb3f74084607d4212) |
+| [36: refused](https://blindfill-invoices.vercel.app/#/live/36) | It was compared with one open pledge and refused before any lender could quote. The public sees only the refusal; the supplier and customer can decrypt the reason. | [compared](https://testnet.bscscan.com/tx/0x914f0c716ae381ecd00ffcfea2082943555a6aa7edafcde88987e53f59d25ae8) · [refused](https://testnet.bscscan.com/tx/0xdb1ef14b1acbe93f4f5743ac3f8193512ea4f310d78971d33d7505e0a192460b) |
+
+The state comes from the contract, not from a saved session, so the links work in any browser.
+
 ## Use BlindFill on BSC testnet
 
 1. Connect separate wallets for the supplier, customer and three lenders. Each transacting wallet needs [tBNB for gas](https://www.bnbchain.org/en/testnet-faucet). The customer and lenders claim cUSDCMock and authorize BlindFill in Dashboard before repaying or quoting.
@@ -79,6 +92,17 @@ Decisions that move money are decrypted by the Zama KMS and checked onchain with
 
 A zero-knowledge proof can show that one invoice is well formed, but the duplicate check has to compare a new invoice with secrets from other suppliers that nobody holds together. FHE lets the contract compare encrypted fingerprints from different parties, pick the lowest of three sealed fees and pay out encrypted amounts, with no trusted matcher holding the plaintext.
 
+### How it compares
+
+These projects work on the same problems. The notes come from their public code and READMEs.
+
+| Project | What it does | What BlindFill does differently |
+| --- | --- | --- |
+| [Cifra](https://github.com/Jhaycrypt001/cifra) | Invoice factoring with Zama FHE. One pool advances 85% of an encrypted amount for a 2% fee. | Three lenders compete on a sealed fee. The customer must confirm the invoice, and it is checked against that customer's open pledges. |
+| [Facture](https://github.com/jagnani73/facture) | Invoices as bonds, with a registry that permanently binds each one to a public hash of debtor, reference and face value. | The fingerprint is encrypted, so an outsider cannot test guesses against it. The pledge ends on repayment, so it is not a permanent blacklist. |
+| [Ghost Finance](https://github.com/snehendu098/ghost) | Sealed-bid lending. Rates are decrypted inside a Chainlink enclave to match them. | Fees are compared as ciphertext in the contract. Losing fees are never decrypted for matching. |
+| [ConfidentialAuction](https://github.com/RegisGraptin/ConfidentialAuction) | Sealed-bid token auction on Zama fhEVM. Bids are decrypted after the auction to rank them. | Only the winning slot is made public. The winning fee stays between the supplier, the winner and any auditor the supplier adds. |
+
 ## Deployed contracts (BSC testnet, chain 97)
 
 | Contract | Address | Role |
@@ -93,14 +117,14 @@ Use Node 22.12+ and Git. Foundry is pinned through npm. The first build needs ne
 
 ```sh
 npm ci
-npm test                         # Foundry with Zama's local cleartext stack
+npm test                         # 32 Foundry tests with Zama's local cleartext stack
 npm run build                    # contracts, ABI comparison, Vite
-node --test web/tests/*.test.mjs # wallet, proofs, HTTP and UI
+node --test web/tests/*.test.mjs # 166 wallet, proof, HTTP and UI tests
 npm run verify                   # real BSC testnet reads, no wallet
 npm run dev
 ```
 
-[BlindFill on Sourcify](https://repo.sourcify.dev/97/0xE503eE5706e19095FaA03E713637Aa7F701760eA/) · [TestCounterparties](https://repo.sourcify.dev/97/0x02B79a93345A3d46e5d931501b9EAb97CfF8d73b/) · [Official cUSDCMock](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) · [Deployment and all receipts](web/evidence.json)
+The tests cover [inflated, invented and repeated invoices, racing confirmations, short repayments and forged proofs](test/BlindFill.t.sol). `npm run verify` checks the earlier runs recorded in [web/evidence.json](web/evidence.json).
 
 The app reads from public BSC testnet RPC endpoints. Override the command-line RPC with `BSC_TESTNET_RPC`. Browser wallet actions go directly to the deployed contracts.
 
