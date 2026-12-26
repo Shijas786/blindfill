@@ -1,6 +1,6 @@
 # BlindFill web
 
-Vite serves this directory. Run `npm ci` and `npm run dev` from the repository root. `npm run build` emits `dist/` with relative asset URLs for both the site root and GitHub Pages. Use only fictitious invoices and BSC testnet (97). **cUSDCMock has no monetary value.**
+Vite serves this directory. Run `npm ci` and `npm run dev` from the repository root. `npm run build` emits `dist/` with relative asset URLs for both the site root and GitHub Pages. Use only fictitious invoices and BSC testnet (97).
 
 ## Connect and find an invoice
 
