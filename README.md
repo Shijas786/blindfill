@@ -17,7 +17,9 @@ BlindFill checks for the duplicate and picks the cheapest lender while the finge
 1. Open [invoice 35](https://blindfill-invoices.vercel.app/#/live/35) and press **Verify this invoice**. Within about 15 seconds you should see five verified steps, from submission to repayment.
 2. Open [invoice 36](https://blindfill-invoices.vercel.app/#/live/36) and press the same button. You should see a signed refusal, and that no lender funded it.
 
-![Invoice 35 verified against BSC testnet](docs/screenshots/invoice-35.png)
+| Invoice 35: repaid | Invoice 36: refused, never funded |
+| --- | --- |
+| ![Invoice 35 verified on BSC testnet: accepted, funded by lender 2 and repaid](docs/screenshots/invoice-35.png) | ![Invoice 36 verified on BSC testnet: refused, with no funding or repayment, and the reason private](docs/screenshots/invoice-36.png) |
 
 | Invoice | What the chain shows | Receipts |
 | --- | --- | --- |
