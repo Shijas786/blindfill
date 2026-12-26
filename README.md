@@ -1,6 +1,6 @@
 # BlindFill
 
-**Get paid before your customer pays you.** A supplier invites three lenders to quote on an unpaid invoice. The cheapest funded offer within the supplier's limit wins, and the invoice stays pledged in BlindFill until it is repaid or the winning lender waives repayment.
+**Get paid before your customer pays you.** A supplier invites three lenders to quote on an unpaid invoice. The cheapest funded offer within the supplier's limit wins, and the invoice stays pledged in BlindFill until repayment is proven or the winning lender releases it.
 
 [Open app](https://blindfill-invoices.vercel.app/) · [Dashboard](https://blindfill-invoices.vercel.app/#/dashboard) · [Live desk](https://blindfill-invoices.vercel.app/#/live) · [Docs](https://blindfill-invoices.vercel.app/#/docs) · [Pages mirror](https://shijas786.github.io/blindfill/)
 
@@ -8,9 +8,9 @@ Runs on BNB Smart Chain testnet (97) with Zama FHE and Zama's six-decimal test t
 
 ## The problem
 
-Suppliers often wait weeks to be paid, so they borrow against the invoice. The same invoice can be pledged to two lenders, and neither would know. A shared public registry would catch that, but it would also show competitors who a supplier sells to and what it pays to borrow.
+Suppliers often wait weeks to be paid, so they borrow against the invoice. The same invoice can be pledged to two lenders, and neither would know. A shared public registry would catch that, but it would also expose invoice amounts and what a supplier pays to borrow, and let outsiders test guesses about specific invoices.
 
-BlindFill checks for the duplicate and picks the cheapest lender while the invoice details and fees stay encrypted.
+BlindFill checks for the duplicate and picks the cheapest lender while the fingerprint, amount and fees stay encrypted. It does not hide who is involved: the supplier, customer and lender wallets on each invoice are public.
 
 ## Check it in two minutes, no wallet needed
 
@@ -31,7 +31,9 @@ The page reads the contract and rechecks the Zama KMS signature on each publishe
 1. **Confirm.** The supplier submits an encrypted invoice fingerprint, amount and maximum fee. The customer submits its own encrypted copy from its books. Without that second copy there is no funding.
 2. **Reserve.** The contract compares both copies and checks every open pledge for that customer in one transaction. A new, matching invoice is reserved and opens for quotes. Anything else is refused.
 3. **Fund.** Each lender sends one sealed fee and escrows the full invoice amount. The lowest eligible fee wins. The supplier is paid the amount less the fee, and losing lenders are refunded in the same transaction.
-4. **Repay.** The customer pays the full amount to the winning lender. The pledge is released only when a signed result shows the payment cleared.
+4. **Repay.** The customer pays the full amount to the winning lender. A signed result showing the payment cleared marks the invoice **Repaid** and releases the pledge.
+
+The winning lender can also release a funded pledge itself, for example after being paid outside BlindFill. That marks the invoice **Released**, not Repaid. It proves no payment and says nothing about whether the debt was settled or forgiven. The customer can no longer repay that invoice through BlindFill.
 
 Deadlines, ties and refunds are covered in the [wallet guide](web/README.md#deadlines-ties-and-refunds).
 
@@ -39,10 +41,10 @@ Deadlines, ties and refunds are covered in the [wallet guide](web/README.md#dead
 
 | Encrypted | Public |
 | --- | --- |
-| Invoice fingerprint and amount | Wallet addresses and timing |
+| Invoice fingerprint and amount | Supplier, customer and lender wallets, and timing |
 | Supplier's maximum fee | Accepted or refused |
 | Every lender's fee | Which lenders quoted and which one won |
-| Advance, refunds and repayment amounts | Whether repayment cleared |
+| Advance, refunds and repayment amounts | Whether repayment cleared, or the lender released the pledge |
 | Reason for a refusal | Auditor grants and the number of pledges compared |
 
 | Role | What it can decrypt |
@@ -52,7 +54,7 @@ Deadlines, ties and refunds are covered in the [wallet guide](web/README.md#dead
 | Invited lender | The accepted amount and its own fee, escrow and refund; the winner also sees the advance |
 | Auditor | Amount, winning fee and advance on one funded invoice, after a permanent grant from the supplier ([example](https://testnet.bscscan.com/tx/0x304ff6d6703c2040e6aebe26ec97e2bba02fbdb546756a2decce82274cd7e25b)) |
 
-Addresses are **not anonymous**, and public outcomes can still hint at relationships or bounds on fees.
+Wallets are **not anonymous**. Anyone can see which supplier, customer and lender wallets share an invoice, and public outcomes can hint at bounds on fees.
 
 ## Why it needs FHE
 
@@ -157,7 +159,7 @@ This is an unaudited testnet prototype, not a credit guarantee.
 
 - **It trusts the customer** to keep consistent records, know the supplier and repay.
 - **The duplicate check covers this registry only.** Collusion, a second customer wallet, a different reference or financing elsewhere can bypass it.
-- **A released invoice can be pledged again.** There is no permanent blacklist.
+- **Once a pledge ends, the same invoice can be pledged again.** There is no permanent blacklist.
 - **Invoices have no enforceable due date.** If a repayment is sent but its proof can never be published, the pledge stays locked.
 - **Each customer has 64 pledge slots,** including pending checks. Checking against 63 pledges took 9,917,162 FHE cost units and about 3.77 million gas in a local test, not on testnet.
 
