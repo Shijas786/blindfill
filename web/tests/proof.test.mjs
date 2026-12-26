@@ -336,12 +336,12 @@ test('npm run verify exits nonzero on a mismatch', async () => {
   assert.doesNotMatch(out, /Verification unavailable/);
 });
 /** The same honest chain with its history: the invoice as it stood at each block. */
-function historyFor(record) {
+function historyFor(record, quietBlocks = 0) {
   const chain = chainFor(record, code);
   const txs = [...chain.txs.values()];
   const blocks = new Map();
   txs.forEach((tx, i) => {
-    const number = deployment.block + 1000 * (i + 1) ** 2;
+    const number = deployment.block + quietBlocks + 1000 * (i + 1) ** 2;
     blocks.set(number, { ...chain.blocks.get(tx.number), number });
     tx.number = number;
   });
@@ -463,7 +463,7 @@ test('a failed payment links the attempt and checks its signed result', async ()
 test('a missing submission record does not hide a valid confirmation', async () => {
   const submitted = fill.getEvent('Submitted').topicHash;
   for (const r of records) {
-    const chain = historyFor(r);
+    const chain = historyFor(r, 1_000_000);
     chain.failWhen = (m) => m.method === 'eth_getLogs' && [m.params[0].topics[0]].flat()[0] === submitted && 'rpc';
     await withChain(chain, async (rpc) => {
       const result = await verifyInvoice(r.invoiceId, { rpc });
