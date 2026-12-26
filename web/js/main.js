@@ -6,11 +6,7 @@ import evidence from '../evidence.json' with { type: 'json' };
 import { explorerAddressUrl, loadAdapter, shortHex } from './evidence.js';
 import { addrLink } from './links.js';
 import { createWallet, mountWalletButton } from './wallet.js';
-import geistLicense from '../fonts/OFL.txt?url';
-import frauncesLicense from '../fonts/Fraunces-OFL.txt?url';
 
-$('#geist-license').href = geistLicense;
-$('#fraunces-license').href = frauncesLicense;
 const contractHref = explorerAddressUrl(evidence.deployment?.blindFill);
 for (const link of [$('#header-contract-link'), $('#sidebar-contract-link'), $('#footer-contract-link')]) {
   if (contractHref) link.href = contractHref;
@@ -19,7 +15,7 @@ for (const link of [$('#header-contract-link'), $('#sidebar-contract-link'), $('
 const deploy = evidence.deployment ?? {};
 const contractRows = [
   ['BlindFill', 'Encrypted invoice matching, duplicate-pledge guard & sealed-bid settlement', deploy.blindFill],
-  ['cUSDCMock', 'Zama confidential test token on BSC testnet (no monetary value)', deploy.usd],
+  ['cUSDCMock', 'Zama confidential test token on BSC testnet', deploy.usd],
   ['Token claim contract', 'Wraps and sends cUSDCMock to your wallet when you claim test tokens', deploy.testDesk],
 ];
 $('#docs-contracts')?.replaceChildren(

@@ -53,10 +53,18 @@ test('dashboard, live desk and docs identify BlindFill and the network', () => {
   for (const src of [html, ...js.map(([, src]) => src)]) assert.doesNotMatch(src, /\b(EURC|RFQ|Practice|dealer)\b/i);
   for (const doc of ['README.md', '../README.md']) {
     const content = readFileSync(new URL(doc, root), 'utf8');
-    assert.match(content, /no monetary value/i);
+    assert.match(content, /BSC|BNB Smart Chain/);
+    assert.match(content, /testnet/i);
     assert.match(content, /cUSDCMock/);
     assert.doesNotMatch(content, /\bdemo\b|sandbox|simulation|mockup|Run live|Replay recorded/i);
   }
+});
+
+test('font licenses ship with the build without page links', () => {
+  for (const file of ['OFL.txt', 'Fraunces-OFL.txt']) {
+    assert.equal(readFileSync(new URL(`public/fonts/${file}`, root), 'utf8'), readFileSync(new URL(`fonts/${file}`, root), 'utf8'));
+  }
+  assert.doesNotMatch(html, /(Geist|Fraunces) license/i);
 });
 
 test('only testnet explorer links are built', () => {

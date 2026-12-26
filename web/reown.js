@@ -112,7 +112,7 @@ export function createModal(projectId) {
     projectId,
     metadata: {
       name: 'BlindFill',
-      description: 'Private invoice funding with Zama FHE. BSC testnet cUSDCMock only, no monetary value.',
+      description: 'Private invoice funding with Zama FHE. BSC testnet cUSDCMock only.',
       url,
       icons,
     },

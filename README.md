@@ -4,7 +4,7 @@
 
 [Open app](https://blindfill-invoices.vercel.app/) · [Dashboard](https://blindfill-invoices.vercel.app/#/dashboard) · [Live desk](https://blindfill-invoices.vercel.app/#/live) · [Docs](https://blindfill-invoices.vercel.app/#/docs) · [Pages mirror](https://shijas786.github.io/blindfill/)
 
-Built with Zama FHE on BNB Smart Chain testnet (97). All amounts use Zama's six-decimal **cUSDCMock**. Test tokens have **no monetary value**. Use fictitious invoices only.
+Built with Zama FHE on BNB Smart Chain testnet (97). All amounts use Zama's six-decimal **cUSDCMock**. Use fictitious invoices only.
 
 ## Use BlindFill on BSC testnet
 
