@@ -19,6 +19,13 @@ Use distinct supplier, customer and three lender addresses. Share the onchain ID
 
 The supplier can grant a separate auditor wallet permanent access to a funded invoice's amount, winning fee and advance. This does not include the invoice number, fingerprint, fee limit or losing offers. The supplier and customer can both decrypt the refusal reason for a refused invoice. Only the winning lender can waive repayment; waiver releases the pledge without proving payment and cannot be undone.
 
+## Deadlines, ties and refunds
+
+- A quote over the supplier's limit, or without the full invoice amount in escrow, cannot win. If two eligible fees are equal, the lower lender slot wins.
+- If no quote is eligible, every lender is refunded and the invoice's reservation is freed.
+- If a signed decision or winning result isn't published within 24 hours, anyone can **Expire & refund**. This never frees a funded loan.
+- A repayment shortfall moves nothing and leaves the pledge open.
+
 ## Development
 
 Set a Reown project ID as `VITE_REOWN_PROJECT_ID` at build time for WalletConnect. **Never put wallet keys in `VITE_` variables**; they ship to browsers.
