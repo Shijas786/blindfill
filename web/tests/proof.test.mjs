@@ -459,3 +459,15 @@ test('a failed payment links the attempt and checks its signed result', async ()
     });
   }
 });
+
+test('a missing submission record does not hide a valid confirmation', async () => {
+  const submitted = fill.getEvent('Submitted').topicHash;
+  for (const r of records) {
+    const chain = historyFor(r);
+    chain.failWhen = (m) => m.method === 'eth_getLogs' && [m.params[0].topics[0]].flat()[0] === submitted && 'rpc';
+    await withChain(chain, async (rpc) => {
+      const result = await verifyInvoice(r.invoiceId, { rpc });
+      assert.deepEqual(statuses(result).slice(0, 3), ['unverified', 'verified', 'verified']);
+    });
+  }
+});

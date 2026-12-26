@@ -1329,7 +1329,7 @@ export async function verifyInvoice(id, { rpc = HISTORY_RPC_URLS, onStatus } = {
 
     await step('confirm', 'Customer confirmation', async (add) => {
       if (stage === 'Submitted') return ['pending', 'The customer has not confirmed this invoice.']
-      const { args } = await add('Confirmation', 'Confirmed', async (b) => (await stageAt(b)) !== 1)
+      const { args } = await add('Confirmation', 'Confirmed', async (b) => (await stageAt(b)) > 1)
       if (args.check !== v.check) throw new Error('The confirmation produced a different check.')
       const who = result.testCustomer
         ? 'This historical invoice used a test customer contract: the supplier’s wallet entered the customer copy, so it is not independent confirmation.'
