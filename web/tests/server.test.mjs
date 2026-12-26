@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeApp } from '../../server/app.mjs';
-import { makeLimiter } from '../../server/limits.mjs';
-import { makeSender } from '../../server/runner.mjs';
+import { makeApp } from '../../legacy/server/app.mjs';
+import { makeLimiter } from '../../legacy/server/limits.mjs';
+import { makeSender } from '../../legacy/server/runner.mjs';
 
 const ORIGIN = 'https://site.example';
 

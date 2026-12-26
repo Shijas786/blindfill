@@ -2,8 +2,8 @@
 // Env: BLINDFILL_DEMO_WALLET_KEY (required), PORT, DEMO_ORIGINS, BSC_TESTNET_RPC.
 import { node } from '@zama-fhe/sdk/node'
 import { parseEther } from 'ethers'
-import { errorMessage, makeClient } from '../web/chain.js'
-import { cleanRecord, connect, log, redact, signerFromEnv } from '../scripts/lib.mjs'
+import { errorMessage, makeClient } from '../../web/chain.js'
+import { cleanRecord, connect, log, redact, signerFromEnv } from '../../scripts/lib.mjs'
 import { makeApp } from './app.mjs'
 import { makeLimiter } from './limits.mjs'
 import { runDemo, sweep } from './runner.mjs'

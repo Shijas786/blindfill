@@ -3,8 +3,8 @@
 import { node } from '@zama-fhe/sdk/node'
 import { Contract } from 'ethers'
 import { contracts, decryptHandles, makeClient } from '../web/chain.js'
-import { makeSender } from '../server/runner.mjs'
-import { confirmed, connect, fail, loadEvidence, log, signerFromEnv } from './lib.mjs'
+import { makeSender } from './server/runner.mjs'
+import { confirmed, connect, fail, loadEvidence, log, signerFromEnv } from '../scripts/lib.mjs'
 
 // BSC testnet ACL from @fhevm/solidity/config/ZamaConfig.sol.
 const ACL = '0x9Adac873Ae2f737AF011f0778305Cff0B220ac36'

@@ -1,7 +1,7 @@
 // Runs the three demo invoices onchain from one wallet: an honest one, one inflated tenfold and the
-// honest one pledged again to other lenders. Used by the demo server and by scripts/demo.mjs.
+// honest one pledged again to other lenders. Used by the demo server and by legacy/demo.mjs.
 import { randomInt } from 'node:crypto'
-import { gasPrice } from '../scripts/lib.mjs'
+import { gasPrice } from '../../scripts/lib.mjs'
 import {
   STAGES,
   UNIT,
@@ -13,7 +13,7 @@ import {
   errorMessage,
   invoiceFingerprint,
   parseLogs,
-} from '../web/chain.js'
+} from '../../web/chain.js'
 
 const WINDOW = 900
 export const SUPPLIER = 'Brightside Furniture'

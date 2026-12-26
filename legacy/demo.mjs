@@ -3,8 +3,8 @@
 import { node } from '@zama-fhe/sdk/node'
 import { formatEther } from 'ethers'
 import { makeClient, verifyEvidence } from '../web/chain.js'
-import { makeSender, runDemo } from '../server/runner.mjs'
-import { cleanRecord, confirmed, connect, fail, loadEvidence, log, rpcUrl, saveEvidence, signerFromEnv, tbnb } from './lib.mjs'
+import { makeSender, runDemo } from './server/runner.mjs'
+import { cleanRecord, confirmed, connect, fail, loadEvidence, log, rpcUrl, saveEvidence, signerFromEnv, tbnb } from '../scripts/lib.mjs'
 
 async function main() {
   const provider = await connect()

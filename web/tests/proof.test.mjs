@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { AbiCoder, Interface, Result, ZeroAddress, ZeroHash, getAddress, id as hashText, keccak256, toBeHex, zeroPadValue } from 'ethers';
-import { BLINDFILL_ABI, KMS_VERIFIER, getDeployment, getEvidence, readInvoice, verifyEvidence, viewEntries } from '../chain.js';
+import { BLINDFILL_ABI, KMS_VERIFIER, getDeployment, getEvidence, readInvoice, verifyEvidence, verifyInvoice, viewEntries } from '../chain.js';
 import { normalizeVerification } from '../js/evidence.js';
 
 const deployment = getDeployment();
@@ -89,17 +89,17 @@ function chainFor(record, code) {
   return { code, blocks, txs, invoice, id, check, cleared, winner };
 }
 
-function call(chain, { to, data }) {
+function call(chain, { to, data }, blockTag) {
   if (getAddress(to) === getAddress(KMS_VERIFIER)) {
     const [handles, clear, proof] = kms.decodeFunctionData('verifyDecryptionEIP712KMSSignatures', data);
-    const values = { [chain.check]: +!!chain.winner, [chain.cleared]: 1, [RESULT]: chain.winner };
+    const values = { [chain.check]: +!!chain.winner, [chain.cleared]: chain.clearedValue ?? 1, [RESULT]: chain.winner };
     const ok = handles.length === 1 && clear === coder.encode(['uint8'], [values[handles[0]]]) && proof === PROOF;
     return coder.encode(['bool'], [ok]);
   }
   const parsed = fill.parseTransaction({ data });
   if (parsed.name === 'usd') return coder.encode(['address'], [deployment.usd]);
   if (parsed.name === 'invoice') return fill.encodeFunctionResult('invoice', [
-    parsed.args.id === chain.id ? chain.invoice : [ZeroAddress, ZeroAddress, ...Array(7).fill(0),
+    parsed.args.id === chain.id ? chain.invoiceAt?.(Number(blockTag)) ?? chain.invoice : [ZeroAddress, ZeroAddress, ...Array(7).fill(0),
       Array(3).fill(ZeroAddress), [0, 0, 0], ...Array(10).fill(ZeroHash)],
   ]);
   throw new Error(`unmocked call ${parsed.name}`);
@@ -113,7 +113,15 @@ function rpc(chain, { method, params }) {
     case 'eth_chainId': return chain.chainId ?? '0x61';
     case 'eth_blockNumber': return hex(Math.max(...chain.blocks.keys()));
     case 'eth_getCode': return getAddress(params[0]) === getAddress(deployment.blindFill) ? chain.code : '0x';
-    case 'eth_call': return call(chain, params[0]);
+    case 'eth_call': return call(chain, params[0], params[1]);
+    case 'eth_getLogs': {
+      const [{ topics, fromBlock, toBlock }] = params;
+      return [...chain.txs.values()].filter((t) => t.number >= Number(fromBlock) && t.number <= Number(toBlock))
+        .flatMap((t) => t.logs.filter((l) => l.topics[0] === [topics[0]].flat()[0] && l.topics[1] === topics[1]).map((l) => ({
+          ...l, blockHash: chain.blocks.get(t.number).hash, blockNumber: hex(t.number), transactionHash: t.hash,
+          transactionIndex: '0x0', logIndex: '0x0', removed: false,
+        })));
+    }
     case 'eth_getTransactionByHash':
       if (!tx) return null;
       return {
@@ -326,4 +334,140 @@ test('npm run verify exits nonzero on a mismatch', async () => {
   assert.match(out, /Check failed/);
   assert.doesNotMatch(out, /NOT CONFIRMED/);
   assert.doesNotMatch(out, /Verification unavailable/);
+});
+/** The same honest chain with its history: the invoice as it stood at each block. */
+function historyFor(record, quietBlocks = 0) {
+  const chain = chainFor(record, code);
+  const txs = [...chain.txs.values()];
+  const blocks = new Map();
+  txs.forEach((tx, i) => {
+    const number = deployment.block + quietBlocks + 1000 * (i + 1) ** 2;
+    blocks.set(number, { ...chain.blocks.get(tx.number), number });
+    tx.number = number;
+  });
+  const stages = record.winner ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 8];
+  const invoice = [...chain.invoice];
+  invoice[7] = record.winner ? 900 : 0;
+  const invoiceAt = (block) => {
+    const done = txs.filter((t) => t.number <= block).length;
+    const at = [...invoice];
+    at[2] = done ? stages[done - 1] : 0;
+    if (done < 6) at[20] = ZeroHash;
+    return done ? at : [ZeroAddress, ZeroAddress, ...Array(7).fill(0), Array(3).fill(ZeroAddress), [0, 0, 0], ...Array(10).fill(ZeroHash)];
+  };
+  return { ...chain, blocks, invoiceAt };
+}
+
+const statuses = (result) => result.steps.map((s) => s.status);
+
+test('an invoice verifies from chain history alone and finds the published transactions', async () => {
+  for (const r of records) {
+    await withChain(historyFor(r), async (rpc) => {
+      const result = await verifyInvoice(r.invoiceId, { rpc });
+      assert.equal(result.ok, true, result.error ?? JSON.stringify(result.steps));
+      assert.deepEqual(statuses(result), ['verified', 'verified', 'verified', ...(r.winner ? ['verified', 'verified'] : ['none', 'none'])]);
+      assert.deepEqual(result.steps.flatMap((s) => s.txs.map((t) => t.hash.toLowerCase())),
+        (r.winner ? ['submit', 'confirm', 'decide', 'close', 'settle', 'repay', 'release'] : ['submit', 'confirm', 'decide']).map((k) => r.txs[k].toLowerCase()));
+    });
+  }
+});
+
+test('missing or mismatched evidence leaves only its own step unverified', async () => {
+  const missing = historyFor(filled);
+  const settled = fill.getEvent('Settled').topicHash;
+  missing.failWhen = (m) => m.method === 'eth_getLogs' && [m.params[0].topics[0]].flat()[0] === settled && 'rpc';
+  await withChain(missing, async (rpc) => {
+    const result = await verifyInvoice(filled.invoiceId, { rpc });
+    assert.equal(result.ok, false);
+    assert.deepEqual(statuses(result), ['verified', 'verified', 'verified', 'unverified', 'verified']);
+  });
+  await withChain({ ...historyFor(filled), winner: 0 }, async (rpc) => {
+    const result = await verifyInvoice(filled.invoiceId, { rpc });
+    assert.equal(result.ok, false);
+    assert.equal(result.steps[2].status, 'unverified');
+  });
+});
+
+test('a payment without its proof is pending and a waived pledge is never a verified repayment', async () => {
+  for (const [stage, expected] of [[6, 'pending'], [11, 'unverified']]) {
+    const chain = historyFor(filled);
+    const txs = [...chain.txs.values()];
+    const last = txs.at(-1);
+    const history = chain.invoiceAt;
+    if (stage === 6) chain.txs.delete(last.hash.toLowerCase());
+    else {
+      const released = fill.encodeEventLog('PledgeReleased', [chain.id]);
+      chain.txs = new Map([...txs.slice(0, 5), { ...last, logs: [{ address: deployment.blindFill, ...released }] }]
+        .map((t) => [t.hash.toLowerCase(), t]));
+    }
+    chain.invoiceAt = (block) => {
+      const at = [...history(Math.min(block, last.number - 1))];
+      if (stage === 11 && block >= last.number) at[2] = 11;
+      if (stage === 11) at[20] = ZeroHash;
+      return at;
+    };
+    await withChain(chain, async (rpc) => {
+      const result = await verifyInvoice(filled.invoiceId, { rpc });
+      assert.equal(result.stage, stage === 6 ? 'Repaying' : 'Released');
+      assert.equal(result.steps.at(-1).status, expected, result.steps.at(-1).detail);
+    });
+  }
+});
+
+test('an unreachable network never reads as verified', async () => {
+  await withChain({ ...historyFor(filled), failWhen: () => 'http' }, async (rpc) => {
+    const result = await verifyInvoice(filled.invoiceId, { rpc });
+    assert.equal(result.ok, false);
+    assert.ok(result.error);
+  });
+});
+
+/** The funded record, except that the published result says the payment did not clear. */
+function failedRepayment() {
+  const chain = historyFor(filled);
+  const last = [...chain.txs.values()].at(-1);
+  last.data = fill.encodeFunctionData('finishRepayment', [chain.id, 0, PROOF]);
+  last.logs = [{ address: deployment.blindFill, ...fill.encodeEventLog('RepaymentChecked', [chain.id, false]) }];
+  const history = chain.invoiceAt;
+  chain.invoiceAt = (block) => {
+    const at = [...history(block)];
+    if (block >= last.number) at[2] = 5;
+    return at;
+  };
+  chain.invoice = chain.invoiceAt(last.number);
+  return { ...chain, clearedValue: 0 };
+}
+
+test('a failed payment links the attempt and checks its signed result', async () => {
+  await withChain(failedRepayment(), async (rpc) => {
+    const result = await verifyInvoice(filled.invoiceId, { rpc });
+    const step = result.steps.at(-1);
+    assert.equal(result.stage, 'Funded');
+    assert.equal(step.status, 'pending', step.detail);
+    assert.match(step.detail, /did not clear.*KMS signatures match/);
+    assert.deepEqual(step.txs.map((t) => t.hash.toLowerCase()), [filled.txs.repay, filled.txs.release].map((h) => h.toLowerCase()));
+  });
+  const unsigned = { ...failedRepayment(), clearedValue: 1 };
+  const unrecorded = failedRepayment();
+  const checked = fill.getEvent('RepaymentChecked').topicHash;
+  unrecorded.failWhen = (m) => m.method === 'eth_getLogs' && [m.params[0].topics[0]].flat()[0] === checked && 'rpc';
+  for (const chain of [unsigned, unrecorded]) {
+    await withChain(chain, async (rpc) => {
+      const result = await verifyInvoice(filled.invoiceId, { rpc });
+      assert.equal(result.ok, false);
+      assert.equal(result.steps.at(-1).status, 'unverified');
+    });
+  }
+});
+
+test('a missing submission record does not hide a valid confirmation', async () => {
+  const submitted = fill.getEvent('Submitted').topicHash;
+  for (const r of records) {
+    const chain = historyFor(r, 1_000_000);
+    chain.failWhen = (m) => m.method === 'eth_getLogs' && [m.params[0].topics[0]].flat()[0] === submitted && 'rpc';
+    await withChain(chain, async (rpc) => {
+      const result = await verifyInvoice(r.invoiceId, { rpc });
+      assert.deepEqual(statuses(result).slice(0, 3), ['unverified', 'verified', 'verified']);
+    });
+  }
 });

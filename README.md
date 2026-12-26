@@ -120,13 +120,13 @@ The app reads from public BSC testnet RPC endpoints. Override the command-line R
 src/        BlindFill.sol (registry, quotes, settlement), TestCounterparties.sol (test customer and lenders)
 test/       Foundry tests with Zama's cleartext FHE stack
 scripts/    deployment and onchain verification tooling
-server/     legacy service, not used by the browser app
+legacy/     the earlier single-wallet runner, kept for history; not part of the browser app
 web/        Dashboard, Live desk (Supplier/Customer/Lender/Auditor), Docs, chain adapter and Node tests
 ```
 
 ## Limits and mainnet path
 
-This is an unaudited testnet prototype, not a credit guarantee. It trusts the customer to use consistent records, authenticate the supplier and repay. Collusion, a different customer account, inconsistent references or financing outside this registry can bypass the duplicate check. A released invoice is not permanently blacklisted.
+This is an unaudited testnet prototype, not a credit guarantee. It trusts the customer to use consistent records, authenticate the supplier and repay. Collusion, a different customer account, inconsistent references or financing outside this registry can bypass the duplicate check. A released invoice is not permanently blacklisted. Invoices have no enforceable due date, and there is no timeout once a repayment is sent: if its proof can never be published, the pledge stays locked.
 
 Each customer has 64 slots including pending checks. A local isolated confirmation against 63 existing pledges used 9,917,162 FHE cost units and about 3.77 million EVM gas. Those are local measurements, not testnet fees. The comparison tree limits sequential depth, but total work still grows with the number of pledges.
 
