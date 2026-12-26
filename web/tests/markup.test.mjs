@@ -67,6 +67,13 @@ test('font licenses ship with the build without page links', () => {
   assert.doesNotMatch(html, /(Geist|Fraunces) license/i);
 });
 
+test('the workspace sidebar leaves the testnet disclosure to the footer', () => {
+  const sidebar = html.match(/<aside class="dash-side"[\s\S]*?<\/aside>/)[0];
+  assert.match(sidebar, /BlindFill workspace/);
+  assert.doesNotMatch(sidebar, /BSC testnet|Test tokens only/i);
+  assert.match(html, /<footer[^>]*>[\s\S]*BSC testnet · cUSDCMock test tokens only\.[\s\S]*<\/footer>/);
+});
+
 test('only testnet explorer links are built', () => {
   for (const [file, src] of js) {
     for (const [url] of src.matchAll(/https?:\/\/[^\s'"`)]+bscscan\.com/gi)) assert.equal(url, 'https://testnet.bscscan.com', file);
