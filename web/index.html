@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="./styles/dashboard.css">
   <script type="module" src="./js/main.js"></script>
 </head>
-<body data-view="demo">
+<body data-view="dashboard">
   <a class="skip" href="#main">Skip to content</a>
 
   <header class="masthead">
@@ -48,165 +48,17 @@
   </header>
 
   <main id="main" tabindex="-1">
-    <!-- ============================== DEMO ============================== -->
-    <section class="view-demo view" id="view-demo" data-view="demo" aria-labelledby="demo-title">
-      <div class="hero">
-        <div class="hero-in">
-          <div class="hero-copy">
-            <p class="eyebrow"><span class="tag"><i></i>BSC testnet</span><span>Zama FHE</span></p>
-            <h1 class="display" id="demo-title" tabindex="-1" data-focus>Paid early.<br><em>Bids sealed.</em><span class="courier" data-courier></span></h1>
-            <p class="lede">Get cash for an unpaid invoice. Three lenders bid in private and the <strong>lowest eligible fee wins.</strong> BlindFill blocks a second loan while the invoice is pledged.</p>
-            <div class="hero-cta">
-              <button class="btn btn-primary btn-lg" type="button" data-run="replay"><span data-icon="play"></span>Try demo — no wallet</button>
-              <a class="btn btn-lg" href="#/dashboard">Open Dashboard <span aria-hidden="true">→</span></a>
-            </div>
-            <p class="hero-fine"><span data-icon="shield"></span>Live on BSC testnet. Claim test tokens in Dashboard or try the interactive walkthrough below.</p>
-          </div>
-          <figure id="sample" class="sample" aria-label="Recorded invoice attempts">
-            <div class="sample-stack">
-              <button type="button" class="backer prev" data-turn="-1" tabindex="-1" aria-label="Previous attempt"><span data-mark></span><b></b></button>
-              <button type="button" class="backer next" data-turn="1" tabindex="-1" aria-label="Next attempt"><span data-mark></span><b></b></button>
-              <article class="invoice" aria-live="polite" aria-atomic="true">
-                <div class="invoice-face">
-                  <div class="invoice-head"><span data-mark></span>Invoice <b id="number"></b></div>
-                  <span class="paid" id="sample-outcome"></span>
-                  <small id="business"></small>
-                  <dl class="invoice-fields" id="invoice-fields"></dl>
-                  <div class="banknote">
-                    <div id="engraving" aria-hidden="true"></div>
-                    <span id="cash-label"></span>
-                    <strong id="cash"></strong>
-                  </div>
-                  <div class="tear"></div>
-                  <div class="invoice-foot">
-                    <span data-icon="file"></span><b id="attempt"></b>
-                    <span id="hash-bars" aria-hidden="true"></span>
-                  </div>
-                </div>
-              </article>
-            </div>
-            <figcaption>
-              <div class="pager" role="group" aria-label="Change recorded attempt">
-                <button data-turn="-1" type="button" aria-label="Previous recorded attempt"><span data-icon="arrow"></span></button>
-                <span id="sample-index"></span>
-                <button data-turn="1" type="button" aria-label="Next recorded attempt"><span data-icon="arrow"></span></button>
-              </div>
-              <div class="perspective" role="group" aria-label="Preview invoice as">
-                <button type="button" data-sample="public" aria-pressed="false"><span data-icon="globe"></span>Public</button>
-                <button type="button" data-sample="supplier" aria-pressed="true"><span data-icon="user"></span>Supplier</button>
-              </div>
-              <a id="sample-invoice-link" hidden>View invoice</a>
-            </figcaption>
-          </figure>
-        </div>
-      </div>
-
-      <section class="stage" id="stage" aria-labelledby="stage-title">
-        <div class="stage-head">
-          <div>
-            <h2 id="stage-title" tabindex="-1">Interactive privacy <em>walkthrough</em></h2>
-            <p>No wallet needed. Inspect three recorded BSC testnet invoices or run a live settlement to compare what the public chain sees against each role.</p>
-          </div>
-          <div class="controls">
-            <button class="btn btn-primary" type="button" data-run="live"><span data-icon="play"></span><span>Run live</span></button>
-            <button class="btn" type="button" data-run="replay"><span data-icon="replay"></span>Replay recorded</button>
-            <a href="#/live" class="btn" id="check-receipts">Open Live desk <span aria-hidden="true">→</span></a>
-          </div>
-        </div>
-        <div class="cases" id="cases" role="group" aria-label="Choose an invoice"></div>
-        <div class="runbar" id="runbar" data-mode="replay">
-          <span class="mode" id="run-mode">Recorded</span>
-          <p id="run-status" role="status" aria-live="polite"></p>
-          <div class="playback" id="playback" hidden>
-            <button class="link-btn" id="pause" type="button">Pause</button>
-            <button class="link-btn" id="skip" type="button">Skip to end</button>
-          </div>
-          <span class="run-count" id="run-count"></span>
-          <span class="run-track" aria-hidden="true"><i id="run-fill"></i></span>
-        </div>
-        <p class="notice" id="notice" role="alert" hidden></p>
-
-        <div class="case-panel" id="case-panel">
-          <div class="steps-head"><h3 id="step-title"></h3><a href="#/verify">Verify onchain →</a></div>
-          <ol class="steps" id="steps" aria-label="Transactions for this invoice"></ol>
-
-          <div class="ledger-head">
-            <h3>Who can see what?</h3>
-            <fieldset class="roles">
-              <legend class="sr-only">Compare the public with</legend>
-              <label><input type="radio" name="role" value="supplier" checked><span>Supplier</span></label>
-              <label><input type="radio" name="role" value="customer"><span>Customer</span></label>
-              <label><input type="radio" name="role" value="lender"><span>Lender</span></label>
-              <label><input type="radio" name="role" value="auditor"><span>Auditor</span></label>
-            </fieldset>
-          </div>
-          <p class="explain">The walkthrough wallet shares example inputs, amounts and refusal reasons here. Only addresses, timing, decisions, winning slots and repayment are public onchain.</p>
-          <div class="ledger" role="table" aria-label="What the public and the chosen role can read">
-            <div role="rowgroup"><div class="lr lr-head" role="row">
-              <span role="columnheader">Field</span>
-              <span role="columnheader">Public chain</span>
-              <span role="columnheader" id="role-name">Supplier</span>
-            </div></div>
-            <div id="ledger" role="rowgroup"></div>
-          </div>
-          <p class="role-note" id="role-note" aria-live="polite"></p>
-          <p class="case-note" id="case-note"></p>
-          <p class="fine">cUSDCMock test tokens only on BSC testnet. No monetary value. Amounts rounded to the nearest cent.</p>
-        </div>
-      </section>
-
-      <section class="how" id="how-it-works" aria-labelledby="how-title">
-        <h2 id="how-title" tabindex="-1">How it works</h2>
-        <ol class="how-steps">
-          <li>
-            <span data-step-art="match"></span>
-            <h3>1. Match the invoice</h3>
-            <p>The supplier and the customer each encrypt their own copy of the invoice. The contract compares them without opening either.</p>
-          </li>
-          <li>
-            <span data-step-art="check"></span>
-            <h3>2. Block duplicates</h3>
-            <p>The contract checks the invoice against every open pledge that customer has confirmed. A duplicate is refused without revealing why.</p>
-          </li>
-          <li>
-            <span data-step-art="compete"></span>
-            <h3>3. Pay the supplier</h3>
-            <p>Three lenders post sealed fees and lock the full amount. The lowest fee within the supplier’s limit wins. The other two get refunds.</p>
-          </li>
-        </ol>
-        <p class="how-after">Proof of repayment releases the pledge. Amounts, fees and refusal reasons stay encrypted onchain. <a href="#/dashboard">Start onboarding in Dashboard →</a></p>
-      </section>
-
-      <section class="facts" aria-labelledby="facts-title">
-        <h2 id="facts-title">Encrypted state, verifiable settlement</h2>
-        <div class="facts-grid">
-          <div>
-            <h3>Onchain &amp; verifiable</h3>
-            <ul>
-              <li>The BlindFill contract, Zama FHE encryption and every linked transaction run live on BSC testnet.</li>
-              <li>The public sees addresses, timing, the decision, the winning slot and repayment clearance.</li>
-              <li>Duplicate checks cover open pledges for the same customer on BlindFill, not loans elsewhere.</li>
-            </ul>
-          </div>
-          <div>
-            <h3>Walkthrough &amp; testnet scope</h3>
-            <ul>
-              <li>The walkthrough wallet volunteers example inputs, amounts and refusal reasons so you can compare role views without connecting a wallet.</li>
-              <li>The walkthrough customer and lenders are contracts. Connect your own wallet in Dashboard or Live desk to transact with independent accounts.</li>
-              <li>Payments use Zama’s cUSDCMock test token. It has no monetary value.</li>
-            </ul>
-          </div>
-        </div>
-        <p class="facts-links"><a href="#/docs">Read protocol docs</a><a id="contract-link" target="_blank" rel="noopener noreferrer" hidden>View the contract on BscScan</a><a href="#/verify">Verify deployment</a><a href="https://github.com/Shijas786/blindfill" target="_blank" rel="noopener noreferrer">Read the source on GitHub</a></p>
-      </section>
-    </section>
 
     <!-- ============================== DASHBOARD ============================== -->
-    <section class="view view-dashboard" id="view-dashboard" data-view="dashboard" aria-labelledby="dashboard-title" hidden>
+    <section class="view view-dashboard" id="view-dashboard" data-view="dashboard" aria-labelledby="dashboard-title">
       <div class="rc-hero dash-hero">
         <p class="eyebrow">BlindFill <span>BSC testnet</span></p>
-        <h1 class="display display-s" id="dashboard-title" tabindex="-1" data-focus>Your <em>desk</em><span class="courier" data-courier></span></h1>
-        <p class="lede">Claim test tokens, pick your role and see what needs action next. Amounts, fees and balances stay encrypted with Zama FHE. cUSDCMock test tokens have no monetary value.</p>
+        <h1 class="display display-s" id="dashboard-title" tabindex="-1" data-focus>Invoice financing <em>desk</em><span class="courier" data-courier></span></h1>
+        <p class="lede">Connect your wallet to fund invoices, submit sealed quotes, or repay on BSC testnet. Amounts, fees and balances stay encrypted. cUSDCMock test tokens have no monetary value.</p>
+        <div class="hero-cta">
+          <button class="btn btn-primary" id="connect-dashboard" type="button">Connect wallet</button>
+          <a class="btn" href="#/live">Open Live desk · Look up an invoice</a>
+        </div>
       </div>
 
       <div class="dash-shell" id="dashboard-root">
@@ -229,7 +81,6 @@
             <div class="dash-nav-group">
               <span class="dash-caption">Protocol</span>
               <a class="dash-nav" href="#/docs">Docs</a>
-              <a class="dash-nav" href="#/verify">Verify deployment</a>
               <a class="dash-nav" id="sidebar-contract-link" href="https://testnet.bscscan.com/address/0xE503eE5706e19095FaA03E713637Aa7F701760eA" target="_blank" rel="noopener noreferrer">Contract ↗</a>
             </div>
           </nav>
@@ -241,7 +92,7 @@
             <div>
               <span class="dash-kicker">Overview</span>
               <h2>Funding overview</h2>
-              <p>One command surface for invoice financing: what needs action, what is encrypted and what happens next for the selected role.</p>
+              <p>See invoice activity onchain and what to do next in your role.</p>
             </div>
             <span class="dash-source" id="dash-wallet">Not connected</span>
           </div>
@@ -262,7 +113,7 @@
               <p>All transactions need tBNB for gas. Claim and authorize cUSDCMock only if you need it for a lender quote or customer repayment.</p>
               <ol class="dash-claim-steps">
                 <li data-claim-step="claim"><div><strong>Claim 1M test tokens</strong><span>cUSDCMock on BSC testnet has no monetary value.</span></div><span class="dash-step-state">Needs wallet</span></li>
-                <li data-claim-step="authorize"><div><strong>Authorize for 24h</strong><span>Needed for lender escrow and customer repayment.</span></div><span class="dash-step-state">Needs wallet</span></li>
+                <li data-claim-step="authorize"><div><strong>Authorize BlindFill for 24h</strong><span>Lets BlindFill transfer cUSDCMock from this wallet for lender escrow or customer repayment.</span></div><span class="dash-step-state">Needs wallet</span></li>
                 <li data-claim-step="desk"><div><strong>Open your role desk</strong><span>See the actions and encrypted fields for your role.</span></div><span class="dash-step-state">Needs wallet</span></li>
               </ol>
             </div>
@@ -272,9 +123,8 @@
                 <div class="dash-token-network"><span>BSC testnet</span><span id="dash-gas">tBNB for gas: —</span></div>
               </div>
               <div class="dash-claim-buttons">
-                <button class="btn btn-primary" id="connect-dashboard" type="button">Connect wallet</button>
                 <button class="btn btn-primary" id="claim-test" type="button" hidden>Claim 1M test tokens</button>
-                <button class="btn" id="authorize-test" type="button" hidden>Authorize for 24h</button>
+                <button class="btn" id="authorize-test" type="button" hidden>Authorize BlindFill for 24h</button>
                 <button class="btn" id="decrypt-balance" type="button" hidden>Decrypt balance</button>
                 <a class="btn btn-primary" id="open-role-desk" href="#/live/supplier" hidden>Open Supplier desk →</a>
               </div>
@@ -320,13 +170,13 @@
             <div class="dash-ledger-head">
               <div>
                 <h3 id="dash-ledger-title">Latest invoices</h3>
-                <p>Read live from BSC testnet. Open any invoice, or verify the published receipts.</p>
+                <p>The six newest invoices on BSC testnet. Open an invoice to see wallet actions or check an auditor grant.</p>
               </div>
-              <a class="btn btn-sm" href="#/verify">Verify all</a>
+              <a class="btn btn-sm" href="#/live">Look up by ID</a>
             </div>
             <div class="dash-table-wrap">
               <table class="dash-table">
-                <thead><tr><th>Invoice</th><th>Result</th><th>Role access</th><th>Proof</th></tr></thead>
+                <thead><tr><th>Invoice</th><th>Stage</th><th>Connected wallet’s role</th><th>Action</th></tr></thead>
                 <tbody id="ledger-rows"></tbody>
               </table>
             </div>
@@ -335,22 +185,6 @@
       </div>
     </section>
 
-    <!-- ============================== RECEIPTS ============================== -->
-    <section class="view view-receipts" id="view-receipts" data-view="receipts" aria-labelledby="receipts-title" hidden>
-      <div class="rc-hero">
-        <p class="eyebrow">BlindFill <span>Proof archive</span></p>
-        <h1 class="display display-s" id="receipts-title" tabindex="-1" data-focus>Receipts</h1>
-        <p class="lede">Verify recorded and live-run receipts on BSC testnet without a wallet. To inspect an invoice created with your own wallet, look it up in the <a href="#/live">live desk</a>. Test tokens have no monetary value.</p>
-        <span class="courier" id="archive-art"></span>
-      </div>
-      <div class="rc-toolbar">
-        <p class="adapter-status" id="adapter-status" role="status" data-state="idle"><i aria-hidden="true"></i><span>Not loaded yet</span></p>
-        <button class="btn btn-primary" id="evidence-retry" type="button">Refresh</button>
-      </div>
-      <div id="deploy-root"></div>
-      <h2 class="sr-only" id="evidence-title">Invoices</h2>
-      <div id="evidence-root" aria-busy="false" aria-labelledby="evidence-title"></div>
-    </section>
 
     <!-- ============================== LIVE DESK ============================== -->
     <section class="view view-live" id="view-live" data-view="live" aria-labelledby="live-view-title" hidden>
@@ -383,9 +217,12 @@
           <table class="dash-table">
             <thead><tr><th>Field</th><th>Public chain</th><th>Authorized roles</th></tr></thead>
             <tbody>
-              <tr><td>Invoice number &amp; amount</td><td>Encrypted (Zama FHE)</td><td>Supplier, customer, invited lenders after acceptance, optional auditor</td></tr>
-              <tr><td>Fee limit &amp; sealed lender bids</td><td>Encrypted (Zama FHE)</td><td>Each lender sees own bid; supplier &amp; winner see winning fee after settlement</td></tr>
-              <tr><td>Refusal reason (mismatch or duplicate)</td><td>Encrypted (Zama FHE)</td><td>Customer only; public sees only “Refused”</td></tr>
+              <tr><td>Invoice fingerprint (derived from supplier name and invoice number)</td><td>Encrypted (Zama FHE); the original name and number are not stored onchain</td><td>Supplier only; the customer submits its own encrypted fingerprint. Lenders and auditors cannot read the invoice number.</td></tr>
+              <tr><td>Invoice amount</td><td>Encrypted (Zama FHE)</td><td>Supplier, invited lenders after acceptance, optional auditor after funding. The customer submits its own amount.</td></tr>
+              <tr><td>Supplier’s fee limit</td><td>Encrypted (Zama FHE)</td><td>Supplier only</td></tr>
+              <tr><td>Sealed lender bids</td><td>Encrypted (Zama FHE)</td><td>Each lender sees its own bid; the supplier, winner and optional auditor see the winning fee after settlement.</td></tr>
+              <tr><td>Advance paid to the supplier</td><td>Encrypted (Zama FHE)</td><td>Supplier, winning lender, optional auditor</td></tr>
+              <tr><td>Refusal reason (mismatch or duplicate)</td><td>Encrypted (Zama FHE)</td><td>Supplier and customer; the public sees only “Refused”.</td></tr>
               <tr><td>cUSDCMock balances &amp; transfers</td><td>Encrypted (Zama FHE)</td><td>Token holder via signed EIP-712 user decryption</td></tr>
               <tr><td>Addresses, timestamps, decision, winner &amp; repayment</td><td>Public</td><td>Verifiable by anyone on BscScan and via Zama KMS signatures</td></tr>
             </tbody>
@@ -400,16 +237,16 @@
             <h3>Run an invoice with your wallet</h3>
             <ul>
               <li>Switch to <strong>BSC testnet (Chain 97)</strong> and hold a small amount of tBNB for gas.</li>
-              <li>Open <a href="#/dashboard">Dashboard</a> to claim 1M <code>cUSDCMock</code> test tokens and authorize BlindFill as operator for 24 hours.</li>
-              <li>Open <a href="#/live">Live desk</a> to submit an invoice, confirm as customer, post sealed lender quotes, settle, repay and release the pledge.</li>
+              <li>Lenders and the customer use <a href="#/dashboard">Dashboard</a> to claim 1M <code>cUSDCMock</code> test tokens and authorize BlindFill as operator for 24 hours before quoting or repaying.</li>
+              <li>Open <a href="#/live">Live desk</a> to submit an invoice or look up its onchain ID. After the customer sends repayment, publish the signed repayment result to release the pledge if payment cleared.</li>
             </ul>
           </div>
           <div>
             <h3>Independent verification</h3>
             <ul>
-              <li>Click <strong>Verify on BSC</strong> on any recorded invoice in <a href="#/dashboard">Dashboard</a> or <a href="#/live">Live desk</a> to check bytecode, event order and Zama KMS signatures live.</li>
-              <li>Open <a href="#/verify">Verify deployment</a> to run all recorded checks in one pass without connecting a wallet.</li>
-              <li>Or run <code>npm run verify</code> locally against BSC testnet RPC from the <a href="https://github.com/Shijas786/blindfill" target="_blank" rel="noopener noreferrer">GitHub repository</a>.</li>
+              <li>Look up any invoice by ID in the <a href="#/live">Live desk</a> without connecting a wallet. Its public stage and parties come directly from the deployed contract.</li>
+              <li>Use links in the desk to inspect your mined transactions or browse BlindFill’s public events on BscScan.</li>
+              <li>BlindFill verifies Zama’s signatures on the published decision, winning slot and repayment result onchain.</li>
             </ul>
           </div>
         </div>
@@ -420,7 +257,7 @@
   <footer class="site-foot">
     <p class="foot-brand"><span data-mark></span>BlindFill</p>
     <p>BSC testnet · cUSDCMock test tokens only · No monetary value.</p>
-    <p><a href="#/docs">Docs</a><a id="footer-contract-link" href="https://testnet.bscscan.com/address/0xE503eE5706e19095FaA03E713637Aa7F701760eA" target="_blank" rel="noopener noreferrer">Contract ↗</a><a href="#/verify">Verify deployment</a><a href="https://github.com/Shijas786/blindfill" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a id="geist-license">Geist license</a><a id="fraunces-license">Fraunces license</a></p>
+    <p><a href="#/docs">Docs</a><a id="footer-contract-link" href="https://testnet.bscscan.com/address/0xE503eE5706e19095FaA03E713637Aa7F701760eA" target="_blank" rel="noopener noreferrer">Contract ↗</a><a href="https://github.com/Shijas786/blindfill" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a id="geist-license">Geist license</a><a id="fraunces-license">Fraunces license</a></p>
   </footer>
 </body>
 </html>

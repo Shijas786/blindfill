@@ -349,6 +349,7 @@
   .dash-table { min-width: 0; }
   .dash-table thead { display: none; }
   .dash-table tr { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 7px 12px; padding: 12px 15px; border-bottom: 1px solid var(--line); }
+  .view-docs .dash-table tr { grid-template-columns: minmax(0, 1fr); }
   .dash-table tr:last-child { border-bottom: 0; }
   .dash-table td { padding: 0; border: 0; }
   .dash-table td:nth-child(3) { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }

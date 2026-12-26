@@ -16,7 +16,7 @@ export function parseAmount(input, { allowZero = false } = {}) {
   return { ok: true, units, error: null };
 }
 
-/** $27,193.48 from token units, rounded to the nearest cent for the demo. */
+/** $27,193.48 from token units, rounded to the nearest cent. */
 export function formatUsd(units) {
   const cents = (BigInt(units) + UNITS_PER_CENT / 2n) / UNITS_PER_CENT;
   return `$${(cents / 100n).toLocaleString('en-US')}.${pad(cents % 100n)}`;

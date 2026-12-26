@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_READ, readDeskStats, stageGroup } from '../js/stats.js';
+import { invoiceWalletRole, MAX_READ, readDeskStats, stageGroup } from '../js/stats.js';
 
 const CONTRACT = '0xE503eE5706e19095FaA03E713637Aa7F701760eA';
 const pad = (n) => n.toString(16).padStart(64, '0');
-const invoiceWords = (stage, winner = 0) => `0x${pad(1)}${pad(2)}${pad(stage)}${pad(3)}${pad(winner)}`;
+const address = (n) => `0x${n.toString(16).padStart(40, '0')}`;
+const parties = { supplier: address(10), customer: address(2), lenders: [3, 4, 5].map(address) };
+const invoiceWords = (stage, winner = 0) => `0x${[10, 2, stage, 3, winner, 0, 900, 0, 0, 3, 4, 5, ...Array(13).fill(0)].map(pad).join('')}`;
 
 function rpc({ chain = '0x61', count = 3, stages = { 1: [7, 2], 2: [8], 3: [1] } } = {}) {
   const seen = [];
@@ -27,9 +29,9 @@ test('reads invoice count and public stages, newest first', async () => {
   const { fetcher } = rpc();
   const stats = await readDeskStats(CONTRACT, { rpc: ['a'], fetcher });
   assert.deepEqual(stats.invoices, [
-    { invoiceId: '3', stage: 'Submitted', winner: 0 },
-    { invoiceId: '2', stage: 'Refused', winner: 0 },
-    { invoiceId: '1', stage: 'Repaid', winner: 2 },
+    { invoiceId: '3', stage: 'Submitted', winner: 0, ...parties },
+    { invoiceId: '2', stage: 'Refused', winner: 0, ...parties },
+    { invoiceId: '1', stage: 'Repaid', winner: 2, ...parties },
   ]);
   assert.deepEqual([stats.total, stats.funded, stats.refused, stats.open, stats.partial], [3, 1, 1, 1, false]);
 });
@@ -71,4 +73,23 @@ test('rejects malformed RPC answers', async () => {
 
 test('groups stages for the dashboard', () => {
   assert.deepEqual(['Repaying', 'Refused', 'Quoting', 'Expired'].map(stageGroup), ['funded', 'refused', 'open', 'closed']);
+});
+
+test('reports named roles without assuming a wallet has an auditor grant', () => {
+  assert.equal(invoiceWalletRole(parties, parties.supplier.toUpperCase()), 'Supplier');
+  assert.equal(invoiceWalletRole(parties, parties.customer), 'Customer');
+  assert.equal(invoiceWalletRole(parties, parties.lenders[2]), 'Lender 3');
+  assert.equal(invoiceWalletRole(parties, address(6)), 'Open to check auditor access');
+  assert.equal(invoiceWalletRole(parties, null), 'Connect to see your role');
+});
+
+test('rejects a truncated invoice instead of assigning a wallet role from it', async () => {
+  const { fetcher } = rpc();
+  const truncated = async (url, init) => {
+    const response = await fetcher(url, init);
+    const answers = await response.json();
+    if (answers.length === 3) answers[0].result = answers[0].result.slice(0, -64);
+    return { ok: true, json: async () => answers };
+  };
+  await assert.rejects(readDeskStats(CONTRACT, { rpc: ['a'], fetcher: truncated }), /Unexpected invoice response/);
 });

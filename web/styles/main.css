@@ -85,7 +85,7 @@ a:hover { color: var(--accent-deep); }
 .wordmark,.foot-brand { font: 680 34px/1 var(--serif); letter-spacing: -.06em; }
 .fill { font-style: italic; color: var(--accent); }
 .primary-nav { gap: clamp(12px,2.3vw,38px); align-self: stretch; }
-.primary-nav a,.gh-link { position: relative; gap: 8px; height: 100%; font: 550 14px var(--mono); letter-spacing: -.04em; }
+.primary-nav a,.gh-link { white-space: nowrap; position: relative; gap: 8px; height: 100%; font: 550 14px var(--mono); letter-spacing: -.04em; }
 .num { color: var(--muted); font-size: 10px; }
 .primary-nav a[aria-current],.primary-nav a[aria-current] .num,.tools a[aria-current],.masthead a:hover { color: var(--accent); }
 .primary-nav a[aria-current]::after,.tools a[aria-current]::after { content: ''; position: absolute; background: var(--accent); height: 4px; inset: auto 0 -3px; }
@@ -356,8 +356,8 @@ h3 { font: 590 26px/1.2 var(--serif); letter-spacing: -.035em; }
 }
 @media (max-width: 940px) {
   .masthead-in { grid-template-columns: auto 1fr auto; }
-  .primary-nav { justify-content: center; gap: 16px; }
-  .tools { gap: 12px; }
+  .primary-nav { justify-content: center; gap: 14px; }
+  .tools { gap: 10px; }
   .num { display: none; }
   .hero-in { gap: 4%; padding-block: 42px; }
 
@@ -463,6 +463,9 @@ h3 { font: 590 26px/1.2 var(--serif); letter-spacing: -.035em; }
   .pager { gap: 4px; }
   .pager button { width: 32px; height: 32px; }
   figcaption small { font-size: 10px; }
+}
+@media (max-width: 540px) {
+  .tools .gh-link[target], .view-dashboard .courier, .view-docs .courier { display: none; }
 }
 @media (max-width: 450px) {
   .wb-wide { display: none; }

@@ -1,10 +1,10 @@
 import { $, $$, h, reduceMotion } from './dom.js';
-import { availableActions, exactAmount, exampleNames, FAUCET } from './desk.js';
+import { availableActions, exactAmount, FAUCET } from './desk.js';
 import { loadAdapter } from './evidence.js';
-import { createVerifyControl, txLink } from './links.js';
+import { txLink } from './links.js';
 import evidence from '../evidence.json' with { type: 'json' };
 import { shortAddress } from './wallet.js';
-import { readDeskStats, stageGroup } from './stats.js';
+import { invoiceWalletRole, readDeskStats, stageGroup } from './stats.js';
 
 const ROLE_DATA = {
   supplier: {
@@ -112,9 +112,9 @@ export function initDashboard(wallet, load = loadAdapter, readStats = readDeskSt
   const root = $('#dashboard-root');
   if (!root) return;
   const $root = (selector) => $(selector, root);
-  const records = evidence.records;
-  const recordIds = new Set(records.map((record) => String(record.invoiceId)));
+  const connectButton = $('#connect-dashboard');
   let liveInvoices = [];
+  let ledgerStatus = 'Loading invoices from BSC testnet…';
 
   const metricIds = ['#metric-records', '#metric-funded', '#metric-refused', '#metric-open'];
   function showStats(stats) {
@@ -132,11 +132,14 @@ export function initDashboard(wallet, load = loadAdapter, readStats = readDeskSt
     try {
       const stats = await readStats(evidence.deployment.blindFill);
       showStats(stats);
-      liveInvoices = stats.invoices.filter((v) => !recordIds.has(v.invoiceId)).slice(0, 6);
-      renderRole(currentRole);
+      liveInvoices = [...stats.invoices].sort((a, b) => Number(b.invoiceId) - Number(a.invoiceId)).slice(0, 6);
+      ledgerStatus = 'No invoices on this contract yet.';
     } catch {
       showStats(null);
+      liveInvoices = [];
+      ledgerStatus = 'Could not load recent invoices. Use the Live desk to look up an invoice by ID.';
     }
+    renderLedger();
   }
   showStats(null);
 
@@ -154,13 +157,6 @@ export function initDashboard(wallet, load = loadAdapter, readStats = readDeskSt
   let lastDecrypted = null;
   let gasBalance = null;
   let lastAddress = wallet.state.address;
-  const verifyControls = new Map();
-
-  function verifyControl(record) {
-    const key = String(record.invoiceId);
-    if (!verifyControls.has(key)) verifyControls.set(key, createVerifyControl(record, getChain, { className: 'desk-btn dash-verify-btn' }));
-    return verifyControls.get(key);
-  }
 
   function currentFor(address, epoch) {
     return () => generation === epoch && wallet.state.address === address;
@@ -243,14 +239,14 @@ export function initDashboard(wallet, load = loadAdapter, readStats = readDeskSt
     const address = wallet.state.address;
     const claimDone = claimedInTab || (lastDecrypted != null ? lastDecrypted > 0n : holdsTokens);
     $root('#dash-wallet').textContent = address ? shortAddress(address) : 'Not connected';
-    $root('#connect-dashboard').hidden = Boolean(address);
+    connectButton.hidden = Boolean(address);
     for (const selector of ['#claim-test', '#authorize-test', '#decrypt-balance']) {
       $root(selector).hidden = !address;
       $root(selector).disabled = busy || !address;
     }
     const openDesk = $root('#open-role-desk');
     if (openDesk) openDesk.hidden = !address || !claimDone;
-    $root('#connect-dashboard').disabled = busy || Boolean(address);
+    connectButton.disabled = busy || Boolean(address);
     $root('#claim-test').disabled = busy;
     $root('#authorize-test').disabled = busy || authorized === true;
     $root('#decrypt-balance').disabled = busy;
@@ -295,7 +291,12 @@ export function initDashboard(wallet, load = loadAdapter, readStats = readDeskSt
     $root('#next-detail').textContent = data.next[1];
     syncRoleLinks();
     $root('#role-boundary').replaceChildren(...data.boundary.map((line) => h('li', { text: line })));
-    const liveRows = liveInvoices.map((v) => {
+    if (focus) selectedTab.focus();
+  }
+
+  function renderLedger() {
+    const address = wallet.state.address;
+    const rows = liveInvoices.map((v) => {
       const group = stageGroup(v.stage);
       return h('tr', {},
         h('td', {}, h('a', { href: `#/live/${v.invoiceId}`, text: `#${v.invoiceId}` })),
@@ -304,41 +305,10 @@ export function initDashboard(wallet, load = loadAdapter, readStats = readDeskSt
           'data-tone': group === 'funded' ? 'gold' : group === 'refused' ? 'stop' : undefined,
           text: v.winner ? `${v.stage} · Lender ${v.winner}` : v.stage,
         })),
-        h('td', { text: group === 'funded' || group === 'refused' ? roleAccess(role, group === 'funded') : group === 'open' ? pendingAccess(role) : 'Public record only; nothing was funded' }),
-        h('td', { class: 'dash-verify-cell' }, h('a', { class: 'desk-btn dash-verify-btn', href: `#/live/${v.invoiceId}`, text: 'Open invoice' })));
+        h('td', { text: invoiceWalletRole(v, address) }),
+        h('td', {}, h('a', { class: 'desk-btn', href: `#/live/${v.invoiceId}`, text: 'Open invoice' })));
     });
-    $root('#ledger-rows').replaceChildren(...liveRows, ...records.map((record) => {
-      const isFunded = record.outcome === 'funded';
-      const reason = record.demo.reason === 1 ? 'mismatch' : 'already pledged';
-      const result = isFunded ? 'Funded' : `Refused: ${reason}`;
-      const proof = verifyControl(record);
-      return h('tr', {},
-        h('td', {}, h('a', { href: `#/live/${record.invoiceId}`, text: `#${record.invoiceId}` })),
-        h('td', {}, h('span', {
-          class: 'dash-stage',
-          'data-tone': isFunded ? 'gold' : 'stop',
-          title: isFunded ? undefined : exampleNames[record.flow],
-          'aria-label': isFunded ? result : `${result} (${exampleNames[record.flow]})`,
-          text: result,
-        })),
-        h('td', { text: roleAccess(role, isFunded) }),
-        h('td', { class: 'dash-verify-cell' }, proof.button, proof.verdict));
-    }));
-    if (focus) selectedTab.focus();
-  }
-
-  function roleAccess(role, isFunded) {
-    if (role === 'supplier') return isFunded ? 'Own inputs, winning fee and advance' : 'Own inputs and refusal reason';
-    if (role === 'customer') return isFunded ? 'Own books' : 'Own books and refusal reason';
-    if (role === 'lender') return isFunded ? 'Accepted amount, own fee and escrow; winner also reads advance' : 'Public result; no accepted amount';
-    return isFunded ? 'Amount, fee and advance after supplier grant' : 'No grant fields on a refused invoice';
-  }
-
-  function pendingAccess(role) {
-    if (role === 'supplier') return 'Own inputs; fee and advance once funded';
-    if (role === 'customer') return 'Own books';
-    if (role === 'lender') return 'Own sealed fee and escrow';
-    return 'Nothing to grant until the invoice is funded';
+    $root('#ledger-rows').replaceChildren(...(rows.length ? rows : [h('tr', {}, h('td', { colspan: '4', text: ledgerStatus }))]));
   }
 
   const roleTabs = $$('[data-role]', root);
@@ -469,7 +439,7 @@ export function initDashboard(wallet, load = loadAdapter, readStats = readDeskSt
     }
   }
 
-  $root('#connect-dashboard').addEventListener('click', connectWallet);
+  connectButton.addEventListener('click', connectWallet);
   $root('#claim-test').addEventListener('click', () => run('claim'));
   $root('#authorize-test').addEventListener('click', () => run('authorize'));
   $root('#decrypt-balance').addEventListener('click', () => run('decrypt'));
@@ -487,6 +457,7 @@ export function initDashboard(wallet, load = loadAdapter, readStats = readDeskSt
       balanceValue = null;
       gasBalance = null;
       renderWallet();
+      renderLedger();
       if (state.address) {
         statusMessage('Reading your wallet on BSC testnet…');
         readWalletState(generation, state.address);
@@ -499,6 +470,7 @@ export function initDashboard(wallet, load = loadAdapter, readStats = readDeskSt
   $root('#claim-status').textContent = '';
   renderRole(currentRole);
   renderWallet();
+  renderLedger();
   if (lastAddress) readWalletState(generation, lastAddress);
   else disconnectedStatus();
 
