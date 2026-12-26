@@ -39,7 +39,6 @@
 .dash-side-head { display: flex; align-items: center; gap: 11px; padding-bottom: 15px; border-bottom: 3px double var(--ink); }
 .dash-side-head .mark { width: 34px; height: 34px; flex: none; }
 .dash-side-head strong { display: block; font: 640 20px/1.15 var(--serif); letter-spacing: -.035em; }
-.dash-side-head small { display: block; margin-top: 3px; color: var(--muted); font: 550 10px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; }
 .dash-side nav { display: grid; gap: 18px; }
 .dash-nav-group { display: grid; gap: 5px; }
 .dash-caption,
@@ -74,14 +73,6 @@
 }
 .dash-nav[data-active='true'] { background: var(--tint); color: var(--accent-deep); }
 .dash-nav .dash-nav-note { margin-left: auto; color: inherit; opacity: .72; font: 550 10px/1 var(--mono); }
-.dash-side-foot {
-  margin-top: 2px;
-  padding: 12px;
-  border: 1px dashed var(--line);
-  color: var(--muted);
-  font-size: 12.5px;
-  line-height: 1.45;
-}
 .dash-main { min-width: 0; display: grid; gap: clamp(14px, 1.7vw, 24px); }
 .dash-title { display: flex; justify-content: space-between; align-items: end; gap: 18px; }
 .dash-title h2 { margin-top: 5px; font-size: clamp(34px, 3.4vw, 54px); }
@@ -319,7 +310,6 @@
   .dash-nav-group { display: contents; }
   .dash-caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .dash-nav { flex: none; width: auto; white-space: nowrap; }
-  .dash-side-foot { display: none; }
   .dash-title { display: block; }
   .dash-source { display: inline-block; margin-top: 12px; }
   .dash-claim { grid-template-columns: 1fr; }
