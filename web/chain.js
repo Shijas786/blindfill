@@ -1373,22 +1373,23 @@ export async function verifyInvoice(id, { rpc = HISTORY_RPC_URLS, onStatus } = {
 
     await step('repayment', 'Repayment', async (add) => {
       if (['Refused', 'NoQuote', 'Expired'].includes(stage)) return ['none', 'Nothing was funded, so nothing is owed here.']
-      if (stage === 'Funded') {
-        return ['pending', v.cleared === ZeroHash
-          ? 'No repayment has been sent through BlindFill.'
-          : 'The last payment attempt did not clear. The pledge is still open.']
-      }
+      if (stage === 'Funded' && v.cleared === ZeroHash) return ['pending', 'No repayment has been sent through BlindFill.']
       if (stage === 'Released') {
         await add('Release', 'PledgeReleased', async (b) => (await stageAt(b)) === 11)
         return ['unverified', 'The winning lender released the pledge without proof of payment.']
       }
-      if (!['Repaying', 'Repaid'].includes(stage)) return ['pending', 'Nothing to repay yet.']
+      if (!['Funded', 'Repaying', 'Repaid'].includes(stage)) return ['pending', 'Nothing to repay yet.']
       const sent = await add('Payment sent', 'RepaymentSent', async (b) => (await at(b)).cleared === v.cleared)
       if (sent.args.cleared !== v.cleared) throw new Error('The payment produced a different result.')
       if (stage === 'Repaying') return ['pending', 'Payment sent, proof pending. Do not pay again.']
-      const checked = await add('Payment proof', 'RepaymentChecked', async (b) => (await stageAt(b)) === 7)
-      if (checked.args.cleared !== true) throw new Error('The published result says the payment did not clear.')
-      await signed(checked.hash, v.cleared, 1)
+      const cleared = stage === 'Repaid'
+      const checked = await add('Payment proof', 'RepaymentChecked', async (b) => {
+        const then = await at(b)
+        return then.cleared === v.cleared && Number(then.stage) === Number(v.stage)
+      })
+      if (checked.args.cleared !== cleared) throw new Error('The published result does not match the invoice.')
+      await signed(checked.hash, v.cleared, cleared ? 1 : 0)
+      if (!cleared) return ['pending', 'The last payment attempt did not clear. The pledge is still open. Zama KMS signatures match.']
       return ['verified', 'The full payment cleared and the pledge was released. Zama KMS signatures match.']
     })
 

@@ -92,7 +92,7 @@ function chainFor(record, code) {
 function call(chain, { to, data }, blockTag) {
   if (getAddress(to) === getAddress(KMS_VERIFIER)) {
     const [handles, clear, proof] = kms.decodeFunctionData('verifyDecryptionEIP712KMSSignatures', data);
-    const values = { [chain.check]: +!!chain.winner, [chain.cleared]: 1, [RESULT]: chain.winner };
+    const values = { [chain.check]: +!!chain.winner, [chain.cleared]: chain.clearedValue ?? 1, [RESULT]: chain.winner };
     const ok = handles.length === 1 && clear === coder.encode(['uint8'], [values[handles[0]]]) && proof === PROOF;
     return coder.encode(['bool'], [ok]);
   }
@@ -420,4 +420,42 @@ test('an unreachable network never reads as verified', async () => {
     assert.equal(result.ok, false);
     assert.ok(result.error);
   });
+});
+
+/** The funded record, except that the published result says the payment did not clear. */
+function failedRepayment() {
+  const chain = historyFor(filled);
+  const last = [...chain.txs.values()].at(-1);
+  last.data = fill.encodeFunctionData('finishRepayment', [chain.id, 0, PROOF]);
+  last.logs = [{ address: deployment.blindFill, ...fill.encodeEventLog('RepaymentChecked', [chain.id, false]) }];
+  const history = chain.invoiceAt;
+  chain.invoiceAt = (block) => {
+    const at = [...history(block)];
+    if (block >= last.number) at[2] = 5;
+    return at;
+  };
+  chain.invoice = chain.invoiceAt(last.number);
+  return { ...chain, clearedValue: 0 };
+}
+
+test('a failed payment links the attempt and checks its signed result', async () => {
+  await withChain(failedRepayment(), async (rpc) => {
+    const result = await verifyInvoice(filled.invoiceId, { rpc });
+    const step = result.steps.at(-1);
+    assert.equal(result.stage, 'Funded');
+    assert.equal(step.status, 'pending', step.detail);
+    assert.match(step.detail, /did not clear.*KMS signatures match/);
+    assert.deepEqual(step.txs.map((t) => t.hash.toLowerCase()), [filled.txs.repay, filled.txs.release].map((h) => h.toLowerCase()));
+  });
+  const unsigned = { ...failedRepayment(), clearedValue: 1 };
+  const unrecorded = failedRepayment();
+  const checked = fill.getEvent('RepaymentChecked').topicHash;
+  unrecorded.failWhen = (m) => m.method === 'eth_getLogs' && [m.params[0].topics[0]].flat()[0] === checked && 'rpc';
+  for (const chain of [unsigned, unrecorded]) {
+    await withChain(chain, async (rpc) => {
+      const result = await verifyInvoice(filled.invoiceId, { rpc });
+      assert.equal(result.ok, false);
+      assert.equal(result.steps.at(-1).status, 'unverified');
+    });
+  }
 });
