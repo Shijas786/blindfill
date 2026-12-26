@@ -1122,6 +1122,7 @@ export async function readInvoice(id, { rpc = RPC_URLS } = {}) {
       customer: v.customer,
       lenders: [...v.lenders],
       quotedAt: v.quotedAt.map(Number),
+      repaymentAttempted: v.cleared !== ZeroHash,
       quotes: Number(v.quotes),
       winner: Number(v.winner),
       quoteDeadline: Number(v.quoteDeadline),
@@ -1204,4 +1205,197 @@ export async function readMyBalance() {
   const { usd, d } = contracts(s.signer)
   const handle = await usd.confidentialBalanceOf(s.address)
   return (await privateRead(s, () => decryptHandles(s.sdk, d.usd, [['usd', handle]]))).usd ?? 0n
+}
+
+// ----------------------------------------------------------------- live verify
+
+/** Endpoints that answer log queries and, for the first two, reads at past blocks. */
+export const HISTORY_RPC_URLS = Object.freeze([
+  RPC_URLS[0],
+  'https://97.rpc.thirdweb.com',
+  'https://bnb-testnet.api.onfinality.io/public',
+])
+
+/**
+ * The first block in [from, head] where `holds` is true, for a condition that stays true once met and is
+ * true at `head`. With `near`, probes outwards from `from` first, which is cheaper when the answer is close.
+ */
+async function firstBlock(from, head, holds, near = true) {
+  let low = from
+  let high = head
+  for (let step = 1, probe = from; near && probe < head; step *= 4, probe = Math.min(head, from + step)) {
+    if (await holds(probe)) {
+      high = probe
+      break
+    }
+    low = probe + 1
+  }
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2)
+    if (await holds(middle)) high = middle
+    else low = middle + 1
+  }
+  return low
+}
+
+/**
+ * Checks one invoice against BSC testnet, step by step, without a wallet and without published receipts:
+ * reads at past blocks locate the block of each step, the contract's event there names the transaction,
+ * and Zama's KMS verifier re-checks each published result. Never throws. Each step is `verified`,
+ * `unverified` (the evidence is missing or does not match), `pending` or `none` (did not happen).
+ */
+export async function verifyInvoice(id, { rpc = HISTORY_RPC_URLS, onStatus } = {}) {
+  const d = evidence.deployment
+  const provider = readProvider(rpc)
+  const fill = new Contract(d.blindFill, BLINDFILL_ABI, provider)
+  const kms = new Contract(KMS_VERIFIER, KMS_ABI, provider)
+  const key = BigInt(id)
+  const steps = []
+  const result = { invoiceId: String(id), stage: null, block: null, testCustomer: false, steps }
+  try {
+    onStatus?.('Reading the contract and the invoice')
+    const head = await provider.getBlockNumber()
+    const [code, usd, v] = await Promise.all([provider.getCode(d.blindFill), fill.usd(), fill.invoice(key, { blockTag: head })])
+    const stage = STAGES[Number(v.stage)]
+    Object.assign(result, {
+      stage,
+      block: head,
+      testCustomer: testPartySet(d).customers.some((a) => sameAddress(a, v.customer)),
+    })
+    if (stage === 'None') return { ...result, ok: false, error: 'Invoice not found.' }
+    if (keccak256(code) !== d.runtimeHash || !sameAddress(usd, CUSDC_MOCK)) {
+      return { ...result, ok: false, error: 'The contract at the published address does not match the published code.' }
+    }
+
+    const cache = new Map([[head, v]])
+    const at = async (block) => {
+      if (!cache.has(block)) cache.set(block, await fill.invoice(key, { blockTag: block }))
+      return cache.get(block)
+    }
+    const stageAt = async (block) => Number((await at(block)).stage)
+    let cursor = d.block
+
+    /** The transaction whose `name` event changed this invoice in the first block where `holds`. */
+    const find = async (name, holds) => {
+      const block = await firstBlock(cursor, head, holds, cursor !== d.block)
+      const logs = await provider.getLogs({
+        address: d.blindFill,
+        topics: blindFillInterface.encodeFilterTopics(name, [key]),
+        fromBlock: block,
+        toBlock: block,
+      })
+      const log = logs.at(-1)
+      const receipt = log && await provider.getTransactionReceipt(log.transactionHash)
+      const event = receipt?.status === 1 && parseLogs(receipt, d.blindFill).findLast((l) => l.name === name && l.args.id === key)
+      if (!event) throw new Error(`No ${name} record was returned for block ${block}.`)
+      cursor = block
+      return { hash: receipt.hash, args: event.args }
+    }
+    /** Re-checks the KMS signatures a transaction submitted for one stored result. */
+    const signed = async (hash, handle, value) => {
+      const tx = await provider.getTransaction(hash)
+      const proof = tx && fill.interface.parseTransaction({ data: tx.data })?.args.decryptionProof
+      const ok = proof && await kms.verifyDecryptionEIP712KMSSignatures.staticCall([handle], coder.encode(['uint8'], [value]), proof)
+      if (ok !== true) throw new Error('The Zama KMS signatures could not be confirmed.')
+    }
+    const step = async (stepKey, title, run) => {
+      onStatus?.(`Checking: ${title.toLowerCase()}`)
+      const entry = { key: stepKey, title, status: 'unverified', detail: '', txs: [] }
+      steps.push(entry)
+      const add = async (label, name, holds) => {
+        const found = await find(name, holds)
+        entry.txs.push({ label, hash: found.hash })
+        return found
+      }
+      try {
+        const [status, detail] = await run(add)
+        Object.assign(entry, { status, detail })
+      } catch (error) {
+        entry.detail = errorMessage(error)
+      }
+    }
+
+    const accepted = Number(v.quoteDeadline) > 0
+    const winner = Number(v.winner)
+    const expiredCheck = stage === 'Expired' && !accepted
+
+    await step('submit', 'Invoice submitted', async (add) => {
+      const { args } = await add('Submission', 'Submitted', async (b) => (await stageAt(b)) !== 0)
+      if (!sameAddress(args.supplier, v.supplier) || !sameAddress(args.customer, v.customer)) {
+        throw new Error('The submission names different parties.')
+      }
+      return ['verified', 'The supplier submitted encrypted terms naming this customer and three lenders.']
+    })
+
+    await step('confirm', 'Customer confirmation', async (add) => {
+      if (stage === 'Submitted') return ['pending', 'The customer has not confirmed this invoice.']
+      const { args } = await add('Confirmation', 'Confirmed', async (b) => (await stageAt(b)) !== 1)
+      if (args.check !== v.check) throw new Error('The confirmation produced a different check.')
+      const who = result.testCustomer
+        ? 'This historical invoice used a test customer contract: the supplier’s wallet entered the customer copy, so it is not independent confirmation.'
+        : 'The customer wallet sent its own encrypted copy.'
+      return ['verified', `${who} It was compared with ${args.compared} open pledge(s).`]
+    })
+
+    await step('decision', accepted ? 'Acceptance' : 'Acceptance or refusal', async (add) => {
+      if (stage === 'Submitted') return ['pending', 'Waiting for the customer.']
+      if (stage === 'Checking') return ['pending', 'Proof pending: the signed accept or refuse result is not published yet.']
+      if (expiredCheck) {
+        await add('Expiry', 'Expired', async (b) => (await stageAt(b)) === 10)
+        return ['none', 'No decision: the invoice expired while waiting for the signed result.']
+      }
+      const { hash, args } = await add('Decision', 'Decided', async (b) => (await stageAt(b)) > 2)
+      if (args.accepted !== accepted) throw new Error('The published decision does not match the invoice.')
+      await signed(hash, v.check, accepted ? 1 : 0)
+      return ['verified', accepted
+        ? 'Accepted: the copies matched and were not already pledged. Zama KMS signatures match.'
+        : 'Refused: a mismatch or an existing pledge. Zama KMS signatures match. The reason is private.']
+    })
+
+    await step('funding', 'Funding', async (add) => {
+      if (stage === 'Refused' || expiredCheck) return ['none', 'No lender funded this invoice.']
+      if (['Submitted', 'Checking'].includes(stage)) return ['pending', 'Not open for quotes yet.']
+      if (stage === 'Quoting') return ['pending', `${v.quotes} of 3 lenders have quoted. Nothing is funded yet.`]
+      const closed = await add('Quotes closed', 'Closed', async (b) => (await stageAt(b)) > 3)
+      if (closed.args.result !== v.result) throw new Error('Closing produced a different result.')
+      if (stage === 'Closed') return ['pending', 'Proof pending: the winning lender is not published yet.']
+      if (stage === 'Expired') {
+        await add('Expiry', 'Expired', async (b) => (await stageAt(b)) === 10)
+        return ['none', 'The invoice expired before a winner was published. No lender funded it.']
+      }
+      const { hash, args } = await add('Settlement', 'Settled', async (b) => (await stageAt(b)) > 4)
+      if (Number(args.winner) !== winner) throw new Error('Settlement names a different winner.')
+      await signed(hash, v.result, winner)
+      return winner
+        ? ['verified', `Lender ${winner} won and paid the supplier. Zama KMS signatures match the winning slot.`]
+        : ['verified', 'No quote qualified, so no lender funded this invoice. Zama KMS signatures match.']
+    })
+
+    await step('repayment', 'Repayment', async (add) => {
+      if (['Refused', 'NoQuote', 'Expired'].includes(stage)) return ['none', 'Nothing was funded, so nothing is owed here.']
+      if (stage === 'Funded') {
+        return ['pending', v.cleared === ZeroHash
+          ? 'No repayment has been sent through BlindFill.'
+          : 'The last payment attempt did not clear. The pledge is still open.']
+      }
+      if (stage === 'Released') {
+        await add('Release', 'PledgeReleased', async (b) => (await stageAt(b)) === 11)
+        return ['unverified', 'The winning lender released the pledge without proof of payment.']
+      }
+      if (!['Repaying', 'Repaid'].includes(stage)) return ['pending', 'Nothing to repay yet.']
+      const sent = await add('Payment sent', 'RepaymentSent', async (b) => (await at(b)).cleared === v.cleared)
+      if (sent.args.cleared !== v.cleared) throw new Error('The payment produced a different result.')
+      if (stage === 'Repaying') return ['pending', 'Payment sent, proof pending. Do not pay again.']
+      const checked = await add('Payment proof', 'RepaymentChecked', async (b) => (await stageAt(b)) === 7)
+      if (checked.args.cleared !== true) throw new Error('The published result says the payment did not clear.')
+      await signed(checked.hash, v.cleared, 1)
+      return ['verified', 'The full payment cleared and the pledge was released. Zama KMS signatures match.']
+    })
+
+    return { ...result, ok: steps.every((s) => s.status !== 'unverified') }
+  } catch (error) {
+    return { ...result, ok: false, error: errorMessage(error) }
+  } finally {
+    provider.destroy()
+  }
 }

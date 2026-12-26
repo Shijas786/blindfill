@@ -14,9 +14,9 @@
     "dev": "vite",
     "preview": "vite preview",
     "deploy": "node scripts/deploy.mjs",
-    "demo": "node scripts/demo.mjs",
-    "demo:audit": "node scripts/audit.mjs",
-    "serve:demo": "node server/index.mjs",
+    "demo": "node legacy/demo.mjs",
+    "demo:audit": "node legacy/audit.mjs",
+    "serve:demo": "node legacy/server/index.mjs",
     "export": "node scripts/export.mjs",
     "verify": "node scripts/verify.mjs"
   },

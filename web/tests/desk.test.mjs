@@ -2,7 +2,7 @@
 // A tiny DOM double plus chain/wallet doubles; no network, wallet, browser or dependencies.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { availableActions, initDesk } from '../js/desk.js';
+import { availableActions, handoff, initDesk } from '../js/desk.js';
 import { initDashboard } from '../js/dashboard.js';
 import { getDeployment } from '../chain.js';
 
@@ -432,4 +432,74 @@ test('live desk renders all four roles with empty wallet fields for a new invoic
   assert.match(root.textContent, /Lender desk/);
   await desk.showLive(null, { role: 'auditor' });
   assert.match(root.textContent, /Auditor desk/);
+});
+
+test('each stage names whose turn it is', () => {
+  const turn = (stage, props) => handoff({ ...v, stage, ...props }).turn;
+  assert.equal(turn('Submitted'), 'Customer');
+  assert.match(turn('Submitted', { testCustomer: true }), /Supplier/);
+  assert.equal(turn('Quoting'), 'Invited lenders');
+  assert.equal(turn('Quoting', { chainTime: 20 }), 'Anyone');
+  assert.equal(turn('Funded'), 'Customer');
+  assert.match(turn('Repaying'), /proof pending/);
+  for (const stage of ['Repaid', 'Refused', 'NoQuote', 'Expired', 'Released']) assert.match(turn(stage), /^No one/);
+});
+
+test('a visitor without a wallet verifies an invoice and sees evidence, gaps and what stays private', async () => {
+  const hash = '0x' + 'cd'.repeat(32);
+  const { root, desk, wallet } = setup({
+    readInvoice: async () => ({ ...v, stage: 'Repaid', role: 'observer', winner: 1 }),
+    verifyInvoice: async (id) => ({
+      invoiceId: id, block: 123, ok: false,
+      steps: [
+        { title: 'Funding', status: 'verified', detail: 'Lender 1 won.', txs: [{ label: 'Settlement', hash }] },
+        { title: 'Repayment', status: 'unverified', detail: 'No record', txs: [] },
+      ],
+    }),
+  });
+  wallet.state.address = null;
+  await desk.showLive('31');
+  assert.doesNotMatch(root.textContent, /Supplier desk · Connect/);
+  find(root, 'Verify this invoice').click();
+  await tick();
+  assert.match(root.textContent, /Funding · Verified/);
+  assert.match(root.textContent, /Repayment · Unverified/);
+  assert.match(root.textContent, /1 step\(s\) unverified/);
+  assert.match(root.textContent, /No recordStays private/);
+  assert.match(root.textContent, /Stays private/);
+  assert.ok(root.querySelectorAll('a').some((a) => a.getAttribute('href') === `https://testnet.bscscan.com/tx/${hash}`));
+});
+
+test('the supplier copies the invoice link for whoever moves next', async (t) => {
+  let copied;
+  const previous = { location: globalThis.location, navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator') };
+  globalThis.location = { href: 'https://example.org/app/#/live/42' };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async (text) => { copied = text; } } } });
+  t.after(() => {
+    globalThis.location = previous.location;
+    Object.defineProperty(globalThis, 'navigator', previous.navigator);
+  });
+  let stage = 'Submitted';
+  const { root, desk } = setup({ readInvoice: async () => ({ ...v, stage, role: 'supplier', winner: 1 }) });
+  for (const [next, label] of [['Submitted', 'customer'], ['Quoting', 'lenders'], ['Funded', 'customer']]) {
+    stage = next;
+    copied = null;
+    await desk.showLive('42');
+    find(root, `Copy link for ${label}`).click();
+    await tick();
+    assert.equal(copied, 'https://example.org/app/#/live/42');
+    assert.match(root.textContent, /Link copied/);
+  }
+});
+
+test('a sent payment is not offered again while the network still shows the invoice as funded', async () => {
+  const { root, desk } = setup({
+    readInvoice: async () => ({ ...v, stage: 'Funded', role: 'customer', slot: 0, winner: 1 }),
+    repayInvoice: async () => ({ hash: '0x' + 'ab'.repeat(32) }),
+  });
+  await desk.showLive('42');
+  find(root, 'Send repayment').click();
+  await tick();
+  assert.match(root.textContent, /Do not pay again/);
+  assert.equal(find(root, 'Send repayment'), undefined);
 });

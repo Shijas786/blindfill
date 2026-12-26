@@ -120,7 +120,7 @@ The app reads from public BSC testnet RPC endpoints. Override the command-line R
 src/        BlindFill.sol (registry, quotes, settlement), TestCounterparties.sol (test customer and lenders)
 test/       Foundry tests with Zama's cleartext FHE stack
 scripts/    deployment and onchain verification tooling
-server/     legacy service, not used by the browser app
+legacy/     the earlier single-wallet runner, kept for history; not part of the browser app
 web/        Dashboard, Live desk (Supplier/Customer/Lender/Auditor), Docs, chain adapter and Node tests
 ```
 

@@ -135,6 +135,11 @@
 #live-root :focus-visible, .desk-panel :focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
 .desk-message:not(:empty) { background: var(--panel); border-left: 3px solid var(--action); margin-bottom: 22px; padding: 14px 18px; scroll-margin-top: 110px; }
 .desk-message .desk-btn { margin-top: 12px; }
+.desk-handoff, .desk-verify { display: grid; gap: 12px; padding-bottom: 16px; border-bottom: 1px dashed var(--rule); }
+#live-root .desk-panel .desk-handoff form { border-top: 0; padding-top: 0; }
+.desk-verify-results { display: grid; gap: 10px; }
+.desk-verify-results li[data-status=unverified] > strong { color: var(--stop); }
+.desk-verify-results li[data-status=verified] > strong { color: var(--action); }
 .desk-panel .checks-details { font-size: 13px; padding-top: 10px; }
 .desk-panel summary { cursor: pointer; font-weight: 600; }
 .checks-details .checks li { display: flex; gap: 7px; margin-top: 7px; }
